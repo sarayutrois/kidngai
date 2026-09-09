@@ -244,8 +244,10 @@ export function compactSolarCalculationSuccess(
         recommended: analysis.sizing.recommended
           ? {
               systemSizeKwp: analysis.sizing.recommended.systemSizeKwp,
+              capexThb: analysis.sizing.recommended.capexThb,
               simplePaybackYears:
                 analysis.sizing.recommended.simplePaybackYears,
+              npvThb: analysis.sizing.recommended.npvThb,
             }
           : null,
         constraints: {

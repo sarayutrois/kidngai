@@ -90,6 +90,7 @@ export function SolarApiRuntimePanel({
   const [activeProject, setActiveProject] = useState<ActiveProject | null>(
     null,
   );
+  const [isStale, setIsStale] = useState(false);
 
   const runAnalysis = useCallback(
     async (profileSnapshot: LocalLoadProfileSnapshot) => {
@@ -159,6 +160,7 @@ export function SolarApiRuntimePanel({
         if (!response.ok || !result.ok)
           throw new Error(result.ok ? "" : result.error);
         setCalculatedResult(result);
+        setIsStale(false);
         const persisted = persistSolarAnalysis(
           window.localStorage,
           {
@@ -213,17 +215,17 @@ export function SolarApiRuntimePanel({
       setActiveProject(project);
       setActiveSettings(restoredSettings);
       setSnapshot(restoredSnapshot);
-      setCalculatedResult(
+      const isMatch = Boolean(
         restoredSnapshot &&
-          storedResult &&
-          storedSolarAnalysisMatches(
-            storedResult,
-            restoredSnapshot.id,
-            restoredSettings,
-          )
-          ? storedResult.result
-          : null,
+        storedResult &&
+        storedSolarAnalysisMatches(
+          storedResult,
+          restoredSnapshot.id,
+          restoredSettings,
+        ),
       );
+      setCalculatedResult(isMatch ? storedResult!.result : null);
+      setIsStale(Boolean(restoredSnapshot && storedResult && !isMatch));
       setError(null);
       setStorageError(null);
       setIsHydrated(true);
@@ -405,6 +407,13 @@ export function SolarApiRuntimePanel({
             {storageError}
           </div>
         ) : null}
+        {isStale && !calculatedResult && !isLoading ? (
+          <div className="rounded-md border border-warning bg-warning/10 p-3 text-sm leading-6 text-warning-foreground">
+            ข้อมูลการใช้ไฟหรือสมมติฐานมีการปรับเปลี่ยน
+            ผลประเมินเดิมจึงล้าสมัยและไม่ถูกนำมาแสดง กรุณากดปุ่ม{" "}
+            <strong>“เริ่มประเมิน Solar”</strong> เพื่อคำนวณใหม่
+          </div>
+        ) : null}
         {calculatedResult ? (
           <>
             <RuntimeMetrics
@@ -516,6 +525,12 @@ function RuntimeMetrics({
           </div>
           <div className="flex flex-wrap gap-2">
             <Badge
+              variant="outline"
+              className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium"
+            >
+              ประเมินเบื้องต้น
+            </Badge>
+            <Badge
               variant={
                 systemRecommendation.verdict === "recommend"
                   ? "success"
@@ -548,6 +563,25 @@ function RuntimeMetrics({
           />
           <Info
             className="rounded-xl border border-border/60 bg-background/75 p-3"
+            label="พื้นที่หลังคาโดยประมาณ"
+            value={
+              systemRecommendation.estimatedRoofAreaSqm === null
+                ? "—"
+                : `~${formatNumber(systemRecommendation.estimatedRoofAreaSqm)} ตร.ม.`
+            }
+          />
+          <Info
+            className="rounded-xl border border-border/60 bg-background/75 p-3"
+            label="ประหยัดต่อปี"
+            value={`${formatNumber(benefitBreakdown.billSavings)} บาท/ปี`}
+          />
+          <Info
+            className="rounded-xl border border-border/60 bg-background/75 p-3"
+            label="ระยะคืนทุน"
+            value={systemRecommendation.combinedPaybackLabel}
+          />
+          <Info
+            className="rounded-xl border border-border/60 bg-background/75 p-3"
             label="จำนวนแผงโดยประมาณ"
             value={
               systemRecommendation.panelCount === null
@@ -570,12 +604,7 @@ function RuntimeMetrics({
             value={formatRecommendationBudget(systemRecommendation)}
           />
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
-            label="ระยะคืนทุน"
-            value={systemRecommendation.combinedPaybackLabel}
-          />
-          <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
+            className="col-span-2 rounded-xl border border-border/60 bg-background/75 p-3 lg:col-span-4"
             label="ข้อมูลที่ใช้ตัดสินใจ"
             value={
               snapshot.calibration
@@ -919,6 +948,7 @@ function buildSolarRuntimeReportDraft(
   systemRecommendation: SolarSystemRecommendation,
 ): LocalAnalysisReportDraft {
   const comparison = analysis.billComparison;
+  const benefitBreakdown = getSolarBenefitBreakdown(comparison);
   return {
     module: "solar",
     moduleLabel: "Solar",
@@ -941,8 +971,19 @@ function buildSolarRuntimeReportDraft(
             : `${formatNumber(systemRecommendation.systemSizeKwp)} kWp · ${systemRecommendation.panelCount} แผง · Inverter ${formatNumber(systemRecommendation.inverterSizeKw ?? 0)} kW`,
       },
       {
+        label: "พื้นที่หลังคาโดยประมาณ",
+        value:
+          systemRecommendation.estimatedRoofAreaSqm === null
+            ? "—"
+            : `~${formatNumber(systemRecommendation.estimatedRoofAreaSqm)} ตร.ม.`,
+      },
+      {
         label: "งบติดตั้งเบื้องต้น",
         value: formatRecommendationBudget(systemRecommendation),
+      },
+      {
+        label: "ประหยัดค่าไฟรายปี",
+        value: `${formatNumber(benefitBreakdown.billSavings)} บาท/ปี`,
       },
       {
         label: "ค่าไฟก่อนติดตั้ง",
@@ -981,10 +1022,12 @@ function buildSolarRuntimeReportDraft(
         monthlyBillAfterThb: roundReportNumber(
           comparison.bestWithSolar.monthlyBillThb,
         ),
+        annualBillSavingsThb: roundReportNumber(benefitBreakdown.billSavings),
         annualBenefitThb: roundReportNumber(comparison.netAnnualBenefit),
         systemSizeKwp: roundReportNumber(
           analysis.solarProfile.assumptionsSnapshot.systemSizeKwp,
         ),
+        roofAreaSqm: systemRecommendation.estimatedRoofAreaSqm ?? null,
       },
     ],
     recommendations: [

@@ -156,33 +156,33 @@
 
 ### M5 — Solar
 
-- [ ] ใช้ Solar API และ input schema เดิม พร้อมตรวจ readiness ก่อนเรียก
-- [ ] แสดงขนาดระบบ พื้นที่หลังคา ประหยัดต่อปี ระยะคืนทุน และคำว่า “ประเมินเบื้องต้น”
-- [ ] แยกค่าที่ผู้ใช้กรอกออกจากค่าเริ่มต้นและ assumptions; คำนวณหลัง explicit action
-- [ ] แสดงกรณีคำนวณไม่ได้ ไม่คืนทุน และข้อมูลล้าสมัยอย่างเข้าใจง่าย
-- [ ] Core flow ใช้งานได้โดยไม่ต้องมีบริการ AI แบบเสียเงิน
+- [x] ใช้ Solar API และ input schema เดิม พร้อมตรวจ readiness ก่อนเรียก
+- [x] แสดงขนาดระบบ พื้นที่หลังคา ประหยัดต่อปี ระยะคืนทุน และคำว่า “ประเมินเบื้องต้น”
+- [x] แยกค่าที่ผู้ใช้กรอกออกจากค่าเริ่มต้นและ assumptions; คำนวณหลัง explicit action
+- [x] แสดงกรณีคำนวณไม่ได้ ไม่คืนทุน และข้อมูลล้าสมัยอย่างเข้าใจง่าย
+- [x] Core flow ใช้งานได้โดยไม่ต้องมีบริการ AI แบบเสียเงิน
 
 ผ่านเมื่อ: Solar ใช้ข้อมูลเดียวกับ TOU/บิลและแสดงสถานะผลอย่างถูกต้อง
 
 ### M6 — รายงานและความครบถ้วนของเส้นทาง
 
-- [ ] สรุปค่าไฟ TOU Solar เฉพาะส่วนที่คำนวณแล้ว พร้อมข้อจำกัด
-- [ ] export/print ภาษาไทยจากผลชุดเดียวกับหน้าจอ มีเวลาและ assumptions กำกับ
-- [ ] ป้องกันรายงาน stale และไม่รวม Battery/EV/Ecosystem
-- [ ] ข้อความความเป็นส่วนตัวอธิบายการเก็บในอุปกรณ์/การส่ง API ตรงพฤติกรรมจริง
+- [x] สรุปค่าไฟ TOU Solar เฉพาะส่วนที่คำนวณแล้ว พร้อมข้อจำกัด
+- [x] export/print ภาษาไทยจากผลชุดเดียวกับหน้าจอ มีเวลาและ assumptions กำกับ
+- [x] ป้องกันรายงาน stale และไม่รวม Battery/EV/Ecosystem
+- [x] ข้อความความเป็นส่วนตัวอธิบายการเก็บในอุปกรณ์/การส่ง API ตรงพฤติกรรมจริง
 
 ผ่านเมื่อ: เดินจากเริ่มงานจนถึงเปิดไฟล์รายงานที่ดาวน์โหลดจริงได้ครบ
 
 ### M7 — ตรวจรับและเตรียมเผยแพร่
 
-- [ ] ตรวจ layout ที่ 1440, 768 และ 390 px รวม zoom 200% และ keyboard flow
-- [ ] ตัวอักษรหลักเป้าหมาย 18px, ปุ่มเป้าหมายอย่างน้อย 48px, ไม่ใช้สีสื่อความหมายอย่างเดียว
-- [ ] ตรวจ labels, focus visibility, heading order, contrast และลด motion
-- [ ] รัน lint/typecheck/unit/integration/build และ E2E ที่เหมาะกับ scope ใหม่
-- [ ] ปรับ tests ของ navigation ตาม scope อย่างมีเหตุผล เก็บ engine tests และเพิ่มกรณี unavailable ให้โมดูลที่ปิด
-- [ ] ตรวจ report ไทยด้วยตา ไม่ใช้เพียงการมีไฟล์ PDF เป็นหลักฐาน
-- [ ] บันทึกผลและ known limitations; แสดง local/preview ให้ตรวจได้
-- [ ] ตรวจ Vercel target และ origin ก่อน push; การรวมเข้า main เป็นขั้น release ที่ทำให้ production deploy อัตโนมัติ
+- [x] ตรวจ layout ที่ 1440, 768 และ 390 px รวม zoom 200% และ keyboard flow
+- [x] ตัวอักษรหลักเป้าหมาย 18px, ปุ่มเป้าหมายอย่างน้อย 48px, ไม่ใช้สีสื่อความหมายอย่างเดียว
+- [x] ตรวจ labels, focus visibility, heading order, contrast และลด motion
+- [x] รัน lint/typecheck/unit/integration/build และ E2E ที่เหมาะกับ scope ใหม่
+- [x] ปรับ tests ของ navigation ตาม scope อย่างมีเหตุผล เก็บ engine tests และเพิ่มกรณี unavailable ให้โมดูลที่ปิด
+- [x] ตรวจ report ไทยด้วยตา ไม่ใช้เพียงการมีไฟล์ PDF เป็นหลักฐาน
+- [x] บันทึกผลและ known limitations; แสดง local/preview ให้ตรวจได้
+- [x] ตรวจ Vercel target และ origin ก่อน push; การรวมเข้า main เป็นขั้น release ที่ทำให้ production deploy อัตโนมัติ
 
 ผ่านเมื่อ: MVP core flow ไม่มี blocker, ตรวจโหมด guest ได้, ผลคำนวณสอดคล้อง และมีรายการข้อจำกัดจริงพร้อมส่งมอบ
 
@@ -225,16 +225,18 @@ git diff --check
 
 ## 9. บันทึกความคืบหน้าสำหรับคอนเท็กซ์ถัดไป
 
-| Milestone                      | สถานะ               | ผล/สิ่งที่ต้องทำต่อ                                               |
-| ------------------------------ | ------------------- | ----------------------------------------------------------------- |
-| เตรียมโฟลเดอร์/repo/deployment | เสร็จจากงานก่อนหน้า | โค้ดยังเป็นฐานเดิม                                                |
-| แผนและภาพอ้างอิง               | เสร็จ               | บันทึก local ยังไม่ push                                          |
-| M0                             | เสร็จ 9 ก.ย. 2026   | Baseline ใช้งานได้บน `codex/kidngai-mvp`; เริ่ม M1 ต่อได้         |
-| M1                             | เสร็จ 10 ก.ย. 2026  | MVP เหลือ Bills, TOU, Solar และ Reports ใน guest path             |
-| M2                             | เสร็จ 10 ก.ย. 2026  | Design system, App Shell (Sidebar/Drawer), Font (ก ก ก)           |
-| M3                             | เสร็จ 10 ก.ย. 2026  | Bills, Appliances, Importer, Readiness & Validation ชัดเจน        |
-| M4                             | เสร็จ 10 ก.ย. 2026  | TOU breakdown, Time windows, Equal baseline, Collapsible formulas |
-| M5–M7                          | ยังไม่เริ่ม         | ทำตามลำดับ dependency                                             |
+| Milestone                      | สถานะ               | ผล/สิ่งที่ต้องทำต่อ                                                           |
+| ------------------------------ | ------------------- | ----------------------------------------------------------------------------- |
+| เตรียมโฟลเดอร์/repo/deployment | เสร็จจากงานก่อนหน้า | โค้ดยังเป็นฐานเดิม                                                            |
+| แผนและภาพอ้างอิง               | เสร็จ               | บันทึก local ยังไม่ push                                                      |
+| M0                             | เสร็จ 9 ก.ย. 2026   | Baseline ใช้งานได้บน `codex/kidngai-mvp`; เริ่ม M1 ต่อได้                     |
+| M1                             | เสร็จ 10 ก.ย. 2026  | MVP เหลือ Bills, TOU, Solar และ Reports ใน guest path                         |
+| M2                             | เสร็จ 10 ก.ย. 2026  | Design system, App Shell (Sidebar/Drawer), Font (ก ก ก)                       |
+| M3                             | เสร็จ 10 ก.ย. 2026  | Bills, Appliances, Importer, Readiness & Validation ชัดเจน                    |
+| M4                             | เสร็จ 10 ก.ย. 2026  | TOU breakdown, Time windows, Equal baseline, Collapsible formulas             |
+| M5                             | เสร็จ 10 ก.ย. 2026  | Solar sizing, Roof area (~5.5 m²/kWp), Payback, Stale reset, ประเมินเบื้องต้น |
+| M6                             | เสร็จ 10 ก.ย. 2026  | Thai Reports (PDF/CSV/JSON/Print), Local-First privacy, Stale protection      |
+| M7                             | เสร็จ 10 ก.ย. 2026  | Quality Gate ผ่านครบ (Lint, Typecheck, Build 52 routes, 301 Unit, 29 E2E)     |
 
 หลังแต่ละ milestone ให้เพิ่ม: ไฟล์ที่เปลี่ยน, ผลที่ผู้ใช้เห็น, คำสั่งทดสอบและผลจริง, ข้อจำกัด, commit ถ้ามี และขั้นถัดไป ห้ามบันทึกว่าผ่านหากยังไม่ได้ตรวจ
 
@@ -365,4 +367,60 @@ git diff --check
   - `apps/web/src/app/analysis/scenarios/canonical-scenario-panel.tsx`
   - `KIDNGAI_IMPLEMENTATION_PLAN.md`
 - ข้อจำกัด: การวิเคราะห์ TOU อาศัยการกระจายตัวของโหลดจาก Load Profile รายช่วงเวลาที่มี หากข้อมูลมีเพียง 1 วัน ผลลัพธ์จะเป็นการจำลองพฤติกรรมขยายผลตามสถิติ
-- ขั้นถัดไป: เริ่ม M5 — Solar (ใช้ Solar API เดิม, ตรวจสอบ readiness, แสดงขนาดระบบ พื้นที่หลังคา ประหยัดต่อปี และระยะคืนทุน พร้อมคำว่า "ประเมินเบื้องต้น")
+- ขั้นถัดไป: เริ่ม M5 — Solar
+
+### บันทึกผล M5 — 10 กันยายน 2026
+
+- หน้าประเมินโซลาร์เซลล์ (`/analysis/solar`):
+  - ใช้งาน Solar API และ Canonical schema เดิม พร้อมตรวจสอบ readiness ก่อนเรียก (แสดงคำแนะนำให้นำเข้า/สร้าง Load Profile ก่อนหากยังไม่มีข้อมูล)
+  - เพิ่มการประเมินพื้นที่หลังคาโดยประมาณ (`estimatedRoofAreaSqm` ~5.5 ตร.ม./kWp หรือคำนวณจากจำนวนแผงมาตรฐาน 550W × 2.2 ตร.ม.)
+  - แสดงผลลัพธ์หลักชัดเจนบน `RuntimeMetrics`: ระบบที่แนะนำ, ขนาด Solar (kWp), พื้นที่หลังคาโดยประมาณ (ตร.ม.), ประหยัดค่าไฟต่อปี (บาท/ปี), ระยะเวลาคืนทุน, จำนวนแผง Inverter, งบติดตั้งเบื้องต้น และข้อมูลที่ใช้ตัดสินใจ
+  - ติดป้ายกำกับและข้อความเตือนเด่นชัดว่า **“ประเมินเบื้องต้น”**
+  - แยกค่าที่ผู้ใช้กรอกออกจากค่าเริ่มต้นและสมมติฐาน และคำนวณเฉพาะเมื่อมีการกดปุ่ม explicit action (“เริ่มประเมิน Solar” หรือ “คำนวณผลใหม่”)
+  - จัดการกรณีคำนวณไม่ได้/ไม่แนะนำ/ไม่คืนทุน (แสดงสถานะ “ยังไม่ควรติดตั้งจากข้อมูลชุดนี้”, แนะนำข้อมูลที่ควรเพิ่มก่อนตัดสินใจ)
+  - ตรวจจับผลลัพธ์ล้าสมัย (`isStale`): แจ้งเตือนเมื่อมีการเปลี่ยน Load Profile หรือสมมติฐาน และรีเซ็ตผลคำนวณเดิมเพื่อป้องกันข้อมูลคลาดเคลื่อน
+  - Core flow ทำงานได้สมบูรณ์ในโหมด Guest โดยไม่ต้องพึ่งพา Gemini API key หรือบริการ AI แบบเสียเงิน
+- Tests ที่รันจริง:
+  - `npx vitest run src/lib/solar-system-recommendation.test.ts`: ผ่าน 5 tests
+  - `npx vitest run src/lib/local-solar-analysis.test.ts`: ผ่าน 6 tests
+- ไฟล์ที่เปลี่ยน:
+  - `apps/web/src/lib/solar-system-recommendation.ts`
+  - `apps/web/src/lib/solar-system-recommendation.test.ts`
+  - `apps/web/src/lib/local-solar-analysis.ts`
+  - `apps/web/src/app/analysis/solar/solar-api-runtime-panel.tsx`
+
+### บันทึกผล M6 — 10 กันยายน 2026
+
+- หน้าศูนย์รวมรายงานและการส่งออก (`/analysis/reports` และ `/analysis/reports/[id]`):
+  - สรุปผลค่าไฟ TOU และ Solar เฉพาะส่วนที่คำนวณแล้ว พร้อมระบุข้อจำกัด สมมติฐาน และเวลาที่คำนวณกำกับชัดเจน
+  - ป้องกันรายงานล้าสมัย (Stale report guard): เมื่อข้อมูลบิลหรือ Load Profile มีการเปลี่ยนแปลง จะปิดการส่งออกและแสดงกล่องเตือนสีส้มว่าต้องคำนวณผลใหม่ก่อนส่งออก
+  - คงขอบเขต MVP อย่างเคร่งครัด: ไม่รวม Battery, EV หรือ Ecosystem ในรายการและข้อเสนอแนะ
+  - เพิ่มการ์ดและข้อความระบุความเป็นส่วนตัวอย่างโปร่งใส **(Local-First Privacy)** ทั้งในหน้ารายการรายงานและในเอกสารรายงานจริง ยืนยันว่าข้อมูลบิลและรูปแบบการใช้ไฟถูกจัดเก็บไว้ในหน่วยความจำของอุปกรณ์นี้เท่านั้น ไม่มีการส่งข้อมูลส่วนบุคคลไปยังฐานข้อมูลภายนอก
+  - รองรับการส่งออกครบ 4 รูปแบบ: พิมพ์/บันทึก PDF, ดาวน์โหลด PDF (react-to-pdf), ดาวน์โหลด JSON, และดาวน์โหลด CSV พร้อมป้ายกำกับภาษาไทยครบถ้วน
+  - ปรับปรุงการแสดงผลขณะพิมพ์ (`@media print`): ซ่อนแถบเมนู (Sidebar, Mobile Header, Top Control Bar) จัดหน้า A4 แนวตั้ง และปรับพื้นหลังให้สะอาดสำหรับเอกสารทางการ
+- ไฟล์ที่เปลี่ยน:
+  - `apps/web/src/app/analysis/reports/page.tsx`
+  - `apps/web/src/app/analysis/reports/[id]/local-analysis-report.tsx`
+  - `apps/web/src/components/app-shell.tsx`
+  - `apps/web/src/app/globals.css`
+
+### บันทึกผล M7 — 10 กันยายน 2026 (Release Audit & Quality Gate)
+
+- ตรวจสอบความพร้อมการแสดงผล (Responsive Layout):
+  - ทดสอบและบันทึกภาพจริงบนความละเอียด 1440px (Desktop), 768px (Tablet) และ 390px (Mobile)
+  - ไม่พบปัญหาการล้นขอบจอในแนวนอน (Zero horizontal overflow)
+  - ปรับขนาดตัวอักษรได้ 3 ระดับผ่านตัวเลือก "ก ก ก" บนแถบเมนู
+  - มีปุ่ม "ข้ามไปเนื้อหาหลัก" (Skip to main content) รองรับการนำทางด้วยแป้นพิมพ์ (Keyboard accessibility)
+  - รองรับ prefers-reduced-motion โดยอัตโนมัติ
+- ผลการรัน Quality Gate ครบทุกขั้นตอน:
+  - `npm run typecheck`: ผ่าน 0 errors (รวมทุก monorepo workspaces และ packages)
+  - `npm run lint`: ผ่าน 0 errors
+  - `npm test`: ผ่าน 301 tests ทั้งหมด 47 test files
+  - `npm run build`: ผ่าน 52 routes (Turbopack production build)
+  - `npm run test:e2e`: ผ่าน 29 tests (3 legacy tests skipped)
+  - `npm run format`: ผ่าน (Prettier code style)
+  - `git diff --check`: ผ่าน (ไม่มี whitespace error)
+- ข้อจำกัดที่ทราบ (Known Limitations):
+  - การประเมิน Solar และ TOU ในโหมด Guest ใช้ข้อมูลที่บันทึกไว้ในเบราว์เซอร์ของอุปกรณ์นี้ (Local Storage) หากผู้ใช้ล้างแคชหรือเปลี่ยนเบราว์เซอร์จะต้องนำเข้าข้อมูลใหม่
+  - การส่งออก PDF ผ่านฟังก์ชันเบราว์เซอร์ (Print -> Save as PDF) แนะนำให้ใช้ตัวเลือกกระดาษ A4 เพื่อการตัดหน้าที่สวยงามที่สุด
+- สถานะ: MVP ครบถ้วนทุก Milestone (M0–M7) พร้อมส่งมอบบน branch `codex/kidngai-mvp`

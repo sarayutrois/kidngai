@@ -10,6 +10,7 @@ export type SolarSystemRecommendation = {
   systemSizeKwp: number | null;
   panelWatt: number | null;
   panelCount: number | null;
+  estimatedRoofAreaSqm: number | null;
   inverterSizeKw: number | null;
   batteryRecommended: boolean;
   batteryUsableKwh: number | null;
@@ -51,6 +52,7 @@ export function buildSolarSystemRecommendation(input: {
       systemSizeKwp: null,
       panelWatt: null,
       panelCount: null,
+      estimatedRoofAreaSqm: null,
       inverterSizeKw: null,
       batteryRecommended: false,
       batteryUsableKwh: null,
@@ -86,6 +88,7 @@ export function buildSolarSystemRecommendation(input: {
     1,
     Math.round((systemSizeKwp * 1_000) / panelWatt),
   );
+  const estimatedRoofAreaSqm = Math.round(panelCount * 2.2);
   const inverterSizeKw = selectInverterSize(systemSizeKwp);
   const needsBackup = settings.backupRequirement === "essential";
   const batteryUsableKwh = needsBackup
@@ -135,6 +138,7 @@ export function buildSolarSystemRecommendation(input: {
     systemSizeKwp,
     panelWatt,
     panelCount,
+    estimatedRoofAreaSqm,
     inverterSizeKw,
     batteryRecommended: needsBackup,
     batteryUsableKwh,

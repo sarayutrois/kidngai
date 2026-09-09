@@ -28,30 +28,50 @@ export default function AnalysisReportsPage() {
               รายงานจะแสดงเฉพาะผลที่มีข้อมูลต้นทางและสมมติฐานย้อนหลังได้
             </p>
           </div>
-          <Card className="energy-panel-neutral">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShieldCheck
-                  aria-hidden="true"
-                  className="h-5 w-5 text-primary"
-                />
-                รูปแบบรายงานที่ระบบรองรับ
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <div className="flex flex-wrap gap-2">
-                {["PDF", "CSV", "JSON", "Print"].map((format) => (
-                  <Badge key={format} variant="outline">
-                    {format}
-                  </Badge>
-                ))}
-              </div>
-              <p className="text-sm leading-6 text-muted-foreground">
-                โปรแกรมรองรับการส่งออก PDF, CSV, JSON และการพิมพ์
-                เมื่อมีรายงานที่บันทึกจากข้อมูลจริงแล้ว
-              </p>
-            </CardContent>
-          </Card>
+          <div className="grid gap-4">
+            <Card className="energy-panel-neutral">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ShieldCheck
+                    aria-hidden="true"
+                    className="h-5 w-5 text-primary"
+                  />
+                  รูปแบบรายงานที่ระบบรองรับ
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                <div className="flex flex-wrap gap-2">
+                  {["PDF", "CSV", "JSON", "Print"].map((format) => (
+                    <Badge key={format} variant="outline">
+                      {format}
+                    </Badge>
+                  ))}
+                </div>
+                <p className="text-sm leading-6 text-muted-foreground">
+                  โปรแกรมรองรับการส่งออก PDF, CSV, JSON และการพิมพ์
+                  เมื่อมีรายงานที่บันทึกจากข้อมูลจริงแล้ว
+                </p>
+              </CardContent>
+            </Card>
+            <Card className="border border-border/80 bg-muted/20">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                  <ShieldCheck
+                    aria-hidden="true"
+                    className="h-4 w-4 text-primary"
+                  />
+                  ความเป็นส่วนตัวของรายงาน (Local-First Privacy)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  ข้อมูลบิลและรายงานทั้งหมดถูกบันทึกไว้ในเบราว์เซอร์ของอุปกรณ์นี้เท่านั้น
+                  ไม่มีการส่งข้อมูลส่วนบุคคลไปยังฐานข้อมูลภายนอก
+                  คุณสามารถควบคุมและลบรายงานออกจากอุปกรณ์ได้ตลอดเวลา
+                </p>
+              </CardContent>
+            </Card>
+          </div>
         </div>
 
         <div className="mt-6 grid gap-4">

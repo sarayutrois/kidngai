@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
 
       {/* Desktop Sidebar (Rendered inside <header> for semantic compatibility and E2E regression tests) */}
-      <header className="hidden lg:flex w-64 xl:w-72 shrink-0 flex-col justify-between border-r border-[#2C333D] bg-[#181D23] text-slate-100 sticky top-0 h-screen overflow-y-auto">
+      <header className="hidden lg:flex w-64 xl:w-72 shrink-0 flex-col justify-between border-r border-[#2C333D] bg-[#181D23] text-slate-100 sticky top-0 h-screen overflow-y-auto print:hidden">
         <div>
           {/* Brand Header */}
           <div className="p-6 pb-4">
@@ -255,7 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Mobile Header Bar */}
-      <div className="flex h-16 items-center justify-between border-b border-border/80 bg-background/95 px-4 backdrop-blur-md lg:hidden">
+      <div className="flex h-16 items-center justify-between border-b border-border/80 bg-background/95 px-4 backdrop-blur-md lg:hidden print:hidden">
         <div className="flex items-center gap-3">
           <button
             aria-label={isDrawerOpen ? "ปิดเมนู" : "เปิดเมนู"}
@@ -375,7 +375,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Top Control Bar (Desktop & Tablet) */}
-        <div className="sticky top-0 z-40 hidden lg:flex h-16 items-center justify-between border-b border-border/80 bg-background/90 px-6 backdrop-blur-md">
+        <div className="sticky top-0 z-40 hidden lg:flex h-16 items-center justify-between border-b border-border/80 bg-background/90 px-6 backdrop-blur-md print:hidden">
           {/* Project Indicator */}
           <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-card px-3.5 py-1.5 text-sm font-medium shadow-sm">
             <Home className="h-4 w-4 text-primary" />

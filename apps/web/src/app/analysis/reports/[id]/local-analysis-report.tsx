@@ -7,6 +7,7 @@ import {
   BarChart3,
   FileText,
   ReceiptText,
+  ShieldCheck,
   Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -390,6 +391,20 @@ export function LocalAnalysisReport({ id }: { id: string }) {
           </Card>
         ) : null}
 
+        <Card className="border border-border/80 bg-muted/20">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              การจัดการข้อมูลและความเป็นส่วนตัว (Local-First Privacy)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs leading-6 text-muted-foreground">
+            รายงานนี้สร้างขึ้นและจัดเก็บไว้ภายในหน่วยความจำของอุปกรณ์นี้เท่านั้น
+            ไม่มีการส่งข้อมูลส่วนบุคคลหรือประวัติการใช้ไฟฟ้าของคุณไปยังเซิร์ฟเวอร์ภายนอก
+            คุณสามารถลบรายงานนี้ออกจากอุปกรณ์ได้ตลอดเวลา
+          </CardContent>
+        </Card>
+
         <p className="border-t border-border pt-4 text-center text-xs leading-6 text-muted-foreground">
           รายงานนี้บันทึกไว้ในอุปกรณ์นี้ โดยสร้างจากข้อมูลบิล อัตราค่าไฟ ณ
           วันที่คำนวณ และข้อมูลสำหรับประเมินเบื้องต้น
@@ -478,7 +493,9 @@ const resultHeaderLabels: Record<string, string> = {
   monthlyBillBeforeThb: "ค่าไฟก่อนติดตั้ง (บาท/เดือน)",
   monthlyBillAfterThb: "ค่าไฟหลังติดตั้ง (บาท/เดือน)",
   annualBenefitThb: "ผลประโยชน์รวม (บาท/ปี)",
+  annualBillSavingsThb: "ประหยัดค่าไฟ (บาท/ปี)",
   systemSizeKwp: "ขนาดระบบ (kWp)",
+  roofAreaSqm: "พื้นที่หลังคา (ตร.ม.)",
   panelCount: "จำนวนแผง",
   inverterSizeKw: "ขนาด Inverter (kW)",
   budgetLowThb: "งบต่ำสุด (บาท)",

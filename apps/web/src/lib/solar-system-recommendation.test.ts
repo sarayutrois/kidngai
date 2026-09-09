@@ -32,6 +32,7 @@ describe("Solar system recommendation", () => {
     expect(result.systemType).toBe("on_grid");
     expect(result.systemSizeKwp).toBe(5);
     expect(result.panelCount).toBe(9);
+    expect(result.estimatedRoofAreaSqm).toBe(20);
     expect(result.inverterSizeKw).toBe(5);
     expect(result.batteryRecommended).toBe(false);
     expect(result.solarOnlyPaybackYears).toBe(6.8);
@@ -99,6 +100,7 @@ describe("Solar system recommendation", () => {
     expect(result.verdict).toBe("not_recommended");
     expect(result.systemType).toBe("not_recommended");
     expect(result.panelCount).toBeNull();
+    expect(result.estimatedRoofAreaSqm).toBeNull();
     expect(result.budgetLowThb).toBeNull();
   });
 });
