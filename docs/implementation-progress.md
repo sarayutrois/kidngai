@@ -69,7 +69,7 @@
 - สถานะ: เสร็จแล้ว
 - ลบ `MainNav` ที่เป็น component ว่างและเอา import/markup ออกจากหน้าที่เคยอ้างถึง เพื่อให้มี navigation source เดียวคือ AppShell
 - เพิ่ม regression test ครอบคลุม `/analysis/new` และ `/analysis/load-data`: มี navigation group 5 กลุ่ม, ไม่มีลิงก์ Battery/EV/Ecosystem และไม่มีข้อความ Prototype ที่ห้ามแสดง
-- ตรวจ Acceptance Criteria: navigation เป็นระบบเดียวกันทุกหน้า; deep link ของโมดูลที่ยังไม่พร้อมยังถูก middleware พาไปหน้า unavailable
+- ตรวจ Acceptance Criteria: navigation เป็นระบบเดียวกันทุกหน้า; deep link ของโมดูลที่ยังไม่พร้อมยังถูก proxy พาไปหน้า unavailable
 - การทดสอบ: `npm run typecheck` และ `npm run lint` ผ่าน
 
 ## Recovery Phase 3 — Solar and end-to-end workflow verification

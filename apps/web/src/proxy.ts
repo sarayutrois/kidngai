@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { disabledAnalysisModule, productFeatures } from "@/lib/product-config";
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const disabledModule = disabledAnalysisModule(pathname);
   if (disabledModule) {

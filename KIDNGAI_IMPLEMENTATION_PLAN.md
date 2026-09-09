@@ -43,7 +43,7 @@
 - monorepo มี `apps/web` และ packages ของ shared types, calculation, tariff และ report
 - `apps/web/src/app/analysis/page.tsx` เดิม redirect ไป `/analysis/new`
 - `apps/web/src/components/app-shell.tsx` ดูแล navigation, session, project และ progress ร่วมกัน
-- `apps/web/src/middleware.ts` ปิด API Battery/EV แต่หน้า Battery/EV ไม่ได้ถูกปิดด้วยเงื่อนไขนั้น; ต้องตรวจ root/deep routes รวม Ecosystem
+- ฐานเดิมใช้ `apps/web/src/middleware.ts` ปิด API Battery/EV แต่หน้า Battery/EV ไม่ได้ถูกปิดด้วยเงื่อนไขนั้น; หลังอัปเกรด Next ใช้ `apps/web/src/proxy.ts` และต้องตรวจ root/deep routes รวม Ecosystem
 - Solar มี API `/api/solar/analyze`; Battery/EV มีผลจำลองฝั่ง browser
 - `/analysis/solar/finance` เป็น redirect กลับ Solar จึงไม่ควรเข้าใจว่าเป็นหน้า Finance ที่พร้อมแยกใช้
 - `playwright.regression.config.ts` ใช้ localhost:3000 และ `reuseExistingServer: true`; ต้องตรวจไม่ให้ทดสอบโดน server ของโปรเจกต์เก่า
@@ -198,7 +198,7 @@
 | Solar         | `apps/web/src/app/analysis/solar/`, `apps/web/src/app/api/solar/analyze/route.ts`, `apps/web/src/lib/calculation-api.ts`                          |
 | Storage/state | `apps/web/src/lib/analysis-storage.ts`, `local-load-profile.ts`, `local-solar-analysis.ts`, `active-project.ts` ในโฟลเดอร์เดียวกัน                |
 | Reports       | `apps/web/src/app/analysis/reports/`, `apps/web/src/lib/local-analysis-report.ts`, `packages/report-engine/`                                      |
-| Route access  | `apps/web/src/middleware.ts`, route files และ references ของ Battery/EV/Ecosystem                                                                 |
+| Route access  | `apps/web/src/proxy.ts`, route files และ references ของ Battery/EV/Ecosystem                                                                      |
 | Regression    | `e2e/analysis-flows.spec.ts`, `playwright.regression.config.ts`, tests ที่อยู่คู่ source                                                          |
 
 UI components ใช้ข้อมูลที่แปลงแล้ว; การเงินและ tariff คำนวณผ่าน engine เดิม ไม่สร้างสูตรซ้ำใน React หากพบ engine bug ให้บันทึกหลักฐานและแยกการแก้/ทดสอบออกจากงาน styling
@@ -253,11 +253,21 @@ git diff --check
 ### บันทึกผล M1 — 10 กันยายน 2026
 
 - Branding: เปลี่ยนชื่อที่ผู้ใช้เห็น, metadata, service health, ชื่อไฟล์ดาวน์โหลด/รายงาน และ calculation trace เป็น KIDNGAI; คง package names และ local-storage schema เดิมเพื่อไม่ทำข้อมูลผู้ใช้หาย
-- Feature boundary: เพิ่ม `apps/web/src/lib/product-config.ts` เป็น configuration กลาง; ซ่อนเมนู/CTA/รายงาน Battery, EV และ Ecosystem และกั้น root/deep routes ผ่าน middleware ไปหน้า unavailable ที่มีคำอธิบายและลิงก์กลับ
+- Feature boundary: เพิ่ม `apps/web/src/lib/product-config.ts` เป็น configuration กลาง; ซ่อนเมนู/CTA/รายงาน Battery, EV และ Ecosystem และกั้น root/deep routes ผ่าน proxy ไปหน้า unavailable ที่มีคำอธิบายและลิงก์กลับ
 - Solar-only: ตัดคำถามไฟสำรอง การตั้งค่าและข้อความ Battery/Hybrid ออกจาก Solar UI และรายงาน โดยบังคับ runtime ของรุ่นนี้ใช้สมมติฐาน On-grid; ไม่แก้สูตรภายใน calculation engine
 - Guest/local-first: ปิดหน้า `/analysis/projects`, เมนู login/project, การซิงก์บิล การโหลด Load Profile/ประวัติรายงานจากบัญชี และการส่งรายงานขึ้นบัญชีจาก guest path; การบันทึกในอุปกรณ์ยังทำงาน ส่วน Admin และ cloud APIs ยังคง authorization เดิม
 - Regression coverage: ปรับ Flow A–C ให้ตรง MVP, เพิ่มการตรวจ root/deep routes ที่ถูกปิด, ตรวจว่า navigation ไม่มีลิงก์นอก scope และอัปเดตชื่อไฟล์ดาวน์โหลดเป็น KIDNGAI; เก็บ 3 cloud UI tests รุ่นเก่าเป็น skipped ระหว่างปิด feature
 - Tests ที่รันจริง: `npm run typecheck` ผ่าน, `npm run lint` ผ่าน, `npm test` ผ่าน 301 tests, `npm run build` ผ่าน 53 routes, `npm run format` ผ่าน และ `npm run test:e2e` ผ่าน 29 tests โดย skip 3 legacy cloud UI tests
-- หนี้ format จาก M0 ที่ `apps/web/src/app/api/projects/[id]/bills/route.ts` ถูกจัดรูปและ `npm run format` ผ่านทั้ง repository แล้ว; production dependency advisories จาก M0 ยังเป็นงานแยก
-- ไฟล์หลักที่เปลี่ยน: product config, middleware, app shell/navigation, start/progress/report/solar/load-data UI, branding metadata/export names, calculation trace และ `e2e/analysis-flows.spec.ts`; รวมงาน M0–M1 เป็น milestone commit หลังผ่าน quality gates และยังไม่ push
+- หนี้ format จาก M0 ที่ `apps/web/src/app/api/projects/[id]/bills/route.ts` ถูกจัดรูปและ `npm run format` ผ่านทั้ง repository แล้ว; production dependency advisories จาก M0 ถูกแก้ใน security maintenance หลัง M1
+- ไฟล์หลักที่เปลี่ยน: product config, proxy, app shell/navigation, start/progress/report/solar/load-data UI, branding metadata/export names, calculation trace และ `e2e/analysis-flows.spec.ts`; รวมงาน M0–M1 เป็น milestone commit หลังผ่าน quality gates และยังไม่ push
 - ขั้นถัดไป: เริ่ม M2 เพื่อจัด design system, app shell และหน้าแรกให้ตรงภาพอ้างอิง โดยคง feature boundary และ regression tests ของ M1
+
+### บันทึก Security maintenance หลัง M1 — 10 กันยายน 2026
+
+- อัปเดต Next.js จาก `15.5.20` เป็น `16.3.4`, React/React DOM เป็น `19.3.0`, Sharp เป็น `0.35.4`, PostCSS เป็น `8.5.28`, Nanoid เป็น `3.3.18` และ DOMPurify เป็น `3.4.15`
+- อัปเดต Vitest จาก `2.1.9` เป็น `4.1.11` เพื่อแก้ dev dependency advisory โดยยังรองรับ Node 20; จำกัด test target ที่ `src` เพื่อไม่รันไฟล์คอมไพล์ใน `dist` ซ้ำ และตั้ง timeout 30 วินาทีสำหรับ calculation tests ที่ใช้เวลานาน
+- ย้าย Next request boundary จาก `apps/web/src/middleware.ts` เป็น `apps/web/src/proxy.ts` ตาม convention ของ Next 16 โดยคง feature guards และ Admin/API authorization เดิม
+- เก็บ `apps/web/AGENTS.md` และ `apps/web/CLAUDE.md` ที่ Next 16 สร้างไว้เพื่อชี้ agent ไปยังเอกสารที่ตรงกับเวอร์ชัน และเลิก track `apps/web/next-env.d.ts` ตามข้อกำหนดของ Next เพราะไฟล์นี้ถูกสร้างใหม่อัตโนมัติ
+- Security verification: `npm audit` และ `npm audit --omit=dev` ผ่านโดยพบ `0 vulnerabilities`
+- Regression verification: `npm run typecheck`, `npm run lint`, `npm run format`, `npm test` 301 tests, `npm run build` และ `npm run test:e2e` 29 tests ผ่านทั้งหมด; skip 3 legacy cloud UI tests ตาม feature boundary ของ M1
+- การเปลี่ยนแปลงนี้เป็น dependency/security maintenance แยกจาก milestone M2

@@ -13,7 +13,7 @@ export default [
   },
   ...tseslint.configs.recommended,
   {
-    // Next 15 checks the config file itself when detecting the plugin during build.
+    // Next checks the config file itself when detecting the plugin during build.
     files: ["**/*.{js,mjs,ts,tsx}"],
     languageOptions: {
       parser: tseslint.parser,

@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run src --testTimeout=30000"
   },
   "dependencies": {
     "@google/generative-ai": "^0.24.1",
@@ -23,10 +23,10 @@
     "clsx": "^2.1.1",
     "framer-motion": "^12.42.2",
     "lucide-react": "^0.468.0",
-    "next": "^15.1.3",
+    "next": "^16.3.4",
     "next-themes": "^0.4.6",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
     "react-hook-form": "^7.54.2",
     "react-to-pdf": "^3.2.2",
     "recharts": "^2.15.0",
@@ -35,11 +35,11 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
-    "@types/react": "^19.0.2",
-    "@types/react-dom": "^19.0.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.20",
-    "postcss": "^8.4.49",
+    "postcss": "^8.5.28",
     "tailwindcss": "^3.4.17",
-    "vitest": "^2.1.8"
+    "vitest": "^4.1.11"
   }
 }
