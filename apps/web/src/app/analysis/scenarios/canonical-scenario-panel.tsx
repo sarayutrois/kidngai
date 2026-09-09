@@ -203,6 +203,16 @@ export function CanonicalScenarioPanel() {
             นำเข้าไฟล์ CSV หรือสร้างโปรไฟล์จากเครื่องใช้ไฟฟ้าก่อน
             แล้วกลับมาคำนวณ Scenario ได้ทันที
           </p>
+          {billWorkspace?.rows && billWorkspace.rows.length > 0 ? (
+            <div className="mt-3 rounded-lg border border-primary/25 bg-primary/[0.04] p-3 text-xs leading-5 text-foreground/85">
+              <span className="font-semibold text-primary">
+                💡 พบข้อมูลบิลแล้ว {billWorkspace.rows.length} เดือน:
+              </span>{" "}
+              การเปรียบเทียบ TOU จำเป็นต้องทราบช่วงเวลาการใช้ไฟ
+              (กลางวัน/กลางคืน) แนะนำให้สร้าง Load Profile จากเครื่องใช้ไฟฟ้าใน
+              2–3 นาทีเพื่อเริ่มคำนวณ
+            </div>
+          ) : null}
           <div className="mt-4 flex flex-wrap gap-2">
             <a
               className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
@@ -280,15 +290,25 @@ export function CanonicalScenarioPanel() {
                   : "โดยไม่มีข้อมูลตัวอย่างปะปน"}
               </p>
             </div>
-            <Badge
-              variant={
-                isSampleLocalLoadProfile(activeSnapshot) ? "warning" : "success"
-              }
-            >
-              {isSampleLocalLoadProfile(activeSnapshot)
-                ? "ข้อมูลตัวอย่าง"
-                : "ข้อมูลพร้อมคำนวณ"}
-            </Badge>
+            <div className="flex flex-wrap gap-2">
+              <Badge
+                variant={
+                  isSampleLocalLoadProfile(activeSnapshot)
+                    ? "warning"
+                    : "success"
+                }
+              >
+                {isSampleLocalLoadProfile(activeSnapshot)
+                  ? "ข้อมูลตัวอย่าง"
+                  : "ข้อมูลพร้อมคำนวณ"}
+              </Badge>
+              <Badge
+                variant="outline"
+                className="border-primary/40 text-primary"
+              >
+                คำนวณสดจากชุดข้อมูลล่าสุด
+              </Badge>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="grid gap-5">
@@ -402,7 +422,12 @@ export function CanonicalScenarioPanel() {
       ) : null}
       {result && !("error" in result) ? (
         <>
-          <ScenarioView comparison={result} dataTrust={dataTrust} />
+          <ScenarioView
+            authority={authority}
+            comparison={result}
+            customerSegment={customerSegment}
+            dataTrust={dataTrust}
+          />
           <section className="rounded-xl border border-primary/30 bg-primary/[0.06] p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-primary">
               ขั้นต่อไปที่แนะนำ
