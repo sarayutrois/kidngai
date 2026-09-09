@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Prompt } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { FontSizeProvider } from "@/components/font-size-provider";
 import { AppShell } from "@/components/app-shell";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
 import { productConfig } from "@/lib/product-config";
@@ -33,8 +34,10 @@ export default function RootLayout({
           defaultTheme="light"
           disableTransitionOnChange
         >
-          <WebVitalsReporter />
-          <AppShell>{children}</AppShell>
+          <FontSizeProvider>
+            <WebVitalsReporter />
+            <AppShell>{children}</AppShell>
+          </FontSizeProvider>
         </ThemeProvider>
       </body>
     </html>

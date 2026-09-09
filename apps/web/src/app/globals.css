@@ -46,6 +46,11 @@
     --workspace-tou: 260 70% 96%;
     --workspace-solar: 43 96% 93%;
     --workspace-success: 154 55% 94%;
+    --sidebar-bg: 217 24% 12%;
+    --sidebar-foreground: 210 20% 98%;
+    --sidebar-muted: 215 15% 65%;
+    --sidebar-border: 217 20% 20%;
+    --sidebar-accent: 24 92% 47%;
     --radius: 1rem;
   }
 
@@ -115,6 +120,16 @@
   html {
     font-size: 16px;
     text-rendering: optimizeLegibility;
+    transition: font-size 0.15s ease-in-out;
+  }
+  html[data-font-size="normal"] {
+    font-size: 16px;
+  }
+  html[data-font-size="medium"] {
+    font-size: 18px;
+  }
+  html[data-font-size="large"] {
+    font-size: 20px;
   }
   body {
     @apply bg-background text-foreground font-sans;

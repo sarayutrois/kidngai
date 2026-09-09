@@ -126,12 +126,12 @@
 
 ### M2 — Design system, App Shell และหน้าแรก
 
-- [ ] เปิดดูภาพอ้างอิงแล้วกำหนด tokens, typography และ spacing ร่วมกัน
-- [ ] ทำ Sidebar บน desktop และ Drawer พร้อม keyboard/focus บน mobile
-- [ ] รักษา resume/new-analysis confirmation และการทำต่อจากข้อมูลเดิม
-- [ ] สร้างหน้าแรกสามขั้น มี CTA หลักหนึ่งจุดและสถานะไม่มีข้อมูลที่เป็นมิตร
-- [ ] ทำตัวเลือกขนาดอักษรที่ใช้งานจริง หากนำจากภาพมาใช้ และตรวจ layout เมื่อขยาย
-- [ ] ใช้ components กลางสำหรับหัวข้อ ปุ่ม ฟอร์ม ผลลัพธ์ และข้อความ error
+- [x] เปิดดูภาพอ้างอิงแล้วกำหนด tokens, typography และ spacing ร่วมกัน
+- [x] ทำ Sidebar บน desktop และ Drawer พร้อม keyboard/focus บน mobile
+- [x] รักษา resume/new-analysis confirmation และการทำต่อจากข้อมูลเดิม
+- [x] สร้างหน้าแรกสามขั้น มี CTA หลักหนึ่งจุดและสถานะไม่มีข้อมูลที่เป็นมิตร
+- [x] ทำตัวเลือกขนาดอักษรที่ใช้งานจริง หากนำจากภาพมาใช้ และตรวจ layout เมื่อขยาย
+- [x] ใช้ components กลางสำหรับหัวข้อ ปุ่ม ฟอร์ม ผลลัพธ์ และข้อความ error
 
 ผ่านเมื่อ: Desktop/Tablet/Mobile อ่านง่าย ทุกปุ่มหลักทำงาน หน้าแรกไม่แสดงผลตัวอย่างเป็นข้อมูลของผู้ใช้
 
@@ -231,7 +231,8 @@ git diff --check
 | แผนและภาพอ้างอิง               | เสร็จ               | บันทึก local ยังไม่ push                                  |
 | M0                             | เสร็จ 9 ก.ย. 2026   | Baseline ใช้งานได้บน `codex/kidngai-mvp`; เริ่ม M1 ต่อได้ |
 | M1                             | เสร็จ 10 ก.ย. 2026  | MVP เหลือ Bills, TOU, Solar และ Reports ใน guest path     |
-| M2–M7                          | ยังไม่เริ่ม         | ทำตามลำดับ dependency                                     |
+| M2                             | เสร็จ 10 ก.ย. 2026  | Design system, App Shell (Sidebar/Drawer), Font (ก ก ก)   |
+| M3–M7                          | ยังไม่เริ่ม         | ทำตามลำดับ dependency                                     |
 
 หลังแต่ละ milestone ให้เพิ่ม: ไฟล์ที่เปลี่ยน, ผลที่ผู้ใช้เห็น, คำสั่งทดสอบและผลจริง, ข้อจำกัด, commit ถ้ามี และขั้นถัดไป ห้ามบันทึกว่าผ่านหากยังไม่ได้ตรวจ
 
@@ -271,3 +272,23 @@ git diff --check
 - Security verification: `npm audit` และ `npm audit --omit=dev` ผ่านโดยพบ `0 vulnerabilities`
 - Regression verification: `npm run typecheck`, `npm run lint`, `npm run format`, `npm test` 301 tests, `npm run build` และ `npm run test:e2e` 29 tests ผ่านทั้งหมด; skip 3 legacy cloud UI tests ตาม feature boundary ของ M1
 - การเปลี่ยนแปลงนี้เป็น dependency/security maintenance แยกจาก milestone M2
+
+### บันทึกผล M2 — 10 กันยายน 2026
+
+- Design system: กำหนด design tokens โทน cream, graphite (`#181D23`), orange (`hsl(24 92% 47%)`) และ positive green (`hsl(155 51% 36%)`) ใน `globals.css` และ `tailwind.config.ts`
+- Typography & Accessibility: เพิ่ม `FontSizeProvider` และ `FontSizeToggle` (ปุ่ม "ก ก ก" 3 ระดับ: 16px, 18px, 20px) ผูกกับ `data-font-size` บน root element และบันทึกลง `localStorage` (`kidngai.font-size.v1`) พร้อม accessible `role="radiogroup"` / `role="radio"` ทำให้ layout ขยายตามสัดส่วน rem โดยไม่แตก
+- App Shell: พัฒนา Sidebar โทน graphite ฝั่งซ้ายสำหรับ desktop และ Drawer สำหรับ mobile รองรับ keyboard navigation (<kbd>Esc</kbd> ปิด Drawer, focus trapping, skip link) พร้อมคง semantic container `<header>` และ `<nav aria-label="เมนูหลัก">` สำหรับ 5 เมนูหลักของ MVP
+- หน้าแรกใหม่ (`/`): จัดวางเลย์เอาต์ตามภาพอ้างอิง `docs/design/kidngai-mvp-reference.png` มีแบนเนอร์ 3 ขั้นตอน (`WorkflowSteps`), การ์ดสรุปผล 3 ใบ (`HomeSummaryCards`: ค่าไฟปัจจุบัน, เปรียบเทียบ TOU, ประเมิน Solar) และแถบความปลอดภัย/ความเป็นส่วนตัว
+- Empty state & Trust: เมื่อยังไม่มีข้อมูลผู้ใช้ หน้าแรกจะติดป้าย "ข้อมูลตัวอย่าง" สีฟ้าชัดเจนบนการ์ดผลลัพธ์ ไม่นำตัวเลขตัวอย่างมาแสดงเสมือนเป็นผลจริงของผู้ใช้ และมีปุ่ม CTA หลักหนึ่งเดียว "เริ่มวิเคราะห์ค่าไฟ ->"
+- Feature boundary & Engine integrity: ไม่เปิด Battery/EV/Ecosystem หรือ cloud/login controls กลับมา และไม่แตะต้องสูตรการคำนวณใน calculation/tariff engine
+- Tests ที่รันจริง:
+  - `npm run format`: ผ่าน (Prettier code style)
+  - `npm run typecheck`: ผ่าน (0 type errors)
+  - `npm run lint`: ผ่าน (0 lint errors across all workspaces)
+  - `npm test`: ผ่าน 301 tests จาก 47 test files
+  - `npm run build`: ผ่าน 52 routes (Turbopack production build)
+  - `npm run test:e2e`: ผ่าน 29 tests (3 legacy tests skipped)
+- ไฟล์ที่เปลี่ยน: `apps/web/src/app/globals.css`, `apps/web/tailwind.config.ts`, `apps/web/src/app/layout.tsx`, `apps/web/src/components/app-shell.tsx`, `apps/web/src/app/page.tsx`, `apps/web/src/components/font-size-provider.tsx`, `apps/web/src/components/font-size-toggle.tsx`, `apps/web/src/components/workflow-steps.tsx`, `apps/web/src/components/home-summary-cards.tsx`, `KIDNGAI_IMPLEMENTATION_PLAN.md`
+- ข้อจำกัด: การ์ด Solar ในหน้าแรกประเมินเฉพาะระบบ On-grid ตามขอบเขตของ MVP; ตัวเลขตัวอย่างในหน้าแรกแสดงเพื่อเป็นแนวทางรูปธรรมแก่ผู้ใช้ใหม่เท่านั้น
+- ขั้นถัดไป: เริ่ม M3 — ข้อมูลค่าไฟและรูปแบบการใช้ไฟ นำ bill form, appliance builder และ importer เดิมมาจัดระเบียบใน flow ใหม่ พร้อมคำอธิบายภาษาไทยและ validation ชัดเจน
+
