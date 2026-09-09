@@ -62,7 +62,11 @@ export function AnalysisDataTrustCard({
             trust.reconciliation.varianceBeforeKwh,
             trust.reconciliation.varianceBeforePercent,
           )}
-          detail="เทียบค่าเฉลี่ยบิลจริง"
+          detail={
+            trust.reconciliation.varianceBeforeKwh === null
+              ? "ยังไม่มีบิลค่าไฟมาเปรียบเทียบ"
+              : "เทียบค่าเฉลี่ยบิลจริง"
+          }
         />
         <TrustMetric
           label="สถานะการปรับเทียบ"
@@ -73,8 +77,8 @@ export function AnalysisDataTrustCard({
           }
           detail={
             trust.reconciliation.isCalibrated
-              ? `เหลือส่วนต่าง ${formatPercent(Math.abs(trust.reconciliation.residualPercent ?? 0))}`
-              : "TOU/Solar ยังใช้ Load เดิม"
+              ? `ปรับสเกลตามบิลจริงแล้ว (เหลือต่าง ${formatPercent(Math.abs(trust.reconciliation.residualPercent ?? 0))})`
+              : "คำนวณจากโหลดโดยตรง (ยังไม่สเกลตามบิล)"
           }
         />
       </div>

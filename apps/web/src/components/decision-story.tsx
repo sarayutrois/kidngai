@@ -23,6 +23,8 @@ export function DecisionStory({
   confidence,
   tone = "positive",
   actions,
+  banner,
+  badge,
 }: {
   eyebrow?: string;
   title: string;
@@ -33,6 +35,8 @@ export function DecisionStory({
   confidence?: string;
   tone?: "positive" | "caution" | "neutral";
   actions?: ReactNode;
+  banner?: ReactNode;
+  badge?: ReactNode;
 }) {
   return (
     <section
@@ -49,10 +53,14 @@ export function DecisionStory({
         aria-hidden="true"
         className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-primary via-warning to-primary"
       />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
-      />
+      {banner ? (
+        <div className="relative border-b border-border/60">{banner}</div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
+        />
+      )}
 
       <div className="grid gap-7 p-6 pt-8 lg:grid-cols-[1.25fr_0.75fr] lg:p-8 lg:pt-10">
         <div className="min-w-0">
@@ -61,6 +69,7 @@ export function DecisionStory({
               <Sparkles aria-hidden="true" className="h-4 w-4" />
               {eyebrow}
             </p>
+            {badge}
             {confidence ? (
               <Badge className="bg-card/90" variant="outline">
                 {confidence}
