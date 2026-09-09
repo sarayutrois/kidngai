@@ -38,6 +38,10 @@ import {
   saveAnalysisGoal,
   type AnalysisGoal,
 } from "@/lib/analysis-preferences";
+import {
+  isProductFeatureEnabled,
+  type ProductFeature,
+} from "@/lib/product-config";
 
 const userTypes: Array<{
   value: AnalysisAudience;
@@ -108,7 +112,7 @@ const nextJourneys: Array<{
   description: string;
   href: string;
   icon: LucideIcon;
-  experimental?: boolean;
+  feature?: ProductFeature;
 }> = [
   {
     title: "ดูภาพรวมโหลด",
@@ -133,6 +137,7 @@ const nextJourneys: Array<{
     description: "ดูว่าควรติดหรือไม่ ขนาด งบ ระยะสำรอง และความคุ้มค่า",
     href: "/analysis/battery",
     icon: BatteryCharging,
+    feature: "battery",
   },
   {
     title: "วางแผนชาร์จ EV",
@@ -140,6 +145,7 @@ const nextJourneys: Array<{
       "เทียบ Normal, TOU, Smart Charging, Solar และกำลังเครื่องชาร์จ",
     href: "/analysis/ev",
     icon: CarFront,
+    feature: "ev",
   },
 ];
 
@@ -487,7 +493,10 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
           </div>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
             {nextJourneys
-              .filter((item) => !item.experimental)
+              .filter(
+                (item) =>
+                  !item.feature || isProductFeatureEnabled(item.feature),
+              )
               .map((item) => (
                 <a
                   key={item.href}

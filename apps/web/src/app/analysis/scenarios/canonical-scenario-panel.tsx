@@ -43,6 +43,9 @@ import type {
   LocalAnalysisReportDraft,
   StoredBillWorkspace,
 } from "@/lib/local-analysis-snapshot";
+import { isProductFeatureEnabled } from "@/lib/product-config";
+
+const cloudWorkspacesEnabled = isProductFeatureEnabled("cloudWorkspaces");
 
 export function CanonicalScenarioPanel() {
   const [snapshot, setSnapshot] = useState<LocalLoadProfileSnapshot | null>(
@@ -84,6 +87,10 @@ export function CanonicalScenarioPanel() {
       setHasBillContext(
         Boolean(matchingWorkspace) && Boolean(readLocalBillReportSnapshot()),
       );
+      if (!cloudWorkspacesEnabled) {
+        setAccountProfiles([]);
+        return;
+      }
       const query = project
         ? `?projectId=${encodeURIComponent(project.id)}`
         : "";
@@ -210,7 +217,7 @@ export function CanonicalScenarioPanel() {
               สร้างจากเครื่องใช้ไฟฟ้า
             </a>
           </div>
-          {accountProfiles.length > 0 ? (
+          {cloudWorkspacesEnabled && accountProfiles.length > 0 ? (
             <label className="mt-4 grid max-w-xl gap-1 text-sm font-medium">
               หรือเลือก Load Profile ที่บันทึกในบัญชี
               <select
@@ -413,12 +420,6 @@ export function CanonicalScenarioPanel() {
                 href="/analysis/solar"
               >
                 วิเคราะห์ Solar ต่อ
-              </a>
-              <a
-                className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-background px-4 text-sm font-medium"
-                href="/analysis/ecosystem"
-              >
-                ดูแผนพลังงานเท่าที่มี
               </a>
             </div>
           </section>

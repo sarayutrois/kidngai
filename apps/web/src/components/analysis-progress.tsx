@@ -21,6 +21,7 @@ import {
   activeProjectChangedEvent,
   readActiveProject,
 } from "@/lib/active-project";
+import { isProductReportModuleEnabled } from "@/lib/product-config";
 
 type Step = {
   label: string;
@@ -34,7 +35,6 @@ function buildSteps(projectId?: string): Step[] {
   let hasBills = false;
   let hasProfile = false;
   let hasAnalysis = false;
-  let hasEcosystem = false;
 
   try {
     const workspace = readStoredBillWorkspace();
@@ -53,14 +53,9 @@ function buildSteps(projectId?: string): Step[] {
     const reports = readLocalAnalysisReports().filter((report) =>
       localAnalysisReportMatchesProject(report, projectId),
     );
-    hasAnalysis = reports.some(
-      (report) =>
-        report.module === "scenario" ||
-        report.module === "solar" ||
-        report.module === "battery" ||
-        report.module === "ev",
+    hasAnalysis = reports.some((report) =>
+      isProductReportModuleEnabled(report.module),
     );
-    hasEcosystem = reports.some((report) => report.module === "ecosystem");
   } catch {
     // The checklist remains actionable if a legacy or corrupt local value is found.
   }
@@ -98,20 +93,15 @@ function buildSteps(projectId?: string): Step[] {
     {
       label: "วิเคราะห์ทางเลือก",
       href: "/analysis/scenarios",
-      activePaths: [
-        "/analysis/scenarios",
-        "/analysis/solar",
-        "/analysis/battery",
-        "/analysis/ev",
-      ],
+      activePaths: ["/analysis/scenarios", "/analysis/solar"],
       done: hasAnalysis,
-      missing: "เทียบ TOU, Solar, Battery หรือ EV",
+      missing: "เทียบค่าไฟ TOU หรือประเมินโซลาร์",
     },
     {
       label: "สรุปและรายงาน",
       href: "/analysis/reports",
-      activePaths: ["/analysis/ecosystem", "/analysis/reports"],
-      done: hasEcosystem,
+      activePaths: ["/analysis/reports"],
+      done: hasAnalysis,
       missing: "สร้างรายงานเมื่อพร้อม",
     },
   ];

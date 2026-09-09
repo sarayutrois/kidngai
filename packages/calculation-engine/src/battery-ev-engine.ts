@@ -1075,7 +1075,7 @@ export function createDemoPhase6Input(
   const costSource: Phase6SourceMetadata = {
     status: "demo",
     sourceUrl: null,
-    authority: "Thai Energy Planner demo",
+    authority: "KIDNGAI demo",
     notes:
       "ต้นทุนอุปกรณ์เป็นค่าตัวอย่างสำหรับการประเมินเบื้องต้น ไม่ใช่ใบเสนอราคาในตลาด.",
   };

@@ -9,7 +9,7 @@ type CsvRow = Record<string, string | number | null | undefined>;
 
 export function ReportActions({
   csvRows,
-  fileBaseName = "thai-energy-planner-report",
+  fileBaseName = "kidngai-report",
   jsonData,
   pdfLabel = "ดาวน์โหลด PDF",
   pdfTargetId,
@@ -157,6 +157,6 @@ function safeFileName(value: string) {
     value
       .trim()
       .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
-      .replace(/^-|-$/g, "") || "thai-energy-planner-report"
+      .replace(/^-|-$/g, "") || "kidngai-report"
   );
 }

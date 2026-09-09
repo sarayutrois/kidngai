@@ -414,7 +414,7 @@ export function runSolarAnalyzeApiCalculation(
       yieldSource: solarResource?.source ?? {
         status: "draft",
         sourceUrl: null,
-        authority: "Thai Energy Planner system assumptions",
+        authority: "KIDNGAI system assumptions",
         notes:
           "ค่าเริ่มต้นผลผลิต Solar สำหรับคัดกรองเบื้องต้น ผู้ใช้ควรระบุตำแหน่งเพื่อใช้ข้อมูล PVGIS ก่อนตัดสินใจลงทุน",
       },
@@ -425,7 +425,7 @@ export function runSolarAnalyzeApiCalculation(
       exportLimitKw: request.exportLimitKw ?? 10,
       status: "draft",
       sourceUrl: null,
-      authority: "User input or Thai Energy Planner system assumption",
+      authority: "User input or KIDNGAI system assumption",
       notes:
         "อัตรารับซื้อเป็นค่าเริ่มต้นของระบบจนกว่าผู้ใช้จะยืนยันสิทธิและอัตราของโครงการ",
     },

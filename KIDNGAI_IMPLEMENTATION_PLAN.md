@@ -1,0 +1,263 @@
+# แผนพัฒนา KIDNGAI MVP
+
+วันที่จัดทำ: 9 กันยายน 2026
+
+สถานะ: แผนพร้อมเริ่มดำเนินการ ยังไม่ได้เริ่ม implementation ในชุดงานนี้
+
+## 1. ผลลัพธ์ที่ต้องส่งมอบ
+
+เว็บไซต์ KIDNGAI (คิดง่าย) สำหรับคำนวณค่าไฟ เปรียบเทียบ TOU และประเมิน Solar ที่ผู้ใช้ทุกวัยเดินจากกรอกข้อมูลจนถึงดาวน์โหลดรายงานได้ครบ ใช้ Calculation Engine เดิมเป็นฐานและปรับ UI/UX ให้เรียบง่าย
+
+คำอธิบายแบรนด์: **คิดค่าไฟ · วางแผน TOU · ประเมินโซลาร์**
+
+ความสมบูรณ์หมายถึงเส้นทางงานทำงานจริง รวมสถานะไม่มีข้อมูล ข้อมูลผิด ผลล้าสมัย และข้อผิดพลาด ไม่ใช่แค่หน้าเว็บเหมือนภาพ
+
+## 2. ขอบเขตและสิ่งที่เลื่อนไปภายหลัง
+
+ใน MVP:
+
+- หน้าแรกมีจุดเริ่มต้นหลักหนึ่งจุด พร้อมอธิบายค่าไฟ → TOU → Solar
+- กรอกข้อมูลผู้ใช้ไฟ/ประเภทมิเตอร์และบิล พร้อมจัดทำรูปแบบการใช้ไฟ
+- สรุปค่าไฟและองค์ประกอบที่มีข้อมูลรองรับ
+- เปรียบเทียบมิเตอร์ปกติกับ TOU พร้อมสมมติฐานและข้อจำกัด
+- ประเมิน Solar: ขนาด พื้นที่หลังคา ผลประหยัด และระยะคืนทุน
+- สรุปและส่งออก/พิมพ์รายงานภาษาไทย
+- บันทึกงานในอุปกรณ์และทำต่อได้ พร้อมแยกตัวอย่างออกจากข้อมูลจริง
+- Mobile, keyboard, การขยายตัวอักษร และข้อความช่วยเหลือ
+
+นอก MVP:
+
+- Battery, EV, Ecosystem รวมถึง direct links และปุ่มในรายงาน/คำแนะนำที่พาเข้าโมดูลเหล่านี้
+- Energy Flow รวมอุปกรณ์, ข้อมูลสดจากอุปกรณ์ และระบบแจ้งเตือน
+- หน้าการเงินขั้นสูง เช่น NPV/IRR/sensitivity แยกเป็นโมดูล; คงการคำนวณที่จำเป็นสำหรับผล Solar
+- ระบบสมาชิก การ sync ข้ามอุปกรณ์ และฐานข้อมูล production ใหม่เป็นเงื่อนไขบังคับ
+- ระบบ AI แบบมีค่าใช้จ่ายเป็นขั้นตอนบังคับ
+- Admin ในเมนูผู้ใช้ทั่วไป; route เดิมยังต้องมีการป้องกันฝั่ง server
+
+เก็บโค้ดเครื่องคำนวณ Battery/EV ไว้ก่อน แต่กั้นการเข้าถึงหน้าในผลิตภัณฑ์ KIDNGAI ไม่ใช้เพียงการซ่อนเมนู
+
+## 3. ฐานโค้ดและข้อเท็จจริงที่ตรวจแล้ว
+
+- Workspace: `C:\Projects\kidngai`
+- Next.js 15 / React 19 / TypeScript / Tailwind 3 / Recharts / Lucide / Framer Motion มีอยู่แล้ว
+- monorepo มี `apps/web` และ packages ของ shared types, calculation, tariff และ report
+- `apps/web/src/app/analysis/page.tsx` เดิม redirect ไป `/analysis/new`
+- `apps/web/src/components/app-shell.tsx` ดูแล navigation, session, project และ progress ร่วมกัน
+- `apps/web/src/middleware.ts` ปิด API Battery/EV แต่หน้า Battery/EV ไม่ได้ถูกปิดด้วยเงื่อนไขนั้น; ต้องตรวจ root/deep routes รวม Ecosystem
+- Solar มี API `/api/solar/analyze`; Battery/EV มีผลจำลองฝั่ง browser
+- `/analysis/solar/finance` เป็น redirect กลับ Solar จึงไม่ควรเข้าใจว่าเป็นหน้า Finance ที่พร้อมแยกใช้
+- `playwright.regression.config.ts` ใช้ localhost:3000 และ `reuseExistingServer: true`; ต้องตรวจไม่ให้ทดสอบโดน server ของโปรเจกต์เก่า
+- `.env.example` มีค่าตัวอย่าง local ไม่ใช่ secrets สำหรับ deploy; ตรวจชื่อ environment variables ที่โค้ดใช้จริงก่อนตั้งค่า
+- เอกสารเก่ามีสถานะหลายยุค ห้ามใช้ยอด tests หรือคำว่า completed ใน README เป็นหลักฐานว่าปัจจุบันผ่านแล้ว
+
+การตั้งค่า Vercel จากงานแยกโปรเจกต์ก่อนหน้า (ตรวจอีกครั้งเมื่อจะ deploy):
+
+- project `kidngai`, production branch `main`, framework Next.js
+- root repository, build `npx prisma generate && npm run build`
+- output `apps/web/.next`
+- ไม่ใช้ `prisma migrate deploy` กับฐานข้อมูลของเว็บเก่า
+
+## 4. แนวทางหน้าจอและการกรอกข้อมูล
+
+ภาพอ้างอิง: `docs/design/kidngai-mvp-reference.png`
+
+ใช้โทน cream, graphite, orange และสีเขียวสำหรับผลเชิงบวก เมนูมี หน้าแรก / ข้อมูลค่าไฟ / เปรียบเทียบ TOU / ประเมินโซลาร์ / รายงาน / ช่วยเหลือ หน้าแรกต้องมีพื้นที่ว่างและข้อความที่อ่านได้ง่าย
+
+ข้อที่ต้องปรับจากภาพเมื่อสร้างจริง:
+
+- เปลี่ยน Thai Energy Planner เป็น KIDNGAI พร้อมคำไทย “คิดง่าย”
+- ภาพมีตัวเลขประกอบ เช่น 2,027 บาท/เดือน และ Solar 5.0 kWp ห้าม hardcode เป็นผลของผู้ใช้
+- ถ้ายังไม่กรอกข้อมูล ให้แสดงสิ่งที่ต้องเตรียมและปุ่มเริ่มต้น; ผลตัวอย่างต้องติดป้าย “ข้อมูลตัวอย่าง”
+- ไม่อ้างว่ารับประกันประหยัดหรือเหมาะติดตั้งจากภาพเพียงอย่างเดียว
+- ข้อความความเป็นส่วนตัวต้องตรงกับการส่งข้อมูลจริง: Solar อาจส่งข้อมูลไป API เพื่อคำนวณ
+- รูปช่วยเหลือไม่ควรสื่อว่ามี call center หากไม่มีบริการจริง; ใช้คำอธิบายหรือ FAQ ที่ใช้งานได้
+- การ์ดผลลัพธ์/กราฟแสดงหลังมีผลที่ถูกต้อง จัดหน้า mobile ใหม่เป็นแนวตั้ง
+
+เส้นทางข้อมูลที่แนะนำ:
+
+1. เลือกเป้าหมายและระบุประเภทผู้ใช้ไฟ/มิเตอร์
+2. เพิ่มบิลเพื่อดูภาพรวมค่าไฟ
+3. ก่อน TOU/Solar ให้สร้างรูปแบบการใช้ไฟตามเวลา จากเครื่องใช้ไฟฟ้าหรือไฟล์โหลด
+4. ตรวจข้อมูลและสมมติฐาน แล้วกดคำนวณ
+5. ดูผลค่าไฟ/TOU แล้วประเมิน Solar ต่อได้
+6. บันทึกหรือพิมพ์รายงานจากผลเดียวกับที่หน้าจอแสดง
+
+หน้า “ข้อมูลค่าไฟ” อาจมีทั้งบิลและรูปแบบการใช้ไฟ พร้อมบอกว่าส่วนใดจำเป็นสำหรับเป้าหมายที่เลือก การกรอกแบบง่ายเป็นทางหลัก ส่วน CSV/XLSX เป็นตัวเลือกเพิ่มเติม ใช้ engine flow ที่ตรวจแล้วเป็นข้อกำหนด ไม่เปลี่ยนลำดับจนทำลาย validation เดิม
+
+## 5. หลักความถูกต้องที่ต้องรักษา
+
+- บิลอย่างเดียวไม่บอกเวลาใช้ไฟ จึงยังสรุป TOU หรือ Solar อย่างน่าเชื่อถือไม่ได้ ต้องมี Load Profile หรือสมมติฐานที่ระบุชัด
+- ไม่แปลงบิลเป็นหน่วยโดยหารด้วยอัตราคงที่ หาก engine ใช้อัตราขั้นบันได/Ft/ค่าบริการ/VAT
+- แยกข้อมูลจริง ข้อมูลกรอกเอง ค่าประมาณเดือนที่ขาด และข้อมูลตัวอย่าง
+- มีบิล 3 เดือนแล้วเติมประมาณการ 9 เดือน ห้ามขึ้นว่า “ข้อมูลจริงครบ 12 เดือน”
+- ผลรายเดือน/รายปีระบุช่วงเวลาและหน่วยให้ชัด; ไม่คูณเดือนเดียวด้วย 12 แทน annual logic ที่มีอยู่
+- ใช้ tariff snapshot, version, แหล่งที่มา และวันที่ตรวจสอบตามข้อมูลที่ใช้คำนวณ
+- หาก TOU ไม่ประหยัด ให้แสดงตามจริง; ผล Solar ที่ไม่คืนทุนไม่แสดง 0 ปีหรือแต่งตัวเลข
+- ไม่รวม savings TOU และ Solar ด้วยการบวกผลอิสระ ต้องเทียบกับ baseline ที่นิยามไว้
+- แก้ Load Profile/บิล/assumptions แล้วผลเก่าต้องเป็น stale และให้คำนวณใหม่
+- ผูกผลกับ project/dataset/input version ที่ถูกต้องเมื่อมีหลายโครงการ และตรวจว่า event เปลี่ยนข้อมูลทำให้หน้าอัปเดต
+- อย่าอ่าน localStorage ระหว่าง server render; มี loading/empty/error และรับมือ storage unavailable
+- เปลี่ยนชื่อแบรนด์ไม่จำเป็นต้องเปลี่ยนชื่อ npm workspace packages หรือ storage keys ทั้งระบบ
+
+## 6. Milestones และเกณฑ์ตรวจรับ
+
+### M0 — ตรวจ baseline และเตรียมพื้นที่ทำงาน
+
+- [x] ตรวจ git status, origin และ HEAD; อ่าน AGENTS.md ที่มีผลถ้ามี
+- [x] สร้าง/ใช้ branch `codex/kidngai-mvp` ภายใน repository ใหม่
+- [x] ตรวจ lockfile/install scripts แล้วติดตั้ง dependencies และ generate Prisma client ตามที่จำเป็น
+- [x] ตรวจการเรียก backend/auth/AI ที่จำเป็นจริงสำหรับ guest flow โดยไม่ใช้ secrets เก่า
+- [x] รัน baseline ที่เกี่ยวข้อง บันทึกคำสั่ง ผล และข้อบกพร่องเดิม
+- [x] ตรวจ source และ tests ของ yearly calculation ก่อนสรุปว่าคำนวณ 12 เดือนครบแล้ว
+- [x] ยืนยัน dev server ที่จะทดสอบมาจาก KIDNGAI; ใช้ port แยกและปรับ test config ให้ตรงถ้า 3000 ถูกใช้อยู่
+
+ผ่านเมื่อ: รู้ว่าอะไรทำงานแล้ว อะไรเป็นบั๊กเดิม และมี local runtime สำหรับโปรเจกต์ใหม่ที่ตรวจสอบได้
+
+### M1 — ลดขอบเขตฟังก์ชันและเปลี่ยนแบรนด์
+
+- [x] เปลี่ยนชื่อที่ผู้ใช้เห็น, metadata, ชื่อไฟล์รายงาน และข้อความช่วยเหลือเป็น KIDNGAI
+- [x] ใช้ feature configuration กลางสำหรับโมดูลที่เปิดให้ใช้ ตรวจว่า flag เดิมถูกอ่านจริง
+- [x] กั้น Battery/EV/Ecosystem ทั้งเมนู ปุ่มลัด CTA/deep routes และคำแนะนำที่เชื่อมกัน
+- [x] หน้าเข้าไม่ได้มีคำอธิบาย/ลิงก์กลับหรือ 404 ที่เหมาะสม โดยไม่เปลี่ยนสูตรใน engine
+- [x] ตัดการแสดง login/cloud controls ที่ใช้ไม่ได้ออกจาก guest path
+- [x] คง server authorization ของ Admin และ API เดิม
+
+ผ่านเมื่อ: ผู้ใช้เดินทางได้เฉพาะฟังก์ชันใน MVP และไม่มี dead end จากเมนูเดิม
+
+### M2 — Design system, App Shell และหน้าแรก
+
+- [ ] เปิดดูภาพอ้างอิงแล้วกำหนด tokens, typography และ spacing ร่วมกัน
+- [ ] ทำ Sidebar บน desktop และ Drawer พร้อม keyboard/focus บน mobile
+- [ ] รักษา resume/new-analysis confirmation และการทำต่อจากข้อมูลเดิม
+- [ ] สร้างหน้าแรกสามขั้น มี CTA หลักหนึ่งจุดและสถานะไม่มีข้อมูลที่เป็นมิตร
+- [ ] ทำตัวเลือกขนาดอักษรที่ใช้งานจริง หากนำจากภาพมาใช้ และตรวจ layout เมื่อขยาย
+- [ ] ใช้ components กลางสำหรับหัวข้อ ปุ่ม ฟอร์ม ผลลัพธ์ และข้อความ error
+
+ผ่านเมื่อ: Desktop/Tablet/Mobile อ่านง่าย ทุกปุ่มหลักทำงาน หน้าแรกไม่แสดงผลตัวอย่างเป็นข้อมูลของผู้ใช้
+
+### M3 — ข้อมูลค่าไฟและรูปแบบการใช้ไฟ
+
+- [ ] นำ bill form, appliance builder และ importer เดิมมาใช้ใน flow ใหม่
+- [ ] ใช้คำไทยพร้อมตัวอย่างหน่วยและ validation ใกล้ช่องที่ผิด
+- [ ] แสดงข้อมูลที่ยังขาดสำหรับ TOU/Solar พร้อมปุ่มไปทำขั้นที่จำเป็น
+- [ ] คงการ save/resume/refresh และแจ้งกรณีบันทึกไม่ได้
+- [ ] ตรวจ sample, ข้อมูลไม่ครบเดือน, ไฟล์ผิดรูปแบบ และการเริ่มวิเคราะห์ใหม่
+
+ผ่านเมื่อ: ผู้ใช้สร้าง dataset ที่ใช้คำนวณจริงได้และข้อมูลไม่หายระหว่างเปลี่ยนหน้า/refresh
+
+### M4 — ผลค่าไฟและ TOU
+
+- [ ] แสดงคำตอบและช่วงเวลาก่อนกราฟ รายละเอียดสูตรกดขยายได้
+- [ ] ใช้ผลจาก calculation/tariff engine เดิมผ่านตัวแปลงข้อมูลเพื่อแสดงผล
+- [ ] จัด normal/TOU comparison ให้มีฐานเดียวกัน พร้อมกรณีไม่คุ้มและข้อมูลไม่เพียงพอ
+- [ ] ไม่บังคับผู้ใช้เปิดกราฟเพื่อเข้าใจข้อเสนอแนะ
+
+ผ่านเมื่อ: ตัวเลข UI ตรงกับผล engine ของชุดข้อมูลเดียวกัน และ stale result ไม่ถูกแสดงเป็นผลปัจจุบัน
+
+### M5 — Solar
+
+- [ ] ใช้ Solar API และ input schema เดิม พร้อมตรวจ readiness ก่อนเรียก
+- [ ] แสดงขนาดระบบ พื้นที่หลังคา ประหยัดต่อปี ระยะคืนทุน และคำว่า “ประเมินเบื้องต้น”
+- [ ] แยกค่าที่ผู้ใช้กรอกออกจากค่าเริ่มต้นและ assumptions; คำนวณหลัง explicit action
+- [ ] แสดงกรณีคำนวณไม่ได้ ไม่คืนทุน และข้อมูลล้าสมัยอย่างเข้าใจง่าย
+- [ ] Core flow ใช้งานได้โดยไม่ต้องมีบริการ AI แบบเสียเงิน
+
+ผ่านเมื่อ: Solar ใช้ข้อมูลเดียวกับ TOU/บิลและแสดงสถานะผลอย่างถูกต้อง
+
+### M6 — รายงานและความครบถ้วนของเส้นทาง
+
+- [ ] สรุปค่าไฟ TOU Solar เฉพาะส่วนที่คำนวณแล้ว พร้อมข้อจำกัด
+- [ ] export/print ภาษาไทยจากผลชุดเดียวกับหน้าจอ มีเวลาและ assumptions กำกับ
+- [ ] ป้องกันรายงาน stale และไม่รวม Battery/EV/Ecosystem
+- [ ] ข้อความความเป็นส่วนตัวอธิบายการเก็บในอุปกรณ์/การส่ง API ตรงพฤติกรรมจริง
+
+ผ่านเมื่อ: เดินจากเริ่มงานจนถึงเปิดไฟล์รายงานที่ดาวน์โหลดจริงได้ครบ
+
+### M7 — ตรวจรับและเตรียมเผยแพร่
+
+- [ ] ตรวจ layout ที่ 1440, 768 และ 390 px รวม zoom 200% และ keyboard flow
+- [ ] ตัวอักษรหลักเป้าหมาย 18px, ปุ่มเป้าหมายอย่างน้อย 48px, ไม่ใช้สีสื่อความหมายอย่างเดียว
+- [ ] ตรวจ labels, focus visibility, heading order, contrast และลด motion
+- [ ] รัน lint/typecheck/unit/integration/build และ E2E ที่เหมาะกับ scope ใหม่
+- [ ] ปรับ tests ของ navigation ตาม scope อย่างมีเหตุผล เก็บ engine tests และเพิ่มกรณี unavailable ให้โมดูลที่ปิด
+- [ ] ตรวจ report ไทยด้วยตา ไม่ใช้เพียงการมีไฟล์ PDF เป็นหลักฐาน
+- [ ] บันทึกผลและ known limitations; แสดง local/preview ให้ตรวจได้
+- [ ] ตรวจ Vercel target และ origin ก่อน push; การรวมเข้า main เป็นขั้น release ที่ทำให้ production deploy อัตโนมัติ
+
+ผ่านเมื่อ: MVP core flow ไม่มี blocker, ตรวจโหมด guest ได้, ผลคำนวณสอดคล้อง และมีรายการข้อจำกัดจริงพร้อมส่งมอบ
+
+## 7. จุดเริ่มต้นในโค้ด
+
+| งาน           | ไฟล์/โฟลเดอร์ที่ควรตรวจ                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout/แบรนด์ | `apps/web/src/components/app-shell.tsx`, `apps/web/src/app/layout.tsx`, `apps/web/src/app/page.tsx`                                               |
+| Design tokens | `apps/web/src/app/globals.css`, `apps/web/tailwind.config.ts`, `apps/web/src/components/ui/`                                                      |
+| Start flow    | `apps/web/src/app/analysis/new/`, `apps/web/src/lib/analysis-start.ts`                                                                            |
+| บิลและโหลด    | `apps/web/src/app/analysis/load-data/`, `apps/web/src/components/appliance-load-builder.tsx`, `apps/web/src/components/load-profile-importer.tsx` |
+| ค่าไฟ/TOU     | `apps/web/src/app/analysis/scenarios/`, `packages/calculation-engine/`, `packages/tariff-engine/`                                                 |
+| Solar         | `apps/web/src/app/analysis/solar/`, `apps/web/src/app/api/solar/analyze/route.ts`, `apps/web/src/lib/calculation-api.ts`                          |
+| Storage/state | `apps/web/src/lib/analysis-storage.ts`, `local-load-profile.ts`, `local-solar-analysis.ts`, `active-project.ts` ในโฟลเดอร์เดียวกัน                |
+| Reports       | `apps/web/src/app/analysis/reports/`, `apps/web/src/lib/local-analysis-report.ts`, `packages/report-engine/`                                      |
+| Route access  | `apps/web/src/middleware.ts`, route files และ references ของ Battery/EV/Ecosystem                                                                 |
+| Regression    | `e2e/analysis-flows.spec.ts`, `playwright.regression.config.ts`, tests ที่อยู่คู่ source                                                          |
+
+UI components ใช้ข้อมูลที่แปลงแล้ว; การเงินและ tariff คำนวณผ่าน engine เดิม ไม่สร้างสูตรซ้ำใน React หากพบ engine bug ให้บันทึกหลักฐานและแยกการแก้/ทดสอบออกจากงาน styling
+
+## 8. การทดสอบและขอบเขตการเผยแพร่
+
+คำสั่งตาม scripts ปัจจุบัน:
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run test:e2e
+npm run format
+git diff --check
+```
+
+รันตามความเสี่ยงและ milestone ไม่ต้องรันทุกชุดซ้ำกับทุกการแก้ spacing ใช้ formatter เฉพาะไฟล์ที่แก้ และแยกผลล้มเหลวเดิมที่อยู่นอก scope แทนการจัดรูปทั้ง repository โดยไม่จำเป็น
+
+กรณีตรวจรับหลัก: ไม่มีข้อมูล, โหลดจริง+บิล, sample, เดือนขาด, บิลซ้ำ/ค่าผิด, refresh, continue/new, แก้ input หลังคำนวณ, TOU ไม่ประหยัด, Solar ไม่มี payback, API error, storage error, รายงานไทย และการเข้าถึงโมดูลที่ปิดผ่าน URL
+
+งานเริ่มต้นนี้ใช้ guest/local-first เป็นแนวทาง ไม่สัญญาว่า cloud/auth ใช้งานครบก่อนจัดตั้งบริการใหม่ การซื้อบริการ/โดเมนและการย้ายฐานข้อมูลเก่าไม่อยู่ในแผน
+
+## 9. บันทึกความคืบหน้าสำหรับคอนเท็กซ์ถัดไป
+
+| Milestone                      | สถานะ               | ผล/สิ่งที่ต้องทำต่อ                                       |
+| ------------------------------ | ------------------- | --------------------------------------------------------- |
+| เตรียมโฟลเดอร์/repo/deployment | เสร็จจากงานก่อนหน้า | โค้ดยังเป็นฐานเดิม                                        |
+| แผนและภาพอ้างอิง               | เสร็จ               | บันทึก local ยังไม่ push                                  |
+| M0                             | เสร็จ 9 ก.ย. 2026   | Baseline ใช้งานได้บน `codex/kidngai-mvp`; เริ่ม M1 ต่อได้ |
+| M1                             | เสร็จ 10 ก.ย. 2026  | MVP เหลือ Bills, TOU, Solar และ Reports ใน guest path     |
+| M2–M7                          | ยังไม่เริ่ม         | ทำตามลำดับ dependency                                     |
+
+หลังแต่ละ milestone ให้เพิ่ม: ไฟล์ที่เปลี่ยน, ผลที่ผู้ใช้เห็น, คำสั่งทดสอบและผลจริง, ข้อจำกัด, commit ถ้ามี และขั้นถัดไป ห้ามบันทึกว่าผ่านหากยังไม่ได้ตรวจ
+
+### บันทึกผล M0 — 9 กันยายน 2026
+
+- พื้นที่ทำงาน: repository ใหม่ `C:\Projects\kidngai`, HEAD ตั้งต้น `0e6c90a`, `origin` ชี้ `sarayutrois/kidngai`; ไม่ได้แก้หรือ push ไป `legacy`
+- Branch: สร้าง `codex/kidngai-mvp`; ไม่มี `AGENTS.md` ที่มีผลใน repository
+- Runtime: Node `v24.16.0`, npm `11.13.0`; ติดตั้งจาก `package-lock.json` ด้วย `npm ci` สำเร็จ 496 packages และ `npm run prisma:generate` สำเร็จด้วย Prisma Client `5.22.0`
+- Guest flow: การเริ่มงาน บิล Load Profile ผลวิเคราะห์ และรายงาน local ใช้ browser storage/engine ได้โดยไม่ต้องมี database, Supabase หรือ Gemini; cloud project/report APIs ต้องมี Supabase และ database จึงไม่ใช่ dependency ของ guest flow
+- บริการเสริม: bill OCR และ Solar Copilot ต้องมี `GEMINI_API_KEY`; Solar summary มี rule-based fallback; Solar analysis เรียก PVGIS เมื่อมีพิกัดแต่รับมือ network failure แล้วกลับไปใช้ solar resource ภายในได้
+- Yearly calculation: ตรวจ `processMonthlyBills` ใน `apps/web/src/lib/calculation-api.ts` และ loop 12 เดือนใน `packages/calculation-engine/src/solar-engine.ts`; ข้อมูลไม่ครบปีถูกเติมด้วยค่าเฉลี่ยพร้อม warning ส่วน engine คำนวณและรวมผลแต่ละเดือนแยกกัน มี `monthlyBreakdown` 12 เดือนเมื่อใช้ representative profile
+- Tests ที่รันจริง: `npm run typecheck` ผ่าน, `npm run lint` ผ่าน, `npm test` ผ่าน 301 tests จาก 47 test files, `npm run build` ผ่าน 53 routes และ `npm run test:e2e` ผ่าน 32 tests
+- Dev server: ก่อนรันไม่มี listener ที่ port 3000/3100; Playwright เปิด `npm run dev` จาก repository นี้เองที่ port 3000 และปิดหลังจบ จึงไม่ใช้ server ของโปรเจกต์เก่า
+- ข้อบกพร่อง/หนี้เดิม: `npm run format` ไม่ผ่านที่ `apps/web/src/app/api/projects/[id]/bills/route.ts` และไฟล์แผนก่อนจัดรูป; `npm audit --omit=dev` พบ production dependency advisories 5 รายการ (moderate 1, high 3, critical 1 โดย `next` เป็น direct dependency); npm เตือน Recharts 2.x หมดระยะดูแล
+- ขอบเขตเดิมที่ยืนยันเพื่อแก้ใน M1: UI/metadata ยังเป็น Thai Energy Planner, login control ยังแสดงเมื่อ Supabase ไม่ได้ตั้งค่า และหน้า Battery/EV/Ecosystem ยังเข้าทาง URL ได้แม้ API Battery/EV ถูกกั้นแล้ว
+- ไฟล์ที่เปลี่ยนใน M0: `KIDNGAI_IMPLEMENTATION_PLAN.md` เพื่อบันทึกสถานะและผลตรวจ; ไม่มี commit หรือ push
+- ขั้นถัดไป: M1 สร้าง feature configuration กลาง เปลี่ยนแบรนด์ ปิดเส้นทางนอก MVP และนำ cloud/login controls ออกจาก guest path โดยคง authorization ฝั่ง server
+
+### บันทึกผล M1 — 10 กันยายน 2026
+
+- Branding: เปลี่ยนชื่อที่ผู้ใช้เห็น, metadata, service health, ชื่อไฟล์ดาวน์โหลด/รายงาน และ calculation trace เป็น KIDNGAI; คง package names และ local-storage schema เดิมเพื่อไม่ทำข้อมูลผู้ใช้หาย
+- Feature boundary: เพิ่ม `apps/web/src/lib/product-config.ts` เป็น configuration กลาง; ซ่อนเมนู/CTA/รายงาน Battery, EV และ Ecosystem และกั้น root/deep routes ผ่าน middleware ไปหน้า unavailable ที่มีคำอธิบายและลิงก์กลับ
+- Solar-only: ตัดคำถามไฟสำรอง การตั้งค่าและข้อความ Battery/Hybrid ออกจาก Solar UI และรายงาน โดยบังคับ runtime ของรุ่นนี้ใช้สมมติฐาน On-grid; ไม่แก้สูตรภายใน calculation engine
+- Guest/local-first: ปิดหน้า `/analysis/projects`, เมนู login/project, การซิงก์บิล การโหลด Load Profile/ประวัติรายงานจากบัญชี และการส่งรายงานขึ้นบัญชีจาก guest path; การบันทึกในอุปกรณ์ยังทำงาน ส่วน Admin และ cloud APIs ยังคง authorization เดิม
+- Regression coverage: ปรับ Flow A–C ให้ตรง MVP, เพิ่มการตรวจ root/deep routes ที่ถูกปิด, ตรวจว่า navigation ไม่มีลิงก์นอก scope และอัปเดตชื่อไฟล์ดาวน์โหลดเป็น KIDNGAI; เก็บ 3 cloud UI tests รุ่นเก่าเป็น skipped ระหว่างปิด feature
+- Tests ที่รันจริง: `npm run typecheck` ผ่าน, `npm run lint` ผ่าน, `npm test` ผ่าน 301 tests, `npm run build` ผ่าน 53 routes, `npm run format` ผ่าน และ `npm run test:e2e` ผ่าน 29 tests โดย skip 3 legacy cloud UI tests
+- หนี้ format จาก M0 ที่ `apps/web/src/app/api/projects/[id]/bills/route.ts` ถูกจัดรูปและ `npm run format` ผ่านทั้ง repository แล้ว; production dependency advisories จาก M0 ยังเป็นงานแยก
+- ไฟล์หลักที่เปลี่ยน: product config, middleware, app shell/navigation, start/progress/report/solar/load-data UI, branding metadata/export names, calculation trace และ `e2e/analysis-flows.spec.ts`; รวมงาน M0–M1 เป็น milestone commit หลังผ่าน quality gates และยังไม่ push
+- ขั้นถัดไป: เริ่ม M2 เพื่อจัด design system, app shell และหน้าแรกให้ตรงภาพอ้างอิง โดยคง feature boundary และ regression tests ของ M1

@@ -25,7 +25,7 @@ export function LocalDataBackupControls() {
       if (value !== null) data[key] = value;
     }
     downloadJsonFile(
-      `thai-energy-planner-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      `kidngai-backup-${new Date().toISOString().slice(0, 10)}.json`,
       {
         format: "thai-energy-planner-local-backup",
         version: 1,
@@ -47,7 +47,7 @@ export function LocalDataBackupControls() {
         !parsed.data ||
         typeof parsed.data !== "object"
       )
-        throw new Error("ไฟล์สำรองไม่ใช่รูปแบบของ Thai Energy Planner");
+        throw new Error("ไฟล์สำรองไม่ใช่รูปแบบที่ KIDNGAI รองรับ");
       for (const key of backupKeys) {
         const value = parsed.data[key];
         if (value !== undefined && typeof value !== "string")

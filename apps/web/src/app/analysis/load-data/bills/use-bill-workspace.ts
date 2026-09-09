@@ -264,12 +264,12 @@ export function useBillWorkspace(
       updatedAt: new Date().toISOString(),
       ...(workspaceProjectId ? { projectId: workspaceProjectId } : {}),
     };
-    downloadJsonFile("thai-energy-planner-bills.json", payload);
+    downloadJsonFile("kidngai-bills.json", payload);
   }
 
   function exportWorkspaceCsv() {
     downloadTextFile(
-      "thai-energy-planner-bills.csv",
+      "kidngai-bills.csv",
       exportToCsv(
         rows.map((row) => ({
           authority: row.authority,

@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AppShell } from "@/components/app-shell";
 import { WebVitalsReporter } from "@/components/web-vitals-reporter";
+import { productConfig } from "@/lib/product-config";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const prompt = Prompt({
@@ -13,9 +14,8 @@ const prompt = Prompt({
 });
 
 export const metadata: Metadata = {
-  title: "Thai Energy Planner",
-  description:
-    "วางแผนค่าไฟจากข้อมูลจริง ดูความพร้อมของข้อมูล เปรียบเทียบค่าไฟ และประเมิน Solar อย่างเข้าใจง่าย",
+  title: `${productConfig.name} (${productConfig.thaiName})`,
+  description: productConfig.tagline,
 };
 
 export default function RootLayout({

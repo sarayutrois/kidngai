@@ -359,7 +359,7 @@ function baseTariff(
     status: "published",
     verifiedAt: VERIFIED_AT,
     sourceUrl: input.sourceUrl,
-    verifiedBy: "Thai Energy Planner tariff seed",
+    verifiedBy: "KIDNGAI tariff seed",
     versionLabel: "official-base-rate-2023-with-ft-history",
     planName: input.planName,
     voltageLevel: input.voltageLevel,

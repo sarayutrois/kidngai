@@ -44,7 +44,7 @@ export function createReportFileName(
     .trim()
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "");
-  return `${safeProjectName || "thai-energy-planner"}-${date}.${format}`;
+  return `${safeProjectName || "kidngai"}-${date}.${format}`;
 }
 
 export * from "./json-exporter.js";

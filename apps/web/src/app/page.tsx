@@ -12,6 +12,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { HeroBackgroundVideo } from "@/components/hero-background-video";
+import { productConfig } from "@/lib/product-config";
 
 const journeys = [
   {
@@ -57,7 +58,9 @@ export default function Home() {
         <div className="mx-auto grid w-full max-w-7xl gap-12 px-4 py-16 md:px-6 lg:grid-cols-[1.08fr_0.92fr] lg:py-24">
           <div className="flex flex-col justify-center">
             <div className="flex flex-wrap gap-2">
-              <Badge>Thai Energy Planner</Badge>
+              <Badge>
+                {productConfig.name} · {productConfig.thaiName}
+              </Badge>
               <Badge
                 className="border-white/25 bg-black/25 text-white backdrop-blur-md"
                 variant="outline"
@@ -72,6 +75,9 @@ export default function Home() {
               สร้างรูปแบบการใช้ไฟจากเครื่องใช้ไฟฟ้าหรือไฟล์โหลดก่อน
               แล้วใช้บิลค่าไฟช่วยปรับผลเปรียบเทียบแบบปกติ TOU และ Solar
               ให้ใกล้เคียงการใช้งานจริง
+            </p>
+            <p className="mt-3 text-sm font-semibold tracking-wide text-white/90">
+              {productConfig.tagline}
             </p>
             <div className="mt-9 flex flex-col gap-3 sm:flex-row">
               <Link

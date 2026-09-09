@@ -323,13 +323,7 @@ test("Flow A: user without data sees no fabricated KPI or export", async ({
 
   await page.goto("/analysis/ecosystem");
   await expect(
-    page.getByRole("heading", { name: "ความพร้อมของคำตอบ" }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("เงินประหยัดฐาน: ยังคำนวณไม่ได้ · ยังไม่มีผลที่พร้อม"),
-  ).toBeVisible();
-  await expect(
-    page.getByText("ค่าไฟ EV เพิ่ม: ยังคำนวณไม่ได้ · แยกจากผลประหยัดของบ้าน"),
+    page.getByRole("heading", { name: "ยังไม่เปิดใช้ ระบบพลังงานรวม" }),
   ).toBeVisible();
 });
 
@@ -380,9 +374,8 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
   page,
 }) => {
   test.setTimeout(120_000);
-  await page.goto("/analysis/load-data/bills");
   await page.evaluate(
-    (key) =>
+    ({ key, resumeKey }) => {
       window.localStorage.setItem(
         key,
         JSON.stringify({
@@ -400,10 +393,12 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
             },
           ],
         }),
-      ),
-    billWorkspaceKey,
+      );
+      window.sessionStorage.setItem(resumeKey, "continue");
+    },
+    { key: billWorkspaceKey, resumeKey: analysisResumeKey },
   );
-  await page.reload();
+  await page.goto("/analysis/load-data/bills");
   await expect(page.getByText("500 kWh", { exact: true })).toBeVisible();
 
   await page.goto("/analysis/load-data/appliances");
@@ -467,10 +462,6 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
   await expect(
     page.getByRole("heading", { name: "ผลการประเมิน Solar จากข้อมูลที่เลือก" }),
   ).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "ตอบเรื่องไฟสำรองก่อน" }),
-  ).toBeDisabled();
-  await page.getByLabel("เป้าหมายไฟสำรอง").selectOption("none");
   await page.getByRole("button", { name: "เริ่มประเมิน Solar" }).click();
   await expect(
     page.getByRole("heading", { name: "ผลการประเมิน Solar จากข้อมูลที่เลือก" }),
@@ -492,7 +483,6 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
   await expect(
     page.getByText("Inverter โดยประมาณ", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("แบตเตอรี่", { exact: true })).toBeVisible();
   await expect(
     page.getByText("งบติดตั้งเบื้องต้น", { exact: true }),
   ).toBeVisible();
@@ -510,212 +500,8 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
   await expect(page.getByRole("main")).not.toContainText("NaN");
   await expect(page.getByRole("button", { name: "คำนวณใหม่" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "รวมเป็นแผนพลังงาน" }),
-  ).toHaveAttribute("href", "/analysis/ecosystem");
-  await expect(
-    page.getByRole("link", { name: "ประเมิน Battery (ทางเลือก)" }),
-  ).toHaveAttribute("href", "/analysis/battery");
-  await expect(
     page.getByRole("button", { name: "บันทึกเป็นรายงาน" }),
   ).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "บันทึกเป็นรายงาน" }).click();
-
-  await page.goto("/analysis/battery");
-  await expect(
-    page.getByRole("heading", {
-      name: "ประเมินแบตเตอรี่จากรูปแบบการใช้ไฟของคุณ",
-    }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: /สำรองไฟ/ }).click();
-  await page.getByRole("button", { name: "เริ่มประเมิน Battery" }).click();
-  const batteryAnswer = page.getByRole("region", {
-    name: "คำตอบหลักจากผลการวิเคราะห์",
-  });
-  await expect(batteryAnswer).toBeVisible();
-  await expect(batteryAnswer.getByText("รูปแบบระบบ")).toBeVisible();
-  await expect(batteryAnswer.getByText("ขนาด Battery / กำลัง")).toBeVisible();
-  await expect(batteryAnswer.getByText("ระยะสำรองโดยประมาณ")).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "ระบบที่กำลังประเมิน" }),
-  ).toBeVisible();
-  const batteryComparison = page.getByRole("region", {
-    name: "เปรียบเทียบขนาดและกลยุทธ์",
-  });
-  await expect(batteryComparison).toBeVisible();
-  await expect(batteryComparison).toContainText("ทดลอง 1 ทางเลือก");
-  await expect(
-    batteryComparison.getByText("เลือก", { exact: true }),
-  ).toHaveCount(1);
-  await expect(
-    page.getByRole("heading", {
-      name: "อายุการใช้งานและการเสื่อมของ Battery",
-    }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "ความไวต่อราคาและผลประหยัด" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "สมมติฐานปัจจุบัน" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Battery ทำงานเมื่อไร" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Stress test เมื่อไฟดับ" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "สเปกขอราคาและเทียบผู้ติดตั้ง" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "เพิ่มใบเสนอราคา" }).click();
-  const batteryQuote = page.getByRole("group", { name: "ใบเสนอราคา 1" });
-  await batteryQuote.getByLabel("ผู้ติดตั้ง").fill("ผู้ติดตั้งทดสอบ");
-  await batteryQuote.getByLabel("ยี่ห้อ / รุ่น").fill("Battery Test 10");
-  await batteryQuote.getByLabel("ราคารวม (บาท)").fill("300000");
-  await batteryQuote.getByLabel("ความจุใช้ได้ (kWh)").fill("10");
-  await batteryQuote.getByLabel("กำลังจ่ายต่อเนื่อง (kW)").fill("5");
-  await batteryQuote.getByLabel("ประสิทธิภาพไป-กลับ (%)").fill("90");
-  await batteryQuote.getByLabel("รับประกัน (ปี)").fill("10");
-  await batteryQuote.getByLabel("รอบชาร์จที่รับประกัน").fill("6000");
-  await batteryQuote.getByLabel("รองรับวงจรสำรองเมื่อไฟดับ").check();
-  await expect(
-    batteryQuote.getByText("ผ่านเกณฑ์", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    batteryQuote.getByText("อันดับ 1", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("ผ่าน technical gate 1 จาก 1 รายการ"),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("img", {
-      name: "กราฟการทำงานเฉลี่ย 24 ชั่วโมง แสดงโหลด ไฟจากโครงข่าย กำลังชาร์จหรือคายประจุ และระดับพลังงาน Battery",
-    }),
-  ).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  const phaseTwoBounds = await page
-    .locator('section[aria-labelledby="battery-sensitivity-heading"]')
-    .evaluate((element) => {
-      const bounds = element.getBoundingClientRect();
-      return {
-        left: bounds.left,
-        right: bounds.right,
-        viewportWidth: window.innerWidth,
-      };
-    });
-  expect(phaseTwoBounds.left).toBeGreaterThanOrEqual(0);
-  expect(phaseTwoBounds.right).toBeLessThanOrEqual(
-    phaseTwoBounds.viewportWidth + 1,
-  );
-  const phaseThreeBounds = await page
-    .locator('section[aria-labelledby="battery-operation-heading"]')
-    .evaluate((element) => {
-      const bounds = element.getBoundingClientRect();
-      return {
-        left: bounds.left,
-        right: bounds.right,
-        viewportWidth: window.innerWidth,
-      };
-    });
-  expect(phaseThreeBounds.left).toBeGreaterThanOrEqual(0);
-  expect(phaseThreeBounds.right).toBeLessThanOrEqual(
-    phaseThreeBounds.viewportWidth + 1,
-  );
-  const phaseFourBounds = await page
-    .locator('section[aria-labelledby="battery-quotes-heading"]')
-    .evaluate((element) => {
-      const bounds = element.getBoundingClientRect();
-      return {
-        left: bounds.left,
-        right: bounds.right,
-        viewportWidth: window.innerWidth,
-      };
-    });
-  expect(phaseFourBounds.left).toBeGreaterThanOrEqual(0);
-  expect(phaseFourBounds.right).toBeLessThanOrEqual(
-    phaseFourBounds.viewportWidth + 1,
-  );
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    ),
-  ).toBe(false);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(
-    batteryAnswer.getByRole("link", { name: "รวมเป็นแผนพลังงาน" }),
-  ).toHaveAttribute("href", "/analysis/ecosystem");
-  await expect(page.getByRole("main")).not.toContainText("NaN");
-  await page.getByRole("button", { name: "บันทึกเป็นรายงาน" }).click();
-
-  await page.getByRole("button", { name: /ลดค่าไฟ/ }).click();
-  await page.getByRole("button", { name: "เริ่มประเมิน Battery" }).click();
-  await expect(batteryComparison).toContainText("ทดลอง 10 ทางเลือก");
-  await expect(batteryComparison.getByRole("row")).toHaveCount(6);
-  await expect(
-    batteryComparison.getByText("เลือก", { exact: true }),
-  ).toHaveCount(1);
-  await expect(page.getByText("ช่วง NPV จาก sensitivity")).toBeVisible();
-
-  await page.goto("/analysis/ev");
-  await expect(
-    page.getByRole("heading", {
-      name: "วางแผนชาร์จ EV ให้เหมาะกับบ้านและค่าไฟของคุณ",
-    }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "เริ่มวางแผนชาร์จ EV" }).click();
-  const evAnswer = page.getByRole("region", {
-    name: "คำตอบหลักจากผลการวิเคราะห์",
-  });
-  await expect(evAnswer).toBeVisible();
-  await expect(evAnswer.getByText("มิเตอร์ / วิธีชาร์จ")).toBeVisible();
-  await expect(
-    evAnswer.getByText("เครื่องชาร์จ", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    evAnswer.getByText("ต้นทุนชาร์จรวม", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "แผนชาร์จที่ระบบเลือก" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", {
-      name: "เทียบมิเตอร์จากแผนชาร์จที่ดีที่สุด",
-    }),
-  ).toBeVisible();
-  await expect(page.getByText("ควรมี Battery หรือไม่")).toBeVisible();
-  await expect(
-    evAnswer.getByRole("link", { name: "รวมเป็นแผนพลังงาน" }),
-  ).toHaveAttribute("href", "/analysis/ecosystem");
-  await expect(page.getByRole("main")).not.toContainText("NaN");
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    ),
-  ).toBe(false);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.getByRole("button", { name: "บันทึกเป็นรายงาน" }).click();
-
-  await page.goto("/analysis/ecosystem");
-  await expect(
-    page.getByRole("heading", { name: "รวมทุกคำตอบเป็นแผนพลังงานเดียว" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "ความพร้อมของคำตอบ" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Roadmap ที่ควรทำตามลำดับ" }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "บันทึกแผนเป็นรายงาน" }),
-  ).toHaveAttribute("href", "#save-analysis-report");
-  await expect(page.getByRole("main")).not.toContainText("NaN");
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 1,
-    ),
-  ).toBe(false);
-  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole("button", { name: "บันทึกเป็นรายงาน" }).click();
 
   await page.goto("/analysis/reports");
@@ -726,15 +512,8 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
   await expect(
     page.getByRole("main").getByText("Solar", { exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("main").getByText("Battery", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("main").getByText("EV", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("main").getByText("Ecosystem", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Battery");
+  await expect(page.getByRole("main")).not.toContainText("Ecosystem");
   const openReportLink = page.getByRole("link", {
     name: "เปิดรายงานเพื่อส่งออก",
   });
@@ -819,10 +598,11 @@ test("the guided start and data hub share one production navigation", async ({
     await expect(
       header.locator('nav[aria-label="เมนูหลัก"] > div'),
     ).toHaveCount(5);
-    await expect(header.locator('a[href="/analysis/battery"]')).toHaveCount(1);
-    await expect(header.locator('a[href="/analysis/ev"]')).toHaveCount(1);
+    await expect(header.locator('a[href="/analysis/projects"]')).toHaveCount(0);
+    await expect(header.locator('a[href="/analysis/battery"]')).toHaveCount(0);
+    await expect(header.locator('a[href="/analysis/ev"]')).toHaveCount(0);
     await expect(header.locator('a[href="/analysis/ecosystem"]')).toHaveCount(
-      1,
+      0,
     );
 
     const content = await page.locator("main").innerText();
@@ -1071,6 +851,7 @@ test("each analysis goal prioritizes a distinct recommendation and destination",
 });
 
 test("experimental server APIs stay behind the unavailable boundary", async ({
+  page,
   request,
 }) => {
   for (const path of ["/api/battery/summarize", "/api/ev/summarize"]) {
@@ -1079,6 +860,19 @@ test("experimental server APIs stay behind the unavailable boundary", async ({
     expect(await response.json()).toMatchObject({
       error: "feature_unavailable",
     });
+  }
+
+  for (const path of [
+    "/analysis/battery",
+    "/analysis/battery/deep-link",
+    "/analysis/ev",
+    "/analysis/ev/deep-link",
+    "/analysis/ecosystem",
+    "/analysis/ecosystem/deep-link",
+  ]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/analysis\/unavailable\?module=/);
+    await expect(page.getByText("อยู่นอกขอบเขตรุ่นนี้")).toBeVisible();
   }
 });
 
@@ -1131,24 +925,16 @@ test("project workspaces require a signed-in owner", async ({
   );
   expect([401, 503]).toContain(saveProjectBillsResponse.status());
 
-  await page.route("**/api/projects", (route) =>
-    route.fulfill({
-      status: 401,
-      contentType: "application/json",
-      body: JSON.stringify({ ok: false, error: "Authentication required." }),
-    }),
-  );
   await page.goto("/analysis/projects");
+  await expect(page).toHaveURL(
+    /\/analysis\/unavailable\?module=cloudWorkspaces/,
+  );
   await expect(
-    page.getByRole("heading", { name: "จัดการโปรเจกต์พลังงาน" }),
+    page.getByRole("heading", { name: "ยังไม่เปิดใช้ พื้นที่ทำงานบนบัญชี" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "เข้าสู่ระบบก่อนสร้างหลายโปรเจกต์" }),
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "เข้าสู่ระบบ" })).toBeVisible();
 });
 
-test("project report history can be restored to another device", async ({
+test.skip("legacy project report history can be restored to another device", async ({
   page,
 }) => {
   await page.route("**/api/projects/project-test/reports", (route) =>
@@ -1217,7 +1003,7 @@ test("project report history can be restored to another device", async ({
     .toBe("generated-report-1");
 });
 
-test("project Load Profile can be restored to another device", async ({
+test.skip("legacy project Load Profile can be restored to another device", async ({
   page,
 }) => {
   await page.route("**/api/load-profiles?projectId=project-test", (route) =>
@@ -1362,7 +1148,7 @@ test("project Load Profile can be restored to another device", async ({
   ).toBeVisible();
 });
 
-test("Solar assumptions stay isolated when switching projects", async ({
+test.skip("legacy Solar assumptions stay isolated when switching projects", async ({
   page,
 }) => {
   const setProject = async (id: string, name: string) => {
@@ -1488,9 +1274,7 @@ test("sample CSV downloads with the expected response headers", async ({
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toContain("text/csv");
   expect(response.headers()["content-disposition"]).toContain("attachment");
-  expect(download.suggestedFilename()).toBe(
-    "thai-energy-planner-load-profile-sample.csv",
-  );
+  expect(download.suggestedFilename()).toBe("kidngai-load-profile-sample.csv");
 });
 
 test("CSV and XLSX uploads keep column mapping and produce previews", async ({
@@ -1572,9 +1356,7 @@ test("bill workspace exports and imports JSON and CSV", async ({ page }) => {
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name }).click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toMatch(
-      /thai-energy-planner-bills\.(json|csv)/,
-    );
+    expect(download.suggestedFilename()).toMatch(/kidngai-bills\.(json|csv)/);
   }
 
   await page.getByRole("button", { name: "เริ่มใหม่" }).click();

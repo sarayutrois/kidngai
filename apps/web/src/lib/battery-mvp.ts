@@ -467,7 +467,7 @@ function buildBatteryConfig(
     costSource: {
       status: "draft",
       sourceUrl: null,
-      authority: "User input / Thai Energy Planner screening assumption",
+      authority: "User input / KIDNGAI screening assumption",
       notes:
         "ต้นทุนต่อ kWh เป็นสมมติฐานที่ผู้ใช้แก้ไขได้และยังไม่ใช่ใบเสนอราคา",
     },
@@ -831,7 +831,7 @@ function buildSolarIntervals(
       yieldSource: {
         status: "draft",
         sourceUrl: null,
-        authority: "Thai Energy Planner screening assumption",
+        authority: "KIDNGAI screening assumption",
         notes:
           "ใช้รูปแบบผลผลิต Solar มาตรฐานเพื่อคัดกรอง Battery จนกว่าจะมีข้อมูลตำแหน่งและระบบจริง",
       },

@@ -24,13 +24,17 @@ import {
   StartNewAnalysisButton,
 } from "@/components/analysis-session-dialog";
 import { SampleBillNotice } from "@/components/sample-bill-notice";
-import { AuthMenu } from "@/components/auth-menu";
-import { ActiveProjectIndicator } from "@/components/active-project-indicator";
+import {
+  isProductFeatureEnabled,
+  productConfig,
+  type ProductFeature,
+} from "@/lib/product-config";
 
 type NavigationItem = {
   label: string;
   href: string;
   icon: typeof Gauge;
+  feature?: ProductFeature;
 };
 
 const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
@@ -45,6 +49,7 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
         label: "โปรเจกต์ของฉัน",
         href: "/analysis/projects",
         icon: Building2,
+        feature: "cloudWorkspaces",
       },
       {
         label: "บิลและรูปแบบการใช้ไฟ",
@@ -58,14 +63,29 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
     items: [
       { label: "ค่าไฟและ TOU", href: "/analysis/scenarios", icon: Calculator },
       { label: "Solar", href: "/analysis/solar", icon: SunMedium },
-      { label: "Battery", href: "/analysis/battery", icon: BatteryCharging },
-      { label: "EV", href: "/analysis/ev", icon: CarFront },
+      {
+        label: "Battery",
+        href: "/analysis/battery",
+        icon: BatteryCharging,
+        feature: "battery",
+      },
+      {
+        label: "EV",
+        href: "/analysis/ev",
+        icon: CarFront,
+        feature: "ev",
+      },
     ],
   },
   {
     label: "ผลลัพธ์",
     items: [
-      { label: "แผนพลังงานรวม", href: "/analysis/ecosystem", icon: Layers3 },
+      {
+        label: "แผนพลังงานรวม",
+        href: "/analysis/ecosystem",
+        icon: Layers3,
+        feature: "ecosystem",
+      },
       { label: "คำแนะนำและรายงาน", href: "/analysis/reports", icon: FileText },
     ],
   },
@@ -80,6 +100,15 @@ const navigationGroups: Array<{ label: string; items: NavigationItem[] }> = [
     ],
   },
 ];
+
+const visibleNavigationGroups = navigationGroups
+  .map((group) => ({
+    ...group,
+    items: group.items.filter(
+      (item) => !item.feature || isProductFeatureEnabled(item.feature),
+    ),
+  }))
+  .filter((group) => group.items.length > 0);
 
 const breadcrumbLabels: Array<{ href: string; label: string }> = [
   { href: "/analysis/projects", label: "โปรเจกต์ของฉัน" },
@@ -198,19 +227,24 @@ export function AppHeader() {
               href="/"
               className="flex items-center gap-3 font-semibold"
               onClick={() => setIsOpen(false)}
-              aria-label="Thai Energy Planner"
+              aria-label={`${productConfig.name} ${productConfig.thaiName}`}
             >
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/15">
                 <Gauge className="h-5 w-5" />
               </span>
-              <span className="hidden sm:inline">Thai Energy Planner</span>
+              <span className="hidden sm:inline">
+                {productConfig.name}{" "}
+                <span className="text-muted-foreground">
+                  ({productConfig.thaiName})
+                </span>
+              </span>
             </Link>
           </div>
           <nav
             className="hidden items-center gap-1 lg:flex"
             aria-label="เมนูหลัก"
           >
-            {navigationGroups.map((group) => (
+            {visibleNavigationGroups.map((group) => (
               <div className="group relative" key={group.label}>
                 <button
                   className={`inline-flex h-9 items-center gap-1 rounded-lg px-3 text-sm font-medium transition hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring ${
@@ -234,13 +268,9 @@ export function AppHeader() {
           </nav>
           <div className="flex items-center gap-2">
             {pathname.startsWith("/analysis") ? (
-              <ActiveProjectIndicator />
-            ) : null}
-            {pathname.startsWith("/analysis") ? (
               <StartNewAnalysisButton />
             ) : null}
             <ThemeToggle />
-            <AuthMenu />
             <Link
               className="hidden h-9 items-center justify-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-md sm:inline-flex"
               href="/analysis/new"
@@ -254,7 +284,7 @@ export function AppHeader() {
         <div className="border-t border-border bg-background shadow-lg lg:hidden">
           <PageContainer>
             <nav className="grid gap-3 py-4" aria-label="เมนูหลักบนมือถือ">
-              {navigationGroups.map((group) => (
+              {visibleNavigationGroups.map((group) => (
                 <div key={group.label}>
                   <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">
                     {group.label}

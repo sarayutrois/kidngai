@@ -1,8 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
+import { disabledAnalysisModule, productFeatures } from "@/lib/product-config";
 
 export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  if (pathname.startsWith("/api/battery/") || pathname.startsWith("/api/ev/")) {
+  const disabledModule = disabledAnalysisModule(pathname);
+  if (disabledModule) {
+    const unavailableUrl = new URL("/analysis/unavailable", request.url);
+    unavailableUrl.searchParams.set("module", disabledModule);
+    return NextResponse.redirect(unavailableUrl);
+  }
+
+  if (
+    !productFeatures.cloudWorkspaces &&
+    /^\/analysis\/projects(?:\/|$)/.test(pathname)
+  ) {
+    const unavailableUrl = new URL("/analysis/unavailable", request.url);
+    unavailableUrl.searchParams.set("module", "cloudWorkspaces");
+    return NextResponse.redirect(unavailableUrl);
+  }
+
+  if (
+    (!productFeatures.battery && pathname.startsWith("/api/battery/")) ||
+    (!productFeatures.ev && pathname.startsWith("/api/ev/"))
+  ) {
     return NextResponse.json(
       {
         error: "feature_unavailable",
@@ -41,6 +61,8 @@ export const config = {
     "/admin/:path*",
     "/analysis/battery/:path*",
     "/analysis/ev/:path*",
+    "/analysis/ecosystem/:path*",
+    "/analysis/projects/:path*",
     "/api/battery/:path*",
     "/api/ev/:path*",
   ],

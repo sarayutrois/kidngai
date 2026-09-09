@@ -2232,7 +2232,7 @@ export function createDemoSolarInput(
       yieldSource: {
         status: "demo",
         sourceUrl: null,
-        authority: "Thai Energy Planner demo",
+        authority: "KIDNGAI demo",
         notes:
           "ค่าผลผลิตรายเดือนเป็นค่าตัวอย่างสำหรับการประเมินเบื้องต้น ไม่ใช่ข้อมูลรังสีอาทิตย์ที่ตรวจสอบแล้ว.",
       },
@@ -2243,7 +2243,7 @@ export function createDemoSolarInput(
       exportLimitKw: overrides.exportLimitKw ?? 10,
       status: "demo",
       sourceUrl: null,
-      authority: "Thai Energy Planner demo",
+      authority: "KIDNGAI demo",
       notes: "Synthetic demo export rate; not an official feed-in tariff.",
     },
     financialAssumptions: {

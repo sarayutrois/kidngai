@@ -15,6 +15,7 @@ import {
   type LocalAnalysisReportDraft,
   type LocalBillReportSnapshot,
 } from "@/lib/local-analysis-snapshot";
+import { isProductFeatureEnabled } from "@/lib/product-config";
 
 const audienceLabel: Record<LocalBillReportSnapshot["audience"], string> = {
   home: "บ้านพักอาศัย",
@@ -149,6 +150,10 @@ export function LocalBillResultContext({
                   sourcePath: `${window.location.pathname}${window.location.search}`,
                 });
                 setSavedReportId(report.id);
+                if (!isProductFeatureEnabled("cloudWorkspaces")) {
+                  setSyncStatus("บันทึกในอุปกรณ์นี้แล้ว");
+                  return;
+                }
                 setSyncStatus(
                   "บันทึกในอุปกรณ์แล้ว กำลังส่งข้อมูลไปยังบัญชี...",
                 );

@@ -16,6 +16,7 @@ import {
   localAnalysisReportMatchesProject,
   readLocalAnalysisReports,
 } from "@/lib/local-analysis-report";
+import { isProductReportModuleEnabled } from "@/lib/product-config";
 import {
   localLoadProfileMatchesProject,
   readLocalLoadProfileSnapshot,
@@ -83,8 +84,10 @@ export function ReportReadinessPanel() {
         const profile = localLoadProfileMatchesProject(localProfile, projectId)
           ? localProfile
           : null;
-        const reports = readLocalAnalysisReports().filter((report) =>
-          localAnalysisReportMatchesProject(report, projectId),
+        const reports = readLocalAnalysisReports().filter(
+          (report) =>
+            isProductReportModuleEnabled(report.module) &&
+            localAnalysisReportMatchesProject(report, projectId),
         );
         const currentDataset = getCurrentAnalysisDataset(projectId);
         const currentReports = reports.filter((report) =>

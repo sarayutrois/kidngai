@@ -356,7 +356,7 @@ export function estimateSolarFromMonthlyBill(
     exportRateThbPerKwh: 0,
     status: "published",
     sourceUrl: null,
-    authority: "Thai Energy Planner",
+    authority: "KIDNGAI",
     notes:
       "Screening estimate assumes no export revenue unless the detailed solar analysis enables it.",
   };
@@ -373,7 +373,7 @@ export function estimateSolarFromMonthlyBill(
     yieldSource: {
       status: "published",
       sourceUrl: null,
-      authority: "Thai Energy Planner",
+      authority: "KIDNGAI",
       notes: "Estimated yields",
     },
   };

@@ -68,7 +68,7 @@ export function AnalysisSessionDialog() {
             >
               ระบบพบข้อมูลบิล รูปแบบการใช้ไฟ หรือผลวิเคราะห์ที่เคยบันทึกไว้
               คุณสามารถทำต่อได้
-              หรือเริ่มการวิเคราะห์ใหม่โดยไม่กระทบธีมและการเข้าสู่ระบบ
+              หรือเริ่มการวิเคราะห์ใหม่โดยไม่กระทบธีมและการตั้งค่า UI
             </p>
             {latestSavedAt ? (
               <p className="mt-2 text-sm font-medium text-foreground">
@@ -96,7 +96,7 @@ export function AnalysisSessionDialog() {
       <ConfirmationDialog
         open={showConfirmation}
         title="ยืนยันเริ่มการวิเคราะห์ใหม่"
-        description="ข้อมูลเป้าหมาย บิล เครื่องใช้ไฟฟ้า Load Profile และรายงานวิเคราะห์ในอุปกรณ์นี้จะถูกลบ แต่ธีม การตั้งค่า UI และสถานะเข้าสู่ระบบจะยังอยู่"
+        description="ข้อมูลเป้าหมาย บิล เครื่องใช้ไฟฟ้า Load Profile และรายงานวิเคราะห์ในอุปกรณ์นี้จะถูกลบ แต่ธีมและการตั้งค่า UI จะยังอยู่"
         confirmLabel="ลบข้อมูลและเริ่มใหม่"
         onCancel={() => {
           setShowConfirmation(false);
@@ -132,7 +132,7 @@ export function StartNewAnalysisButton() {
       <ConfirmationDialog
         open={showConfirmation}
         title="ยืนยันเริ่มการวิเคราะห์ใหม่"
-        description="ข้อมูลเป้าหมาย บิล เครื่องใช้ไฟฟ้า Load Profile และรายงานวิเคราะห์ในอุปกรณ์นี้จะถูกลบ แต่ธีม การตั้งค่า UI และสถานะเข้าสู่ระบบจะยังอยู่"
+        description="ข้อมูลเป้าหมาย บิล เครื่องใช้ไฟฟ้า Load Profile และรายงานวิเคราะห์ในอุปกรณ์นี้จะถูกลบ แต่ธีมและการตั้งค่า UI จะยังอยู่"
         confirmLabel="ลบข้อมูลและเริ่มใหม่"
         onCancel={() => setShowConfirmation(false)}
         onConfirm={resetCurrentAnalysis}

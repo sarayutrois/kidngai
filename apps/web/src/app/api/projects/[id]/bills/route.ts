@@ -78,7 +78,8 @@ export async function GET(
           energyKwh: bill.energyKwh.toString(),
           totalCostThb: bill.totalCostThb.toString(),
           authority: meter.authority,
-          meterMode: meter.mode === "TOU" ? ("tou" as const) : ("normal" as const),
+          meterMode:
+            meter.mode === "TOU" ? ("tou" as const) : ("normal" as const),
           updatedAt: bill.updatedAt,
         };
       }),
@@ -139,7 +140,9 @@ export async function PUT(
   }
   const { id } = await params;
   if (!idPattern.test(id)) return notFound();
-  const parsed = workspaceSchema.safeParse(await request.json().catch(() => null));
+  const parsed = workspaceSchema.safeParse(
+    await request.json().catch(() => null),
+  );
   if (!parsed.success) {
     return NextResponse.json(
       { ok: false, error: "Invalid bill workspace payload." },
@@ -214,7 +217,10 @@ export async function PUT(
 }
 
 function notFound() {
-  return NextResponse.json({ ok: false, error: "Project not found." }, { status: 404 });
+  return NextResponse.json(
+    { ok: false, error: "Project not found." },
+    { status: 404 },
+  );
 }
 
 function databaseUnavailable() {

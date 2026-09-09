@@ -49,6 +49,7 @@ import {
   type AnalysisGoal,
 } from "@/lib/analysis-preferences";
 import { useAnalysisGoal } from "@/lib/use-analysis-goal";
+import { isProductFeatureEnabled } from "@/lib/product-config";
 
 const audienceProfile: Record<AnalysisAudience, string> = {
   home: "evening_home",
@@ -311,7 +312,7 @@ export function GuidedBillWorkspace({
           </div>
         </CardHeader>
         <CardContent className="grid gap-4">
-          {activeProject ? (
+          {isProductFeatureEnabled("cloudWorkspaces") && activeProject ? (
             <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="flex items-center gap-2 text-sm font-semibold">
@@ -368,12 +369,7 @@ export function GuidedBillWorkspace({
                 </button>
               </div>
             </div>
-          ) : (
-            <div className="rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
-              ต้องการเปิดข้อมูลจากหลายอุปกรณ์? เลือกโปรเจกต์ในหน้า
-              “โปรเจกต์ของฉัน” แล้วกลับมาซิงก์บิลได้
-            </div>
-          )}
+          ) : null}
           <div className="overflow-x-auto rounded-md border border-border">
             <table className="w-full min-w-[900px] border-collapse text-left text-sm">
               <thead className="bg-muted text-muted-foreground">

@@ -26,6 +26,10 @@ import {
   readActiveProject,
   type ActiveProject,
 } from "@/lib/active-project";
+import {
+  isProductFeatureEnabled,
+  isProductReportModuleEnabled,
+} from "@/lib/product-config";
 
 export function LocalAnalysisReportCards() {
   const [reports, setReports] = useState<LocalAnalysisReportSnapshot[]>([]);
@@ -42,8 +46,10 @@ export function LocalAnalysisReportCards() {
 
   const refreshReports = useCallback((projectId?: string) => {
     try {
-      const nextReports = readLocalAnalysisReports().filter((report) =>
-        localAnalysisReportMatchesProject(report, projectId),
+      const nextReports = readLocalAnalysisReports().filter(
+        (report) =>
+          isProductReportModuleEnabled(report.module) &&
+          localAnalysisReportMatchesProject(report, projectId),
       );
       const currentDataset = getCurrentAnalysisDataset(projectId);
       setReports(nextReports);
@@ -103,7 +109,7 @@ export function LocalAnalysisReportCards() {
 
   return (
     <div className="grid gap-4">
-      {activeProject ? (
+      {activeProject && isProductFeatureEnabled("cloudWorkspaces") ? (
         <Card className="border-primary/30 bg-primary/5">
           <CardContent className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center sm:justify-between">
             <div>

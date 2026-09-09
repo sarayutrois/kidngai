@@ -2,6 +2,7 @@ import { EnergyOverviewDashboard } from "./energy-overview-dashboard";
 import { LocalBillSummary } from "./local-bill-summary";
 import { ProjectLoadProfileSync } from "./project-load-profile-sync";
 import { PageHeader } from "@/components/ui/page-layout";
+import { isProductFeatureEnabled } from "@/lib/product-config";
 
 export default function LoadDashboardPage() {
   return (
@@ -12,7 +13,9 @@ export default function LoadDashboardPage() {
           title="แผนพลังงานของคุณในที่เดียว"
           description="ดูสถานะข้อมูล รูปแบบการใช้ไฟ และสิ่งที่ควรทำต่อ ก่อนเปรียบเทียบ TOU หรือประเมิน Solar"
         />
-        <ProjectLoadProfileSync />
+        {isProductFeatureEnabled("cloudWorkspaces") ? (
+          <ProjectLoadProfileSync />
+        ) : null}
         <EnergyOverviewDashboard />
         <LocalBillSummary />
       </section>

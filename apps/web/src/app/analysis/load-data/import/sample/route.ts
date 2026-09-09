@@ -11,7 +11,7 @@ export function GET() {
     headers: {
       "content-type": "text/csv; charset=utf-8",
       "content-disposition":
-        "attachment; filename=thai-energy-planner-load-profile-sample.csv",
+        "attachment; filename=kidngai-load-profile-sample.csv",
     },
   });
 }

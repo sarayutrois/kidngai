@@ -95,7 +95,7 @@ export function LocalBillReport() {
               month: row.month,
               totalCostThb: row.totalCostThb,
             }))}
-            fileBaseName="thai-energy-planner-bill-summary"
+            fileBaseName="kidngai-bill-summary"
             jsonData={snapshot}
             pdfTargetId="bill-report-pdf"
           />

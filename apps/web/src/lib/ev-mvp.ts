@@ -300,7 +300,7 @@ function buildEvConfig(settings: EvMvpSettings): EvConfigInput {
     costSource: {
       status: "draft",
       sourceUrl: null,
-      authority: "User input / Thai Energy Planner screening assumption",
+      authority: "User input / KIDNGAI screening assumption",
       notes:
         "Vehicle, charger and public charging inputs are editable screening assumptions.",
     },
@@ -339,7 +339,7 @@ function buildSolarIntervals(
       yieldSource: {
         status: "draft",
         sourceUrl: null,
-        authority: "Thai Energy Planner screening assumption",
+        authority: "KIDNGAI screening assumption",
         notes:
           "Uses a standard Solar shape until location and actual system data are available.",
       },

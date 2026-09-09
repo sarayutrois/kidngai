@@ -27,7 +27,6 @@ import {
   deriveSolarStatus,
   getSolarBenefitBreakdown,
   persistSolarAnalysis,
-  persistSolarAssumptions,
   readStoredSolarAnalysis,
   readStoredSolarAssumptions,
   solarSettingsFingerprint,
@@ -57,6 +56,18 @@ type SolarAnalyzeResponse =
 
 const solarApiTimeoutMs = 30_000;
 
+function solarOnlySettings(
+  settings: SolarAssumptionSettings,
+): SolarAssumptionSettings {
+  if (settings.backupRequirement === "none") {
+    return settings;
+  }
+  return {
+    ...settings,
+    backupRequirement: "none",
+  };
+}
+
 export function SolarApiRuntimePanel({
   settings,
   preferInitialSettings = false,
@@ -64,7 +75,9 @@ export function SolarApiRuntimePanel({
   settings: SolarAssumptionSettings;
   preferInitialSettings?: boolean;
 }) {
-  const [activeSettings, setActiveSettings] = useState(settings);
+  const [activeSettings, setActiveSettings] = useState(() =>
+    solarOnlySettings(settings),
+  );
   const [snapshot, setSnapshot] = useState<LocalLoadProfileSnapshot | null>(
     null,
   );
@@ -180,10 +193,12 @@ export function SolarApiRuntimePanel({
   useEffect(() => {
     const restoreProjectState = () => {
       const project = readActiveProject(window.localStorage);
-      const restoredSettings = preferInitialSettings
-        ? settings
-        : (readStoredSolarAssumptions(window.localStorage, project?.id) ??
-          settings);
+      const restoredSettings = solarOnlySettings(
+        preferInitialSettings
+          ? settings
+          : (readStoredSolarAssumptions(window.localStorage, project?.id) ??
+              settings),
+      );
       const localSnapshot = readLocalLoadProfileSnapshot();
       const restoredSnapshot = localLoadProfileMatchesProject(
         localSnapshot,
@@ -237,36 +252,6 @@ export function SolarApiRuntimePanel({
     hasCalculatedResult: Boolean(calculatedResult),
     hasError: Boolean(error),
   });
-
-  function updateBackupSettings(
-    values: Partial<
-      Pick<
-        SolarAssumptionSettings,
-        "backupRequirement" | "essentialLoadKw" | "backupHours"
-      >
-    >,
-    confirmedFields: string[],
-  ) {
-    const nextSettings = {
-      ...activeSettings,
-      ...values,
-      defaultedFields: activeSettings.defaultedFields.filter(
-        (field) => !confirmedFields.includes(field),
-      ),
-    };
-    setActiveSettings(nextSettings);
-    if (
-      !persistSolarAssumptions(
-        window.localStorage,
-        nextSettings,
-        activeProject?.id,
-      )
-    )
-      setStorageError(
-        "บันทึกคำตอบเรื่องไฟสำรองในอุปกรณ์นี้ไม่ได้ กรุณาลองอีกครั้ง",
-      );
-    else setStorageError(null);
-  }
 
   if (!snapshot)
     return (
@@ -397,75 +382,6 @@ export function SolarApiRuntimePanel({
               ตัวเลขขนาดระบบและเงินลงทุนเป็นสมมติฐานตั้งต้น
               ยังไม่ใช่คำแนะนำหรือผลการประเมิน คุณสามารถแก้ไขได้ก่อนเริ่มคำนวณ
             </p>
-            <div className="mt-4 rounded-md border border-primary/30 bg-primary/5 p-4">
-              <p className="text-sm font-semibold">คำถามสำคัญก่อนเลือกระบบ</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                ต้องการไฟสำรองเวลาไฟดับหรือไม่ คำตอบนี้ใช้เลือกระหว่าง On-grid
-                กับ Hybrid
-              </p>
-              <div className="mt-3 grid gap-3 md:grid-cols-3">
-                <label className="grid gap-1.5 text-sm font-medium">
-                  <span>เป้าหมายไฟสำรอง</span>
-                  <select
-                    className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                    value={activeSettings.backupRequirement}
-                    onChange={(event) =>
-                      updateBackupSettings(
-                        {
-                          backupRequirement: event.target.value as
-                            "unknown" | "none" | "essential",
-                        },
-                        ["backupRequirement"],
-                      )
-                    }
-                  >
-                    <option value="unknown">กรุณาเลือกก่อนคำนวณ</option>
-                    <option value="none">ไม่ต้องการ — เน้นลดค่าไฟ</option>
-                    <option value="essential">
-                      ต้องการ — สำรองอุปกรณ์จำเป็น
-                    </option>
-                  </select>
-                </label>
-                {activeSettings.backupRequirement === "essential" ? (
-                  <>
-                    <label className="grid gap-1.5 text-sm font-medium">
-                      <span>โหลดจำเป็น (kW)</span>
-                      <input
-                        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                        defaultValue={activeSettings.essentialLoadKw}
-                        min="0.1"
-                        step="0.1"
-                        type="number"
-                        onBlur={(event) => {
-                          const value = Number(event.target.value);
-                          if (Number.isFinite(value) && value >= 0.1)
-                            updateBackupSettings({ essentialLoadKw: value }, [
-                              "essentialLoadKw",
-                            ]);
-                        }}
-                      />
-                    </label>
-                    <label className="grid gap-1.5 text-sm font-medium">
-                      <span>สำรองนาน (ชั่วโมง)</span>
-                      <input
-                        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                        defaultValue={activeSettings.backupHours}
-                        min="0.5"
-                        step="0.5"
-                        type="number"
-                        onBlur={(event) => {
-                          const value = Number(event.target.value);
-                          if (Number.isFinite(value) && value >= 0.5)
-                            updateBackupSettings({ backupHours: value }, [
-                              "backupHours",
-                            ]);
-                        }}
-                      />
-                    </label>
-                  </>
-                ) : null}
-              </div>
-            </div>
           </div>
         ) : null}
         {dataStatus.warning ? (
@@ -516,22 +432,18 @@ export function SolarApiRuntimePanel({
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button
-            disabled={
-              isLoading || activeSettings.backupRequirement === "unknown"
-            }
+            disabled={isLoading}
             onClick={() => void runAnalysis(snapshot)}
             variant={calculatedResult ? "outline" : "default"}
           >
             <RefreshCw className="h-4 w-4" />
             {isLoading
               ? "กำลังประเมิน..."
-              : activeSettings.backupRequirement === "unknown"
-                ? "ตอบเรื่องไฟสำรองก่อน"
-                : error
-                  ? "ลองคำนวณใหม่"
-                  : calculatedResult
-                    ? "คำนวณใหม่"
-                    : "เริ่มประเมิน Solar"}
+              : error
+                ? "ลองคำนวณใหม่"
+                : calculatedResult
+                  ? "คำนวณใหม่"
+                  : "เริ่มประเมิน Solar"}
           </Button>
           <Link
             className="inline-flex h-10 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
@@ -654,11 +566,6 @@ function RuntimeMetrics({
           />
           <Info
             className="rounded-xl border border-border/60 bg-background/75 p-3"
-            label="แบตเตอรี่"
-            value={systemRecommendation.batteryLabel}
-          />
-          <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
             label="งบติดตั้งเบื้องต้น"
             value={formatRecommendationBudget(systemRecommendation)}
           />
@@ -704,25 +611,6 @@ function RuntimeMetrics({
           ขั้นต่อไป: {systemRecommendation.nextAction}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-primary/92"
-            href="/analysis/ecosystem"
-          >
-            รวมเป็นแผนพลังงาน
-            <ArrowRight aria-hidden="true" className="h-4 w-4" />
-          </Link>
-          <Link
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background/80 px-4 text-sm font-semibold transition hover:bg-muted"
-            href="/analysis/battery"
-          >
-            ประเมิน Battery (ทางเลือก)
-          </Link>
-          <Link
-            className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background/80 px-4 text-sm font-semibold transition hover:bg-muted"
-            href="/analysis/ev"
-          >
-            วางแผน EV (ทางเลือก)
-          </Link>
           <Link
             className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background/80 px-4 text-sm font-semibold transition hover:bg-muted"
             href={
@@ -883,18 +771,10 @@ function SolarSystemFlow({
           </div>
         ))}
       </div>
-      {recommendation.batteryRecommended ? (
-        <div className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-          <span className="font-semibold">แบตเตอรี่สำรอง:</span>{" "}
-          {formatNumber(recommendation.batteryUsableKwh ?? 0)} kWh เชื่อมกับ
-          Hybrid Inverter เพื่อจ่ายไฟให้วงจรจำเป็นเมื่อไฟดับ
-        </div>
-      ) : (
-        <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          ระบบนี้ไม่ใส่แบตเตอรี่ เพราะเป้าหมายหลักคือประหยัดค่าไฟและคืนทุนเร็ว
-          เมื่อไฟดับ On-grid จะหยุดจ่ายไฟเพื่อความปลอดภัย
-        </p>
-      )}
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">
+        ระบบ On-grid จะหยุดจ่ายไฟเมื่อไฟดับเพื่อความปลอดภัย
+        ผลประเมินนี้จึงเน้นการลดค่าไฟและระยะคืนทุนจาก Solar
+      </p>
     </div>
   );
 }
@@ -1061,10 +941,6 @@ function buildSolarRuntimeReportDraft(
             : `${formatNumber(systemRecommendation.systemSizeKwp)} kWp · ${systemRecommendation.panelCount} แผง · Inverter ${formatNumber(systemRecommendation.inverterSizeKw ?? 0)} kW`,
       },
       {
-        label: "แบตเตอรี่",
-        value: systemRecommendation.batteryLabel,
-      },
-      {
         label: "งบติดตั้งเบื้องต้น",
         value: formatRecommendationBudget(systemRecommendation),
       },
@@ -1146,8 +1022,5 @@ function formatRecommendationBudget(recommendation: SolarSystemRecommendation) {
     recommendation.budgetHighThb === null
   )
     return "ยังไม่แนะนำให้ออกงบลงทุน";
-  const batteryNote = recommendation.batteryRecommended
-    ? ` รวมแบตประมาณ ${formatNumber(recommendation.batteryUsableKwh ?? 0)} kWh`
-    : " ไม่รวมแบตเตอรี่";
-  return `${formatNumber(recommendation.budgetLowThb)}–${formatNumber(recommendation.budgetHighThb)} บาท (${batteryNote.trim()})`;
+  return `${formatNumber(recommendation.budgetLowThb)}–${formatNumber(recommendation.budgetHighThb)} บาท`;
 }

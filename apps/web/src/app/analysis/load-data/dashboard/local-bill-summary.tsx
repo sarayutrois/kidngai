@@ -6,9 +6,7 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart3,
-  BatteryCharging,
   CalendarDays,
-  CarFront,
   Database,
   ReceiptText,
   SunMedium,
@@ -546,7 +544,7 @@ export function LocalBillSummary() {
           <p className="mt-5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             ทางเลือกเสริม
           </p>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid gap-3 md:grid-cols-2">
             <NextStepLink
               description="เทียบ Normal / TOU และลองย้ายโหลดจากช่วงที่เหมาะกับประเภทผู้ใช้"
               href={`/analysis/scenarios${savedBillQuery}`}
@@ -558,18 +556,6 @@ export function LocalBillSummary() {
               href={`/analysis/solar${savedBillQuery}`}
               icon={SunMedium}
               label="ลอง Solar"
-            />
-            <NextStepLink
-              description="ประเมินขนาด Battery งบ ระยะสำรอง และความคุ้มค่าจาก Load Profile"
-              href={`/analysis/battery${savedBillQuery}`}
-              icon={BatteryCharging}
-              label="ลอง Battery"
-            />
-            <NextStepLink
-              description="เทียบแผนชาร์จ Normal, TOU, Solar และกำลังเครื่องชาร์จที่เหมาะสม"
-              href={`/analysis/ev${savedBillQuery}`}
-              icon={CarFront}
-              label="วางแผนชาร์จ EV"
             />
           </div>
         </section>
