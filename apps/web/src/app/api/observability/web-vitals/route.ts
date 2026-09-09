@@ -23,7 +23,7 @@ type WebVitalPayload = {
 export async function POST(request: Request) {
   const blocked = guardApiRequest(request, {
     bucket: "web-vitals",
-    limit: 60,
+    limit: process.env.NODE_ENV === "production" ? 60 : 300,
     windowMs: 60_000,
   });
   if (blocked) return blocked;

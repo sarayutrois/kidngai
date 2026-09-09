@@ -126,39 +126,47 @@ export function LoadProfileImporter() {
     const resolvedIntervalMinutes =
       preview.detectedIntervalMinutes ?? intervalMinutes;
 
-    const snapshot = saveLocalLoadProfileSnapshot({
-      sourceName: isSampleSource
-        ? `${sourceName} (ข้อมูลตัวอย่าง)`
-        : sourceName,
-      totalKwh: preview.totalKwh,
-      peakKw: preview.peakKw,
-      detectedIntervalMinutes: resolvedIntervalMinutes,
-      rows: preview.rows.map((row) => ({
-        timestamp: row.timestamp,
-        energyKwh: row.energyKwh,
-        ...(row.powerKw === undefined ? {} : { powerKw: row.powerKw }),
-        ...(row.meterId === undefined ? {} : { meterId: row.meterId }),
-      })),
-      sourceKind: isSampleSource ? "demo" : sourceKindFromFileName(sourceName),
-      isSample: isSampleSource,
-      warnings: preview.issues
-        .filter((issue) => issue.severity === "warning")
-        .map((issue) => `${issue.code}: ${issue.messageTh}`),
-    });
+    try {
+      const snapshot = saveLocalLoadProfileSnapshot({
+        sourceName: isSampleSource
+          ? `${sourceName} (ข้อมูลตัวอย่าง)`
+          : sourceName,
+        totalKwh: preview.totalKwh,
+        peakKw: preview.peakKw,
+        detectedIntervalMinutes: resolvedIntervalMinutes,
+        rows: preview.rows.map((row) => ({
+          timestamp: row.timestamp,
+          energyKwh: row.energyKwh,
+          ...(row.powerKw === undefined ? {} : { powerKw: row.powerKw }),
+          ...(row.meterId === undefined ? {} : { meterId: row.meterId }),
+        })),
+        sourceKind: isSampleSource
+          ? "demo"
+          : sourceKindFromFileName(sourceName),
+        isSample: isSampleSource,
+        warnings: preview.issues
+          .filter((issue) => issue.severity === "warning")
+          .map((issue) => `${issue.code}: ${issue.messageTh}`),
+      });
 
-    setSavedMessage(
-      `บันทึก ${snapshot.rowCount.toLocaleString("th-TH")} intervals แล้ว พร้อมใช้ใน Solar Analysis`,
-    );
+      setSavedMessage(
+        `บันทึก ${snapshot.rowCount.toLocaleString("th-TH")} intervals ในอุปกรณ์นี้แล้ว พร้อมใช้คำนวณต่อ`,
+      );
+    } catch {
+      setError(
+        "ไม่สามารถบันทึกข้อมูล Load Profile ลงในอุปกรณ์นี้ได้ (Storage Error)",
+      );
+    }
   }
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-4 rounded-lg border border-border bg-card p-5 md:grid-cols-4">
+      <div className="grid gap-4 rounded-xl border border-border bg-card p-5 md:grid-cols-4">
         <label className="grid gap-2 text-sm font-medium">
-          ไฟล์ข้อมูล
+          ไฟล์ข้อมูล (.csv, .xlsx)
           <input
             accept=".csv,.xlsx"
-            className="rounded-md border border-input bg-white px-3 py-2 text-sm"
+            className="rounded-md border border-input bg-background px-3 py-2 text-sm"
             onChange={(event) =>
               void handleFile(event.target.files?.[0] ?? null)
             }
@@ -168,7 +176,8 @@ export function LoadProfileImporter() {
         <label className="grid gap-2 text-sm font-medium">
           คอลัมน์วันและเวลา
           <input
-            className="h-10 rounded-md border border-input px-3 text-sm"
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            placeholder="เช่น timestamp หรือ Date"
             onChange={(event) =>
               setMapping((current) => ({
                 ...current,
@@ -181,7 +190,8 @@ export function LoadProfileImporter() {
         <label className="grid gap-2 text-sm font-medium">
           คอลัมน์พลังงาน (kWh)
           <input
-            className="h-10 rounded-md border border-input px-3 text-sm"
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            placeholder="เช่น energy_kwh หรือ kWh"
             onChange={(event) =>
               setMapping((current) => ({
                 ...current,
@@ -194,7 +204,8 @@ export function LoadProfileImporter() {
         <label className="grid gap-2 text-sm font-medium">
           คอลัมน์กำลังไฟ (kW)
           <input
-            className="h-10 rounded-md border border-input px-3 text-sm"
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            placeholder="เช่น power_kw หรือ kW"
             onChange={(event) =>
               setMapping((current) => ({
                 ...current,
@@ -205,31 +216,31 @@ export function LoadProfileImporter() {
           />
         </label>
         <label className="grid gap-2 text-sm font-medium">
-          ช่วงเวลา
+          ช่วงเวลาของข้อมูล
           <select
-            className="h-10 rounded-md border border-input px-3 text-sm"
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
             onChange={(event) =>
               setIntervalMinutes(Number(event.target.value) as 15 | 30 | 60)
             }
             value={intervalMinutes}
           >
-            <option value={15}>15 นาที</option>
-            <option value={30}>30 นาที</option>
-            <option value={60}>60 นาที</option>
+            <option value={15}>ทุก 15 นาที</option>
+            <option value={30}>ทุก 30 นาที</option>
+            <option value={60}>ทุก 60 นาที (1 ชั่วโมง)</option>
           </select>
         </label>
-        <div className="flex items-end gap-3">
+        <div className="flex flex-wrap items-end gap-2 md:col-span-3">
           <a
             className="inline-flex h-10 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
             href="/analysis/load-data/import/sample"
           >
             ดาวน์โหลด CSV ตัวอย่าง
           </a>
-          <Button onClick={() => void loadInlineDemo()}>
-            โหลดชุดข้อมูลสำหรับทดสอบ (ไม่ใช่ข้อมูลจริง)
+          <Button onClick={() => void loadInlineDemo()} variant="outline">
+            ทดลองข้อมูลจำลอง 60 นาที (ตัวอย่าง)
           </Button>
           <Button onClick={() => void loadTestCsv()} variant="outline">
-            ทดลองด้วยไฟล์ตัวอย่าง
+            ทดลองไฟล์มิเตอร์ 15 นาที (ตัวอย่าง)
           </Button>
         </div>
       </div>
@@ -237,15 +248,28 @@ export function LoadProfileImporter() {
       {isLoading ? <StateBox text="กำลังอ่านไฟล์..." /> : null}
       {error ? <StateBox tone="error" text={error} /> : null}
       {!preview && !isLoading && !error ? (
-        <StateBox text="เลือกไฟล์ CSV/XLSX เพื่อดูตัวอย่างข้อมูลก่อนนำเข้าจริง" />
+        <StateBox text="เลือกไฟล์ CSV/XLSX หรือกดปุ่มทดลองไฟล์ตัวอย่าง เพื่อดูตัวอย่างข้อมูลก่อนนำเข้าจริง" />
       ) : null}
 
       {preview ? (
         <div className="grid gap-5">
-          <div className="grid gap-3 md:grid-cols-5">
-            <Metric label="จำนวนแถว" value={preview.rowCount.toString()} />
+          {isSampleSource ? (
+            <div className="rounded-xl border border-warning bg-warning/10 p-3.5 text-sm">
+              <strong className="font-semibold text-warning-foreground">
+                กำลังใช้ข้อมูลตัวอย่าง —
+              </strong>{" "}
+              ข้อมูลชุดนี้ใช้เพื่อทดลองดูรูปแบบของระบบเท่านั้น
+              ไม่ใช่ข้อมูลจากมิเตอร์จริงของคุณ
+            </div>
+          ) : null}
+
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-5">
             <Metric
-              label="ช่วงเวลา"
+              label="จำนวนแถว"
+              value={preview.rowCount.toLocaleString("th-TH")}
+            />
+            <Metric
+              label="ช่วงเวลาตรวจพบ"
               value={
                 preview.detectedIntervalMinutes
                   ? `${preview.detectedIntervalMinutes} นาที`
@@ -254,33 +278,49 @@ export function LoadProfileImporter() {
             />
             <Metric
               label="พลังงานรวม (kWh)"
-              value={formatNumber(preview.totalKwh)}
+              value={`${formatNumber(preview.totalKwh)}`}
             />
             <Metric
               label="กำลังไฟสูงสุด (kW)"
-              value={formatNumber(preview.peakKw)}
+              value={`${formatNumber(preview.peakKw)}`}
             />
             <Metric
-              label="คำเตือน/ข้อผิดพลาด"
-              value={`${preview.warningCount}/${preview.errorCount}`}
+              label="คำเตือน / ข้อผิดพลาด"
+              value={`${preview.warningCount} / ${preview.errorCount}`}
             />
           </div>
 
           {preview.canImport && preview.rowCount > 0 ? (
-            <div className="flex flex-wrap items-center gap-3 rounded-md border border-success bg-success/10 p-4 text-sm">
-              <Button onClick={() => saveForAnalysis(sourceName)} type="button">
-                บันทึกข้อมูลนี้เพื่อใช้วิเคราะห์ Solar
-              </Button>
-              <a
-                className="inline-flex h-10 items-center rounded-md border border-border bg-card px-4 font-medium hover:bg-muted"
-                href="/analysis/solar?source=interval"
-              >
-                ไปหน้าประเมิน Solar
-              </a>
-              <span className="text-muted-foreground">
-                {savedMessage ??
-                  "ข้อมูลจะถูกเก็บใน browser นี้และส่งเข้า /api/solar/analyze"}
-              </span>
+            <div className="flex flex-col gap-3 rounded-xl border border-success bg-success/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <p className="font-semibold text-success-foreground">
+                  ข้อมูลถูกต้อง พร้อมบันทึกเพื่อวิเคราะห์
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {savedMessage ??
+                    "กดบันทึกเพื่อนำข้อมูลไปเปรียบเทียบค่าไฟ TOU และประเมิน Solar"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  onClick={() => saveForAnalysis(sourceName)}
+                  type="button"
+                >
+                  บันทึกข้อมูลนี้เพื่อใช้วิเคราะห์ Solar
+                </Button>
+                <a
+                  className="inline-flex h-10 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
+                  href="/analysis/scenarios"
+                >
+                  ไปเปรียบเทียบ TOU
+                </a>
+                <a
+                  className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                  href="/analysis/solar?source=interval"
+                >
+                  ไปประเมิน Solar
+                </a>
+              </div>
             </div>
           ) : null}
 
@@ -309,10 +349,12 @@ export function LoadProfileImporter() {
             <table className="w-full min-w-[720px] border-collapse text-left text-sm">
               <thead className="bg-muted text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2">timestamp</th>
-                  <th className="px-3 py-2">energy_kwh</th>
-                  <th className="px-3 py-2">power_kw</th>
-                  <th className="px-3 py-2">meter_id</th>
+                  <th className="px-3 py-2.5 font-medium">
+                    วัน-เวลา (timestamp)
+                  </th>
+                  <th className="px-3 py-2.5 font-medium">พลังงาน (kWh)</th>
+                  <th className="px-3 py-2.5 font-medium">กำลังไฟ (kW)</th>
+                  <th className="px-3 py-2.5 font-medium">รหัสมิเตอร์</th>
                 </tr>
               </thead>
               <tbody>

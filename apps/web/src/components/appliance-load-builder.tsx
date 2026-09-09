@@ -711,7 +711,9 @@ export function ApplianceLoadBuilder({
     });
   }
 
-  async function saveLoadProfile(navigateToBills = false) {
+  async function saveLoadProfile(
+    targetRoute?: "bills" | "tou" | "solar" | boolean,
+  ) {
     if (!simulation) return;
     if (
       mode === "sample" &&
@@ -720,35 +722,45 @@ export function ApplianceLoadBuilder({
       )
     )
       return;
-    persistApplianceDraft({
-      mode,
-      appliances,
-      intervalMinutes,
-      startDate,
-      endDate,
-    });
-    const rows = simulation.intervals;
-    const snapshot = saveLocalLoadProfileSnapshot({
-      sourceName:
-        mode === "sample"
-          ? "Load Profile จากเครื่องใช้ไฟฟ้า (ข้อมูลตัวอย่าง)"
-          : "Load Profile จากเครื่องใช้ไฟฟ้า",
-      sourceKind: mode === "sample" ? "demo" : "appliance",
-      isSample: mode === "sample",
-      totalKwh: rows.reduce((sum, row) => sum + row.energyKwh, 0),
-      peakKw,
-      detectedIntervalMinutes: intervalMinutes,
-      rows,
-      warnings: [
-        "ผลคำนวณจากข้อมูลเครื่องใช้ไฟฟ้าที่ผู้ใช้ระบุ ยังไม่ได้เปรียบเทียบกับบิลค่าไฟ",
-      ],
-      persist: false,
-    });
-    setSaveStatus("saving");
-    const result = await persistLocalLoadProfile(snapshot);
-    setSaveStatus(result.status === "saved" ? "saved" : "local_only");
-    if (navigateToBills)
-      window.location.assign("/analysis/load-data/bills?source=appliance");
+    try {
+      persistApplianceDraft({
+        mode,
+        appliances,
+        intervalMinutes,
+        startDate,
+        endDate,
+      });
+      const rows = simulation.intervals;
+      const snapshot = saveLocalLoadProfileSnapshot({
+        sourceName:
+          mode === "sample"
+            ? "Load Profile จากเครื่องใช้ไฟฟ้า (ข้อมูลตัวอย่าง)"
+            : "Load Profile จากเครื่องใช้ไฟฟ้า",
+        sourceKind: mode === "sample" ? "demo" : "appliance",
+        isSample: mode === "sample",
+        totalKwh: rows.reduce((sum, row) => sum + row.energyKwh, 0),
+        peakKw,
+        detectedIntervalMinutes: intervalMinutes,
+        rows,
+        warnings: [
+          "ผลคำนวณจากข้อมูลเครื่องใช้ไฟฟ้าที่ผู้ใช้ระบุ ยังไม่ได้เปรียบเทียบกับบิลค่าไฟ",
+        ],
+        persist: false,
+      });
+      setSaveStatus("saving");
+      await persistLocalLoadProfile(snapshot);
+      setSaveStatus("local_only");
+      if (targetRoute === true || targetRoute === "bills") {
+        window.location.assign("/analysis/load-data/bills?source=appliance");
+      } else if (targetRoute === "tou") {
+        window.location.assign("/analysis/scenarios");
+      } else if (targetRoute === "solar") {
+        window.location.assign("/analysis/solar");
+      }
+    } catch {
+      setAutoSaveLabel("ไม่สามารถบันทึกข้อมูลในอุปกรณ์นี้ได้ (Storage Error)");
+      setSaveStatus("idle");
+    }
   }
 
   function clearAll() {
@@ -870,240 +882,275 @@ export function ApplianceLoadBuilder({
           </div>
         ) : (
           <div className="mt-5 grid min-w-0 grid-cols-1 gap-4">
-            {appliances.map((item, index) => (
-              <div
-                key={`${index}-${item.category}`}
-                className="min-w-0 rounded-lg border border-border p-4"
-              >
-                <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_.7fr_auto]">
-                  <TextField
-                    label="ชื่อเครื่องใช้ไฟฟ้า"
-                    value={item.name}
-                    onChange={(name) => update(index, { name })}
-                  />
-                  <NumberField
-                    label="กำลังไฟ (W)"
-                    value={
-                      item.powerUnit === "kW" ? item.power * 1000 : item.power
-                    }
-                    min={1}
-                    step={1}
-                    onChange={(power) =>
-                      update(index, {
-                        power,
-                        powerUnit: "W",
-                        powerSource: "nameplate",
-                      })
-                    }
-                  />
-                  <NumberField
-                    label="จำนวน (เครื่อง)"
-                    value={item.quantity}
-                    min={1}
-                    step={1}
-                    onChange={(quantity) =>
-                      update(index, {
-                        quantity: Math.max(1, Math.round(quantity)),
-                      })
-                    }
-                  />
-                  <Button
-                    aria-label={`ลบ ${item.name}`}
-                    className="self-end px-3"
-                    variant="ghost"
-                    onClick={() => {
-                      const next = appliances.filter(
-                        (_, itemIndex) => itemIndex !== index,
-                      );
-                      setAppliances(next);
-                      setExpandedScheduleIndex((current) => {
-                        if (current === index) return null;
-                        if (current !== null && current > index)
-                          return current - 1;
-                        return current;
-                      });
-                      setMode(next.length ? "user" : "empty");
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-                {isAirConditioner(item) ? (
-                  <div className="mt-3 grid gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 md:grid-cols-3">
-                    <label className="grid gap-1 text-xs font-medium">
-                      ขนาดแอร์ (BTU)
-                      <select
-                        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                        value={item.coolingCapacityBtu ?? 9000}
-                        onChange={(event) =>
-                          updateAirConditioner(
-                            index,
-                            Number(event.target.value),
-                            item.compressorType ?? "inverter",
-                          )
-                        }
-                      >
-                        {airConditionerSizes.map((size) => (
-                          <option key={size.btu} value={size.btu}>
-                            {size.btu.toLocaleString("th-TH")} BTU
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="grid gap-1 text-xs font-medium">
-                      ประเภทคอมเพรสเซอร์
-                      <select
-                        className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                        value={item.compressorType ?? "inverter"}
-                        onChange={(event) =>
-                          updateAirConditioner(
-                            index,
-                            item.coolingCapacityBtu ?? 9000,
-                            event.target.value as "inverter" | "fixed_speed",
-                          )
-                        }
-                      >
-                        <option value="inverter">Inverter</option>
-                        <option value="fixed_speed">Fixed speed</option>
-                      </select>
-                    </label>
-                    <div className="rounded-md bg-background px-3 py-2 text-xs leading-5 text-muted-foreground">
-                      <strong className="text-foreground">
-                        แหล่งกำลังไฟ:{" "}
-                      </strong>
-                      {powerSourceLabel(item.powerSource)}
-                      <br />
-                      ค่ามาตรฐานจาก BTU เป็นค่าเริ่มต้น ควรแก้ W
-                      ตามฉลากเครื่องจริงเพื่อเพิ่มความแม่นยำ
-                    </div>
-                  </div>
-                ) : null}
-                <div className="mt-4 rounded-md border border-border bg-muted/20 p-3">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <p className="text-sm font-semibold">ตั้งเวลาแยกตามวัน</p>
-                      <p className="text-xs text-muted-foreground">
-                        {scheduleSummary(item)}
-                      </p>
-                    </div>
-                    <Button
-                      aria-expanded={expandedScheduleIndex === index}
-                      className="h-9 justify-between gap-2 px-3 text-xs sm:justify-center"
-                      variant="outline"
-                      onClick={() =>
-                        setExpandedScheduleIndex((current) =>
-                          current === index ? null : index,
-                        )
+            {appliances.map((item, index) => {
+              const nameError = !item.name.trim()
+                ? "กรุณาระบุชื่อเครื่องใช้ไฟฟ้า"
+                : null;
+              const powerW =
+                item.powerUnit === "kW" ? item.power * 1000 : item.power;
+              const powerError = !(powerW > 0)
+                ? "กำลังไฟต้องมากกว่า 0 W"
+                : null;
+              const quantityError = !(item.quantity > 0)
+                ? "จำนวนต้องมากกว่า 0"
+                : null;
+              const hasScheduledDay = (
+                item.schedules?.length ? item.schedules : [item.schedule]
+              ).some((schedule) => schedule.daysOfWeek.length > 0);
+
+              return (
+                <div
+                  key={`${index}-${item.category}`}
+                  className="min-w-0 rounded-lg border border-border p-4"
+                >
+                  <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_.7fr_auto]">
+                    <TextField
+                      label="ชื่อเครื่องใช้ไฟฟ้า"
+                      value={item.name}
+                      placeholder="เช่น พัดลม, แอร์ห้องนอน"
+                      error={nameError}
+                      onChange={(name) => update(index, { name })}
+                    />
+                    <NumberField
+                      label="กำลังไฟ (W)"
+                      value={powerW}
+                      min={1}
+                      step={1}
+                      placeholder="เช่น 800"
+                      helperText="วัตต์ (W) เช่น 800"
+                      error={powerError}
+                      onChange={(power) =>
+                        update(index, {
+                          power,
+                          powerUnit: "W",
+                          powerSource: "nameplate",
+                        })
                       }
+                    />
+                    <NumberField
+                      label="จำนวน (เครื่อง)"
+                      value={item.quantity}
+                      min={1}
+                      step={1}
+                      placeholder="เช่น 1"
+                      helperText="เครื่อง เช่น 1"
+                      error={quantityError}
+                      onChange={(quantity) =>
+                        update(index, {
+                          quantity: Math.max(1, Math.round(quantity)),
+                        })
+                      }
+                    />
+                    <Button
+                      aria-label={`ลบ ${item.name}`}
+                      className="self-end px-3"
+                      variant="ghost"
+                      onClick={() => {
+                        const next = appliances.filter(
+                          (_, itemIndex) => itemIndex !== index,
+                        );
+                        setAppliances(next);
+                        setExpandedScheduleIndex((current) => {
+                          if (current === index) return null;
+                          if (current !== null && current > index)
+                            return current - 1;
+                          return current;
+                        });
+                        setMode(next.length ? "user" : "empty");
+                      }}
                     >
-                      {expandedScheduleIndex === index ? (
-                        <>
-                          ซ่อนเวลาใช้งานของ {item.name}
-                          <ChevronUp className="h-4 w-4" />
-                        </>
-                      ) : (
-                        <>
-                          แก้เวลาใช้งานของ {item.name}
-                          <ChevronDown className="h-4 w-4" />
-                        </>
-                      )}
+                      <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
-                  {expandedScheduleIndex === index ? (
-                    <>
-                      <p className="mt-3 text-xs text-muted-foreground">
-                        กด “เปิดใช้” ที่วันนั้นก่อน จึงแก้เวลาเริ่ม–หยุดได้
-                      </p>
-                      <div className="mt-3 flex flex-wrap gap-2 sm:justify-end">
-                        <Button
-                          className="h-8 px-3 text-xs"
-                          variant="outline"
-                          onClick={() => copyDaySchedule(index, 1, [6, 0])}
-                        >
-                          คัดลอก จ.–ศ. ไป ส.–อา.
-                        </Button>
-                        <Button
-                          className="h-8 px-3 text-xs"
-                          variant="outline"
-                          onClick={() =>
-                            copyDaySchedule(
+                  {isAirConditioner(item) ? (
+                    <div className="mt-3 grid gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 md:grid-cols-3">
+                      <label className="grid gap-1 text-xs font-medium">
+                        ขนาดแอร์ (BTU)
+                        <select
+                          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                          value={item.coolingCapacityBtu ?? 9000}
+                          onChange={(event) =>
+                            updateAirConditioner(
                               index,
-                              1,
-                              days.map((day) => day.value),
+                              Number(event.target.value),
+                              item.compressorType ?? "inverter",
                             )
                           }
                         >
-                          เปิดใช้ทุกวัน
-                        </Button>
+                          {airConditionerSizes.map((size) => (
+                            <option key={size.btu} value={size.btu}>
+                              {size.btu.toLocaleString("th-TH")} BTU
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="grid gap-1 text-xs font-medium">
+                        ประเภทคอมเพรสเซอร์
+                        <select
+                          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                          value={item.compressorType ?? "inverter"}
+                          onChange={(event) =>
+                            updateAirConditioner(
+                              index,
+                              item.coolingCapacityBtu ?? 9000,
+                              event.target.value as "inverter" | "fixed_speed",
+                            )
+                          }
+                        >
+                          <option value="inverter">Inverter</option>
+                          <option value="fixed_speed">Fixed speed</option>
+                        </select>
+                      </label>
+                      <div className="rounded-md bg-background px-3 py-2 text-xs leading-5 text-muted-foreground">
+                        <strong className="text-foreground">
+                          แหล่งกำลังไฟ:{" "}
+                        </strong>
+                        {powerSourceLabel(item.powerSource)}
+                        <br />
+                        ค่ามาตรฐานจาก BTU เป็นค่าเริ่มต้น ควรแก้ W
+                        ตามฉลากเครื่องจริงเพื่อเพิ่มความแม่นยำ
                       </div>
-                      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                        {days.map((day) => {
-                          const schedule = scheduleForDay(item, day.value);
-                          const active = Boolean(schedule);
-                          return (
-                            <div
-                              key={day.value}
-                              className={`grid grid-cols-[auto_1fr_1fr] items-end gap-2 rounded-md border p-2 ${active ? "border-primary/40 bg-background" : "border-border bg-muted/40"}`}
-                            >
-                              <button
-                                aria-label={`${day.label}: ${active ? "กำลังใช้งาน กดเพื่อปิด" : "ปิดอยู่ กดเพื่อเปิดใช้งาน"}`}
-                                aria-pressed={active}
-                                className={`flex h-10 min-w-12 flex-col items-center justify-center rounded-md px-2 text-xs font-semibold ${active ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"}`}
-                                onClick={() =>
-                                  updateDaySchedule(
-                                    index,
-                                    day.value,
-                                    active ? null : {},
-                                  )
-                                }
-                                type="button"
-                              >
-                                <span>{day.label}</span>
-                                <span className="text-[10px] font-normal">
-                                  {active ? "ใช้งาน" : "เปิดใช้"}
-                                </span>
-                              </button>
-                              <TimeField
-                                label="เริ่ม"
-                                value={
-                                  schedule?.startTime ?? item.schedule.startTime
-                                }
-                                disabled={!active}
-                                onChange={(startTime) =>
-                                  updateDaySchedule(index, day.value, {
-                                    startTime,
-                                  })
-                                }
-                              />
-                              <TimeField
-                                label="หยุด"
-                                value={
-                                  schedule?.endTime ?? item.schedule.endTime
-                                }
-                                disabled={!active}
-                                onChange={(endTime) =>
-                                  updateDaySchedule(index, day.value, {
-                                    endTime,
-                                  })
-                                }
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <p className="mt-3 text-xs text-muted-foreground">
-                        หากเวลาหยุดน้อยกว่าเวลาเริ่ม
-                        ระบบจะคิดว่าใช้งานต่อเนื่องข้ามเที่ยงคืน เช่น
-                        18:00–06:00
-                      </p>
-                    </>
+                    </div>
                   ) : null}
+                  <div className="mt-4 rounded-md border border-border bg-muted/20 p-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="text-sm font-semibold">
+                          ตั้งเวลาแยกตามวัน
+                        </p>
+                        {hasScheduledDay ? (
+                          <p className="text-xs text-muted-foreground">
+                            {scheduleSummary(item)}
+                          </p>
+                        ) : (
+                          <p
+                            className="text-xs font-medium text-destructive"
+                            role="alert"
+                          >
+                            ยังไม่ได้เลือกวันใช้งาน (ต้องเลือกอย่างน้อย 1 วัน)
+                          </p>
+                        )}
+                      </div>
+                      <Button
+                        aria-expanded={expandedScheduleIndex === index}
+                        className="h-9 justify-between gap-2 px-3 text-xs sm:justify-center"
+                        variant="outline"
+                        onClick={() =>
+                          setExpandedScheduleIndex((current) =>
+                            current === index ? null : index,
+                          )
+                        }
+                      >
+                        {expandedScheduleIndex === index ? (
+                          <>
+                            ซ่อนเวลาใช้งานของ {item.name}
+                            <ChevronUp className="h-4 w-4" />
+                          </>
+                        ) : (
+                          <>
+                            แก้เวลาใช้งานของ {item.name}
+                            <ChevronDown className="h-4 w-4" />
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                    {expandedScheduleIndex === index ? (
+                      <>
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          กด “เปิดใช้” ที่วันนั้นก่อน จึงแก้เวลาเริ่ม–หยุดได้
+                        </p>
+                        <div className="mt-3 flex flex-wrap gap-2 sm:justify-end">
+                          <Button
+                            className="h-8 px-3 text-xs"
+                            variant="outline"
+                            onClick={() => copyDaySchedule(index, 1, [6, 0])}
+                          >
+                            คัดลอก จ.–ศ. ไป ส.–อา.
+                          </Button>
+                          <Button
+                            className="h-8 px-3 text-xs"
+                            variant="outline"
+                            onClick={() =>
+                              copyDaySchedule(
+                                index,
+                                1,
+                                days.map((day) => day.value),
+                              )
+                            }
+                          >
+                            เปิดใช้ทุกวัน
+                          </Button>
+                        </div>
+                        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                          {days.map((day) => {
+                            const schedule = scheduleForDay(item, day.value);
+                            const active = Boolean(schedule);
+                            return (
+                              <div
+                                key={day.value}
+                                className={`grid grid-cols-[auto_1fr_1fr] items-end gap-2 rounded-md border p-2 ${active ? "border-primary/40 bg-background" : "border-border bg-muted/40"}`}
+                              >
+                                <button
+                                  aria-label={`${day.label}: ${active ? "กำลังใช้งาน กดเพื่อปิด" : "ปิดอยู่ กดเพื่อเปิดใช้งาน"}`}
+                                  aria-pressed={active}
+                                  className={`flex h-10 min-w-12 flex-col items-center justify-center rounded-md px-2 text-xs font-semibold ${active ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground"}`}
+                                  onClick={() =>
+                                    updateDaySchedule(
+                                      index,
+                                      day.value,
+                                      active ? null : {},
+                                    )
+                                  }
+                                  type="button"
+                                >
+                                  <span>{day.label}</span>
+                                  <span className="text-[10px] font-normal">
+                                    {active ? "ใช้งาน" : "เปิดใช้"}
+                                  </span>
+                                </button>
+                                <TimeField
+                                  label="เริ่ม"
+                                  value={
+                                    schedule?.startTime ??
+                                    item.schedule.startTime
+                                  }
+                                  disabled={!active}
+                                  onChange={(startTime) =>
+                                    updateDaySchedule(index, day.value, {
+                                      startTime,
+                                    })
+                                  }
+                                />
+                                <TimeField
+                                  label="หยุด"
+                                  value={
+                                    schedule?.endTime ?? item.schedule.endTime
+                                  }
+                                  disabled={!active}
+                                  onChange={(endTime) =>
+                                    updateDaySchedule(index, day.value, {
+                                      endTime,
+                                    })
+                                  }
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          หากเวลาหยุดน้อยกว่าเวลาเริ่ม
+                          ระบบจะคิดว่าใช้งานต่อเนื่องข้ามเที่ยงคืน เช่น
+                          18:00–06:00
+                        </p>
+                      </>
+                    ) : null}
+                  </div>
+                  <p className="mt-3 text-right text-xs text-muted-foreground">
+                    ตัวคูณการทำงาน {Math.round(item.dutyCycle * 100)}%
+                  </p>
                 </div>
-                <p className="mt-3 text-right text-xs text-muted-foreground">
-                  ตัวคูณการทำงาน {Math.round(item.dutyCycle * 100)}%
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
@@ -1200,6 +1247,56 @@ export function ApplianceLoadBuilder({
         </div>
       ) : null}
 
+      {simulation && !validationIssues.length ? (
+        <section className="energy-panel-load rounded-2xl border p-4 shadow-panel md:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-semibold">
+                ความพร้อมของข้อมูลสำหรับวิเคราะห์ต่อ
+              </h3>
+              <p className="mt-1 text-xs text-muted-foreground">
+                คุณมี Load Profile จำลอง 24 ชั่วโมงแล้ว
+                สามารถนำไปใช้คำนวณต่อได้ทันที หรือกรอกบิลร่วมด้วยเพื่อความแม่นยำ
+              </p>
+            </div>
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+              พร้อมวิเคราะห์
+            </span>
+          </div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border bg-background p-3.5">
+              <p className="text-sm font-semibold">เปรียบเทียบ TOU</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                ใช้ Load Profile นี้เพื่อแยกสัดส่วนการใช้ไฟช่วง Peak และ
+                Off-Peak
+              </p>
+              <Button
+                className="mt-3 w-full sm:w-auto"
+                size="sm"
+                onClick={() => void saveLoadProfile("tou")}
+              >
+                บันทึกแล้วไปเปรียบเทียบ TOU{" "}
+                <ArrowRight className="ml-1 h-3 w-3" />
+              </Button>
+            </div>
+            <div className="rounded-xl border border-border bg-background p-3.5">
+              <p className="text-sm font-semibold">ประเมิน Solar (On-grid)</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                ใช้โหลดกลางวันเพื่อคำนวณขนาดระบบโซลาร์และระยะเวลาคืนทุน
+              </p>
+              <Button
+                className="mt-3 w-full sm:w-auto"
+                size="sm"
+                onClick={() => void saveLoadProfile("solar")}
+              >
+                บันทึกแล้วไปประเมิน Solar{" "}
+                <ArrowRight className="ml-1 h-3 w-3" />
+              </Button>
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       <div className="sticky bottom-3 z-10 flex flex-col gap-2 rounded-2xl border border-border bg-background/90 p-3 shadow-float backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
         <a
           className="hidden h-10 items-center justify-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted sm:inline-flex"
@@ -1215,11 +1312,9 @@ export function ApplianceLoadBuilder({
           >
             {saveStatus === "saving"
               ? "กำลังบันทึก..."
-              : saveStatus === "saved"
-                ? "บันทึกในบัญชีแล้ว"
-                : saveStatus === "local_only"
-                  ? "บันทึกในอุปกรณ์นี้แล้ว"
-                  : "พร้อมบันทึกเมื่อข้อมูลครบ"}
+              : saveStatus === "saved" || saveStatus === "local_only"
+                ? "บันทึกในอุปกรณ์นี้แล้ว"
+                : "พร้อมบันทึกเมื่อข้อมูลครบ"}
           </span>
           <Button
             className="w-full sm:w-auto"
@@ -1282,20 +1377,37 @@ function TextField({
   label,
   value,
   onChange,
+  placeholder,
+  error,
+  helperText,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  placeholder?: string;
+  error?: string | null;
+  helperText?: string;
 }) {
   return (
     <label className="grid min-w-0 gap-1 text-xs font-medium">
       {label}
       <input
         aria-label={label}
-        className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm"
+        aria-invalid={Boolean(error)}
+        placeholder={placeholder}
+        className={`h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm ${
+          error ? "border-destructive bg-destructive/5" : "border-input"
+        }`}
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />
+      {error ? (
+        <p className="text-xs font-medium text-destructive" role="alert">
+          {error}
+        </p>
+      ) : helperText ? (
+        <p className="text-[11px] text-muted-foreground">{helperText}</p>
+      ) : null}
     </label>
   );
 }
@@ -1332,26 +1444,43 @@ function NumberField({
   onChange,
   min,
   step,
+  placeholder,
+  error,
+  helperText,
 }: {
   label: string;
   value: number;
   onChange: (value: number) => void;
   min?: number;
   step?: number;
+  placeholder?: string;
+  error?: string | null;
+  helperText?: string;
 }) {
   return (
     <label className="grid min-w-0 gap-1 text-xs font-medium">
       {label}
       <input
         aria-label={label}
-        className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm"
+        aria-invalid={Boolean(error)}
+        placeholder={placeholder}
+        className={`h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm ${
+          error ? "border-destructive bg-destructive/5" : "border-input"
+        }`}
         inputMode="decimal"
         type="number"
-        value={value}
+        value={value || ""}
         min={min}
         step={step}
         onChange={(event) => onChange(Number(event.target.value))}
       />
+      {error ? (
+        <p className="text-xs font-medium text-destructive" role="alert">
+          {error}
+        </p>
+      ) : helperText ? (
+        <p className="text-[11px] text-muted-foreground">{helperText}</p>
+      ) : null}
     </label>
   );
 }

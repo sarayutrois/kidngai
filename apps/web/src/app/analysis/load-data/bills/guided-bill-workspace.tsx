@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Trash2,
   Upload,
+  Zap,
 } from "lucide-react";
 import { useMemo, useRef } from "react";
 import Link from "next/link";
@@ -374,112 +375,194 @@ export function GuidedBillWorkspace({
             <table className="w-full min-w-[900px] border-collapse text-left text-sm">
               <thead className="bg-muted text-muted-foreground">
                 <tr>
-                  <th className="px-3 py-2 font-medium">เดือน</th>
-                  <th className="px-3 py-2 font-medium">หน่วย kWh</th>
-                  <th className="px-3 py-2 font-medium">ค่าไฟรวม</th>
-                  <th className="px-3 py-2 font-medium">การไฟฟ้า</th>
-                  <th className="px-3 py-2 font-medium">มิเตอร์</th>
-                  <th className="px-3 py-2 font-medium">จัดการ</th>
+                  <th className="px-3 py-2.5 font-medium">เดือน (ปปปป-ดด)</th>
+                  <th className="px-3 py-2.5 font-medium">หน่วยไฟ (kWh)</th>
+                  <th className="px-3 py-2.5 font-medium">ค่าไฟรวม (บาท)</th>
+                  <th className="px-3 py-2.5 font-medium">การไฟฟ้า</th>
+                  <th className="px-3 py-2.5 font-medium">ประเภทมิเตอร์</th>
+                  <th className="px-3 py-2.5 font-medium">จัดการ</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, rowIndex) => (
-                  <tr
-                    key={row.id}
-                    className={`border-t border-border ${invalidRowNumbers.has(rowIndex + 1) ? "bg-warning/5" : ""}`}
-                  >
-                    <td className="px-3 py-2">
-                      <input
-                        aria-label={`เดือนของบิลรายการที่ ${rowIndex + 1}`}
-                        aria-invalid={invalidRowNumbers.has(rowIndex + 1)}
-                        className="h-10 w-full rounded-md border border-input px-3"
-                        min="2020-01"
-                        max="2030-12"
-                        onChange={(event) =>
-                          updateRow(row.id, { month: event.target.value })
-                        }
-                        type="month"
-                        value={row.month}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        aria-label={`หน่วยไฟ kWh ของบิลรายการที่ ${rowIndex + 1}`}
-                        aria-invalid={invalidRowNumbers.has(rowIndex + 1)}
-                        className="h-10 w-full rounded-md border border-input px-3"
-                        inputMode="decimal"
-                        min="0"
-                        onChange={(event) =>
-                          updateRow(row.id, { energyKwh: event.target.value })
-                        }
-                        placeholder="เช่น 420"
-                        step="0.01"
-                        type="number"
-                        value={row.energyKwh}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <input
-                        aria-label={`ค่าไฟรวมของบิลรายการที่ ${rowIndex + 1}`}
-                        aria-invalid={invalidRowNumbers.has(rowIndex + 1)}
-                        className="h-10 w-full rounded-md border border-input px-3"
-                        inputMode="decimal"
-                        min="0"
-                        onChange={(event) =>
-                          updateRow(row.id, {
-                            totalCostThb: event.target.value,
-                          })
-                        }
-                        placeholder="เช่น 1810"
-                        step="0.01"
-                        type="number"
-                        value={row.totalCostThb}
-                      />
-                    </td>
-                    <td className="px-3 py-2">
-                      <select
-                        aria-label={`การไฟฟ้าของบิลรายการที่ ${rowIndex + 1}`}
-                        className="h-10 w-full rounded-md border border-input px-3"
-                        onChange={(event) =>
-                          updateRow(row.id, {
-                            authority: event.target
-                              .value as EditableBillRow["authority"],
-                          })
-                        }
-                        value={row.authority}
-                      >
-                        <option value="PEA">PEA</option>
-                        <option value="MEA">MEA</option>
-                      </select>
-                    </td>
-                    <td className="px-3 py-2">
-                      <select
-                        aria-label={`ประเภทมิเตอร์ของบิลรายการที่ ${rowIndex + 1}`}
-                        className="h-10 w-full rounded-md border border-input px-3"
-                        onChange={(event) =>
-                          updateRow(row.id, {
-                            meterMode: event.target
-                              .value as EditableBillRow["meterMode"],
-                          })
-                        }
-                        value={row.meterMode}
-                      >
-                        <option value="normal">Normal</option>
-                        <option value="tou">TOU</option>
-                      </select>
-                    </td>
-                    <td className="px-3 py-2">
-                      <button
-                        aria-label={`ลบบิลรายการที่ ${rowIndex + 1}`}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                        onClick={() => removeRow(row.id)}
-                        type="button"
-                      >
-                        <Trash2 aria-hidden="true" className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {rows.map((row, rowIndex) => {
+                  const rowNumber = rowIndex + 1;
+                  const rowIssues = validation.issues.filter(
+                    (issue) => issue.rowNumber === rowNumber,
+                  );
+                  const duplicateIssue = rowIssues.find(
+                    (issue) => issue.code === "duplicate_month",
+                  );
+                  const lowCostIssue = rowIssues.find(
+                    (issue) => issue.code === "unusually_low_total_cost",
+                  );
+
+                  const monthError = duplicateIssue
+                    ? duplicateIssue.messageTh
+                    : !row.month
+                      ? "กรุณาเลือกเดือน"
+                      : !MONTH_PATTERN.test(row.month)
+                        ? "รูปแบบเดือนไม่ถูกต้อง"
+                        : null;
+
+                  const parsedKwh = Number(row.energyKwh);
+                  const energyError =
+                    row.energyKwh.trim() === ""
+                      ? "กรุณาระบุหน่วยไฟ"
+                      : isNaN(parsedKwh) || parsedKwh <= 0
+                        ? "หน่วยไฟต้องมากกว่า 0"
+                        : null;
+
+                  const parsedCost = Number(row.totalCostThb);
+                  const costError =
+                    row.totalCostThb.trim() === ""
+                      ? "กรุณาระบุค่าไฟ"
+                      : isNaN(parsedCost) || parsedCost <= 0
+                        ? "ค่าไฟต้องมากกว่า 0"
+                        : null;
+
+                  const costWarning = lowCostIssue
+                    ? lowCostIssue.messageTh
+                    : null;
+
+                  return (
+                    <tr
+                      key={row.id}
+                      className={`border-t border-border ${invalidRowNumbers.has(rowNumber) ? "bg-warning/5" : ""}`}
+                    >
+                      <td className="px-3 py-2.5 align-top">
+                        <input
+                          aria-label={`เดือนของบิลรายการที่ ${rowIndex + 1}`}
+                          aria-invalid={Boolean(monthError)}
+                          className={`h-10 w-full rounded-md border px-3 ${monthError ? "border-destructive bg-destructive/5" : "border-input"}`}
+                          min="2020-01"
+                          max="2030-12"
+                          onChange={(event) =>
+                            updateRow(row.id, { month: event.target.value })
+                          }
+                          type="month"
+                          value={row.month}
+                        />
+                        {monthError && (
+                          <p
+                            className="mt-1 text-xs font-medium text-destructive"
+                            role="alert"
+                          >
+                            {monthError}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        <input
+                          aria-label={`หน่วยไฟ kWh ของบิลรายการที่ ${rowIndex + 1}`}
+                          aria-invalid={Boolean(energyError)}
+                          className={`h-10 w-full rounded-md border px-3 ${energyError ? "border-destructive bg-destructive/5" : "border-input"}`}
+                          inputMode="decimal"
+                          min="0"
+                          onChange={(event) =>
+                            updateRow(row.id, { energyKwh: event.target.value })
+                          }
+                          placeholder="เช่น 420"
+                          step="0.01"
+                          type="number"
+                          value={row.energyKwh}
+                        />
+                        {energyError ? (
+                          <p
+                            className="mt-1 text-xs font-medium text-destructive"
+                            role="alert"
+                          >
+                            {energyError}
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            หน่วย (kWh เช่น 420)
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        <input
+                          aria-label={`ค่าไฟรวมของบิลรายการที่ ${rowIndex + 1}`}
+                          aria-invalid={Boolean(costError)}
+                          className={`h-10 w-full rounded-md border px-3 ${costError ? "border-destructive bg-destructive/5" : "border-input"}`}
+                          inputMode="decimal"
+                          min="0"
+                          onChange={(event) =>
+                            updateRow(row.id, {
+                              totalCostThb: event.target.value,
+                            })
+                          }
+                          placeholder="เช่น 1810"
+                          step="0.01"
+                          type="number"
+                          value={row.totalCostThb}
+                        />
+                        {costError ? (
+                          <p
+                            className="mt-1 text-xs font-medium text-destructive"
+                            role="alert"
+                          >
+                            {costError}
+                          </p>
+                        ) : costWarning ? (
+                          <p
+                            className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400"
+                            role="status"
+                          >
+                            {costWarning}
+                          </p>
+                        ) : (
+                          <p className="mt-1 text-[11px] text-muted-foreground">
+                            บาท (รวม Vat/Ft เช่น 1,810)
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        <select
+                          aria-label={`การไฟฟ้าของบิลรายการที่ ${rowIndex + 1}`}
+                          className="h-10 w-full rounded-md border border-input px-3"
+                          onChange={(event) =>
+                            updateRow(row.id, {
+                              authority: event.target
+                                .value as EditableBillRow["authority"],
+                            })
+                          }
+                          value={row.authority}
+                        >
+                          <option value="PEA">PEA (ส่วนภูมิภาค)</option>
+                          <option value="MEA">MEA (นครหลวง)</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        <select
+                          aria-label={`ประเภทมิเตอร์ของบิลรายการที่ ${rowIndex + 1}`}
+                          className="h-10 w-full rounded-md border border-input px-3"
+                          onChange={(event) =>
+                            updateRow(row.id, {
+                              meterMode: event.target
+                                .value as EditableBillRow["meterMode"],
+                            })
+                          }
+                          value={row.meterMode}
+                        >
+                          <option value="normal">
+                            Normal (อัตราปกติก้าวหน้า)
+                          </option>
+                          <option value="tou">TOU (ตามช่วงเวลา)</option>
+                        </select>
+                      </td>
+                      <td className="px-3 py-2.5 align-top">
+                        <button
+                          aria-label={`ลบบิลรายการที่ ${rowIndex + 1}`}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                          onClick={() => removeRow(row.id)}
+                          type="button"
+                        >
+                          <Trash2 aria-hidden="true" className="h-4 w-4" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -602,6 +685,87 @@ export function GuidedBillWorkspace({
           }
         />
       </div>
+
+      {hasBillData ? (
+        <Card className="energy-panel-load shadow-panel">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Zap aria-hidden="true" className="h-4 w-4 text-primary" />
+                ความพร้อมของข้อมูลสำหรับวิเคราะห์ต่อ
+              </CardTitle>
+              <Badge
+                variant={completedBills.length >= 12 ? "success" : "outline"}
+              >
+                {completedBills.length >= 12
+                  ? "ข้อมูลครบ 12 เดือน"
+                  : `มีบิล ${completedBills.length} เดือน`}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-3 pt-0">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-border bg-background p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold">1. การเปรียบเทียบ TOU</p>
+                  <Badge variant="outline">พร้อมประเมินเบื้องต้น</Badge>
+                </div>
+                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                  ระบบจะใช้ค่าเฉลี่ยรายเดือนร่วมกับรูปแบบการใช้ไฟมาตรฐาน
+                  หากต้องการผลแม่นยำยิ่งขึ้น
+                  แนะนำให้สร้างรูปแบบการใช้ไฟเพื่อแยกช่วง Peak และ Off-Peak
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link
+                    href={scenarioHref}
+                    className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    ไปเปรียบเทียบ TOU{" "}
+                    <ArrowRight aria-hidden="true" className="h-3 w-3" />
+                  </Link>
+                  <Link
+                    href="/analysis/load-data/appliances"
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+                  >
+                    สร้างรูปแบบการใช้ไฟเพิ่ม
+                  </Link>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-border bg-background p-3.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold">
+                    2. การประเมิน Solar (On-grid)
+                  </p>
+                  <Badge
+                    variant={
+                      completedBills.length >= 12 ? "success" : "outline"
+                    }
+                  >
+                    {completedBills.length >= 12
+                      ? "แม่นยำสูง (ครบปี)"
+                      : `ข้อมูล ${completedBills.length} เดือน`}
+                  </Badge>
+                </div>
+                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+                  {completedBills.length >= 12
+                    ? "มีข้อมูลครบ 12 เดือนแล้ว การคำนวณจะครอบคลุมฤดูกาลทั้งปีอย่างแม่นยำ"
+                    : `มีข้อมูล ${completedBills.length} เดือน สามารถประเมินขนาดและจุดคุ้มทุนเบื้องต้นได้ แนะนำเพิ่มให้ใกล้เคียง 12 เดือน`}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Link
+                    href={solarHref}
+                    className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    ไปประเมิน Solar{" "}
+                    <ArrowRight aria-hidden="true" className="h-3 w-3" />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {hasBillData ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_0.95fr]">

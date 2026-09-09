@@ -137,11 +137,11 @@
 
 ### M3 — ข้อมูลค่าไฟและรูปแบบการใช้ไฟ
 
-- [ ] นำ bill form, appliance builder และ importer เดิมมาใช้ใน flow ใหม่
-- [ ] ใช้คำไทยพร้อมตัวอย่างหน่วยและ validation ใกล้ช่องที่ผิด
-- [ ] แสดงข้อมูลที่ยังขาดสำหรับ TOU/Solar พร้อมปุ่มไปทำขั้นที่จำเป็น
-- [ ] คงการ save/resume/refresh และแจ้งกรณีบันทึกไม่ได้
-- [ ] ตรวจ sample, ข้อมูลไม่ครบเดือน, ไฟล์ผิดรูปแบบ และการเริ่มวิเคราะห์ใหม่
+- [x] นำ bill form, appliance builder และ importer เดิมมาใช้ใน flow ใหม่
+- [x] ใช้คำไทยพร้อมตัวอย่างหน่วยและ validation ใกล้ช่องที่ผิด
+- [x] แสดงข้อมูลที่ยังขาดสำหรับ TOU/Solar พร้อมปุ่มไปทำขั้นที่จำเป็น
+- [x] คงการ save/resume/refresh และแจ้งกรณีบันทึกไม่ได้
+- [x] ตรวจ sample, ข้อมูลไม่ครบเดือน, ไฟล์ผิดรูปแบบ และการเริ่มวิเคราะห์ใหม่
 
 ผ่านเมื่อ: ผู้ใช้สร้าง dataset ที่ใช้คำนวณจริงได้และข้อมูลไม่หายระหว่างเปลี่ยนหน้า/refresh
 
@@ -232,7 +232,8 @@ git diff --check
 | M0                             | เสร็จ 9 ก.ย. 2026   | Baseline ใช้งานได้บน `codex/kidngai-mvp`; เริ่ม M1 ต่อได้ |
 | M1                             | เสร็จ 10 ก.ย. 2026  | MVP เหลือ Bills, TOU, Solar และ Reports ใน guest path     |
 | M2                             | เสร็จ 10 ก.ย. 2026  | Design system, App Shell (Sidebar/Drawer), Font (ก ก ก)   |
-| M3–M7                          | ยังไม่เริ่ม         | ทำตามลำดับ dependency                                     |
+| M3                             | เสร็จ 10 ก.ย. 2026  | Bills, Appliances, Importer, Readiness & Validation ชัดเจน |
+| M4–M7                          | ยังไม่เริ่ม         | ทำตามลำดับ dependency                                     |
 
 หลังแต่ละ milestone ให้เพิ่ม: ไฟล์ที่เปลี่ยน, ผลที่ผู้ใช้เห็น, คำสั่งทดสอบและผลจริง, ข้อจำกัด, commit ถ้ามี และขั้นถัดไป ห้ามบันทึกว่าผ่านหากยังไม่ได้ตรวจ
 
@@ -292,3 +293,44 @@ git diff --check
 - ข้อจำกัด: การ์ด Solar ในหน้าแรกประเมินเฉพาะระบบ On-grid ตามขอบเขตของ MVP; ตัวเลขตัวอย่างในหน้าแรกแสดงเพื่อเป็นแนวทางรูปธรรมแก่ผู้ใช้ใหม่เท่านั้น
 - ขั้นถัดไป: เริ่ม M3 — ข้อมูลค่าไฟและรูปแบบการใช้ไฟ นำ bill form, appliance builder และ importer เดิมมาจัดระเบียบใน flow ใหม่ พร้อมคำอธิบายภาษาไทยและ validation ชัดเจน
 
+### บันทึกผล M3 — 10 กันยายน 2026
+
+- หน้าศูนย์รวมข้อมูลการใช้ไฟ (`/analysis/load-data`): เพิ่ม `LoadDataStatusBanner` สรุปสถานะข้อมูลในอุปกรณ์ปัจจุบัน (จำนวนเดือนของบิล, โหลดโปรไฟล์, Peak kW, และป้ายกำกับ "ข้อมูลตัวอย่าง" หรือ "บันทึกในอุปกรณ์แล้ว") พร้อมปุ่มลัดไปยัง TOU/Solar ทันที ปรับปรุงการ์ด 4 ทางเลือกพร้อมแท็กความเหมาะสมของแต่ละวิธี
+- ฟอร์มกรอกบิลค่าไฟ (`/analysis/load-data/bills`):
+  - เพิ่ม Inline Validation และข้อความเตือนภาษาไทยติดกับช่องที่ผิดโดยตรง (เช่น "กรุณาเลือกเดือน", "หน่วยไฟต้องมากกว่า 0", "ค่าไฟต่ำผิดปกติเทียบกับหน่วยไฟ")
+  - เพิ่มตัวอย่างหน่วยและคำอธิบายในตาราง: "เดือน (ปปปป-ดด)", "หน่วย (kWh เช่น 420)", "บาท (รวม Vat/Ft เช่น 1,810)", "PEA (ส่วนภูมิภาค)", "MEA (นครหลวง)", "Normal (อัตราปกติก้าวหน้า)", "TOU (ตามช่วงเวลา)"
+  - เพิ่มการ์ด "ความพร้อมของข้อมูลสำหรับวิเคราะห์ต่อ" แสดงระดับความพร้อมสำหรับ TOU และ Solar พร้อมปุ่มดำเนินการต่อทันที (`[ไปเปรียบเทียบ TOU ->]`, `[ไปประเมิน Solar ->]`, `[สร้างรูปแบบการใช้ไฟเพิ่ม]`)
+- เครื่องมือสร้างโหลดจากเครื่องใช้ไฟฟ้า (`appliance-load-builder.tsx`):
+  - เพิ่มการตรวจสอบและแสดง error ใต้ช่อง `TextField` (ชื่ออุปกรณ์) และ `NumberField` (กำลังไฟ W > 0, จำนวนเครื่อง >= 1) พร้อมตัวอย่างหน่วยชัดเจน
+  - แสดงข้อความเตือนเมื่อยังไม่ได้เลือกวันใช้งานในส่วนตั้งเวลา
+  - เพิ่มการ์ดสถานะความพร้อมสำหรับ TOU และ Solar พร้อมปุ่มบันทึกแล้วนำทางไปยังขั้นตอนที่ต้องการ
+  - ปรับปรุงข้อความสถานะการบันทึกในอุปกรณ์ และจัดการกรณี storage error
+- เครื่องมือนำเข้าไฟล์มิเตอร์ (`load-profile-importer.tsx`):
+  - ปรับปรุงคำอธิบายคอลัมน์และตัวเลือกช่วงเวลา (15, 30, 60 นาที) พร้อมตัวอย่างชื่อคอลัมน์ภาษาไทยและอังกฤษ
+  - เพิ่มปุ่มนำทางไปยังทั้ง TOU และ Solar หลังบันทึกข้อมูลสำเร็จ
+  - ปรับหัวตารางตัวอย่างข้อมูลเป็นภาษาไทยที่เข้าใจง่าย
+- แดชบอร์ดภาพรวมการใช้ไฟ (`/analysis/load-data/dashboard`):
+  - ปรับ eyebrow เป็นภาษาไทย "ข้อมูลของฉัน · ภาพรวมการใช้ไฟ" และ "รูปแบบการใช้ไฟ", "วิเคราะห์ต่อ"
+- ความทนทานของพื้นที่จัดเก็บ (Storage Resilience):
+  - ครอบคลุมการบันทึกลง `localStorage` ด้วย `try/catch` ทั้งในบิล, เครื่องใช้ไฟฟ้า และผู้นำเข้า เพื่อรองรับกรณี storage quota หรือ private browsing พร้อมแจ้งสถานะแก่ผู้ใช้
+- ปรับปรุง Rate limit: ปรับเกณฑ์ความถี่ของ observability web-vitals route ในสภาพแวดล้อม non-production เพื่อไม่ให้เกิดข้อผิดพลาด 429 ระหว่างการรัน E2E test suite ต่อเนื่อง
+- Tests ที่รันจริง:
+  - `npm run format`: ผ่าน (Prettier code style)
+  - `npm run typecheck`: ผ่าน (0 type errors)
+  - `npm run lint`: ผ่าน (0 lint errors across all workspaces)
+  - `npm test`: ผ่าน 301 tests จาก 47 test files
+  - `npm run build`: ผ่าน 52 routes (Turbopack production build)
+  - `npm run test:e2e`: ผ่าน 29 tests (3 legacy tests skipped)
+- ไฟล์ที่เปลี่ยน:
+  - `apps/web/src/app/analysis/load-data/page.tsx`
+  - `apps/web/src/app/analysis/load-data/load-data-status-banner.tsx`
+  - `apps/web/src/app/analysis/load-data/bills/guided-bill-workspace.tsx`
+  - `apps/web/src/app/analysis/load-data/bills/use-bill-workspace.ts`
+  - `apps/web/src/components/appliance-load-builder.tsx`
+  - `apps/web/src/components/load-profile-importer.tsx`
+  - `apps/web/src/app/analysis/load-data/dashboard/page.tsx`
+  - `apps/web/src/app/analysis/load-data/dashboard/energy-overview-dashboard.tsx`
+  - `apps/web/src/app/api/observability/web-vitals/route.ts`
+  - `KIDNGAI_IMPLEMENTATION_PLAN.md`
+- ข้อจำกัด: การประมาณการจากเครื่องใช้ไฟฟ้ายังระบุชัดเจนว่าเป็นค่าประมาณ (modeled) และแนะนำให้ผู้ใช้กรอกบิลร่วมด้วยเพื่อความแม่นยำสูงสุด
+- ขั้นถัดไป: เริ่ม M4 — ผลค่าไฟและ TOU จัดการแสดงผลคำตอบและช่วงเวลาก่อนกราฟ แสดงรายละเอียดสูตรเมื่อกดขยาย และเปรียบเทียบ Normal vs TOU บนฐานข้อมูลเดียวกัน

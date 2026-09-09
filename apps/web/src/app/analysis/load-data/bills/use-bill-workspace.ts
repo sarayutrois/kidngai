@@ -114,25 +114,33 @@ export function useBillWorkspace(
     () => {
       if (!hasHydrated) return;
       if (mode === "empty") {
-        window.localStorage.removeItem(billWorkspaceStorageKey);
-        setSaveStatus("ยังไม่มีข้อมูลที่บันทึกไว้");
+        try {
+          window.localStorage.removeItem(billWorkspaceStorageKey);
+          setSaveStatus("ยังไม่มีข้อมูลที่บันทึกไว้");
+        } catch {
+          setSaveStatus("เกิดข้อผิดพลาดในการเข้าถึงพื้นที่จัดเก็บ");
+        }
         return;
       }
-      const payload: StoredBillWorkspace = {
-        audience,
-        mode,
-        rows,
-        updatedAt: new Date().toISOString(),
-        ...(workspaceProjectId ? { projectId: workspaceProjectId } : {}),
-      };
-      window.localStorage.setItem(
-        billWorkspaceStorageKey,
-        JSON.stringify(payload),
-      );
-      window.localStorage.removeItem(billReportStorageKey);
-      setSaveStatus(
-        `บันทึกอัตโนมัติ ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`,
-      );
+      try {
+        const payload: StoredBillWorkspace = {
+          audience,
+          mode,
+          rows,
+          updatedAt: new Date().toISOString(),
+          ...(workspaceProjectId ? { projectId: workspaceProjectId } : {}),
+        };
+        window.localStorage.setItem(
+          billWorkspaceStorageKey,
+          JSON.stringify(payload),
+        );
+        window.localStorage.removeItem(billReportStorageKey);
+        setSaveStatus(
+          `บันทึกในอุปกรณ์แล้ว ${new Date().toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" })}`,
+        );
+      } catch {
+        setSaveStatus("ไม่สามารถบันทึกข้อมูลในอุปกรณ์นี้ได้ (Storage Error)");
+      }
     },
     [audience, hasHydrated, mode, rows, workspaceProjectId],
     500,
@@ -536,17 +544,21 @@ function persistWorkspace(
   rows: EditableBillRow[],
   projectId: string | null,
 ) {
-  window.localStorage.setItem(
-    billWorkspaceStorageKey,
-    JSON.stringify({
-      audience,
-      mode,
-      rows,
-      updatedAt: new Date().toISOString(),
-      ...(projectId ? { projectId } : {}),
-    } satisfies StoredBillWorkspace),
-  );
-  window.localStorage.removeItem(billReportStorageKey);
+  try {
+    window.localStorage.setItem(
+      billWorkspaceStorageKey,
+      JSON.stringify({
+        audience,
+        mode,
+        rows,
+        updatedAt: new Date().toISOString(),
+        ...(projectId ? { projectId } : {}),
+      } satisfies StoredBillWorkspace),
+    );
+    window.localStorage.removeItem(billReportStorageKey);
+  } catch {
+    // Gracefully handle storage errors
+  }
 }
 
 function emptyRow(): EditableBillRow {

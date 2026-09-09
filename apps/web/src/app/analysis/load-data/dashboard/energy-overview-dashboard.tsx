@@ -218,7 +218,7 @@ export function EnergyOverviewDashboard() {
           <EnergySectionHeading
             action={<Badge variant="outline">{sourceQuality}</Badge>}
             description="รูปแบบกำลังไฟเฉลี่ยตลอด 24 ชั่วโมงจาก Load Profile ที่กำลังใช้งาน"
-            eyebrow="Load profile"
+            eyebrow="รูปแบบการใช้ไฟ"
             title="จังหวะการใช้ไฟของคุณ"
           />
           <div className="mt-5">
@@ -294,7 +294,7 @@ export function EnergyOverviewDashboard() {
         <EnergyPanel className="xl:col-span-4" tone="neutral">
           <EnergySectionHeading
             description="เปิดผลวิเคราะห์ต่อจากข้อมูลชุดเดียวกัน"
-            eyebrow="Analyze"
+            eyebrow="วิเคราะห์ต่อ"
             title="ทางเลือกของคุณ"
           />
           <div className="mt-5 grid gap-3">

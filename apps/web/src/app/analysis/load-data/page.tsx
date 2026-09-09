@@ -2,34 +2,44 @@ import { ClipboardList, FileUp, Gauge, PlugZap } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/ui/page-layout";
+import { LoadDataStatusBanner } from "./load-data-status-banner";
 
 const methods = [
-  {
-    label: "สร้างจากเครื่องใช้ไฟฟ้า",
-    href: "/analysis/load-data/appliances",
-    icon: PlugZap,
-    description:
-      "เหมาะสำหรับผู้เริ่มต้น ระบุกำลังไฟและช่วงเวลาใช้งานเพื่อสร้างกราฟโหลด 24 ชั่วโมง",
-    recommended: true,
-  },
   {
     label: "กรอกข้อมูลจากบิล",
     href: "/analysis/load-data/bills",
     icon: ClipboardList,
     description:
-      "ใช้หน่วยไฟและค่าไฟย้อนหลังเพื่อปรับผลประมาณการให้ใกล้เคียงการใช้จริง",
+      "กรอกหน่วยไฟและค่าไฟย้อนหลังเพื่อเห็นค่าเฉลี่ยรายเดือนและประเมินค่าไฟ TOU หรือ Solar เบื้องต้น",
+    tag: "แนะนำสำหรับทุกคน",
+    recommended: true,
+  },
+  {
+    label: "สร้างจากเครื่องใช้ไฟฟ้า",
+    href: "/analysis/load-data/appliances",
+    icon: PlugZap,
+    description:
+      "ระบุกำลังไฟและช่วงเวลาเปิดปิดเครื่องใช้ไฟฟ้าเพื่อจำลองกราฟการใช้ไฟตลอด 24 ชั่วโมง",
+    tag: "สำหรับดูพฤติกรรมใช้ไฟ",
+    recommended: false,
   },
   {
     label: "นำเข้าข้อมูลมิเตอร์",
     href: "/analysis/load-data/import",
     icon: FileUp,
-    description: "นำเข้าไฟล์ CSV หรือ XLSX ที่มีข้อมูลราย 15, 30 หรือ 60 นาที",
+    description:
+      "นำเข้าไฟล์ CSV หรือ XLSX ที่มีข้อมูลราย 15, 30 หรือ 60 นาทีจาก Smart Meter เพื่อความแม่นยำสูงสุด",
+    tag: "ไฟล์ละเอียด 15-60 นาที",
+    recommended: false,
   },
   {
     label: "ตรวจสอบ Load Profile",
     href: "/analysis/load-data/dashboard",
     icon: Gauge,
-    description: "ดู Peak Load พลังงานรวม คุณภาพข้อมูล และแหล่งที่มาของข้อมูล",
+    description:
+      "ดูภาพรวม Peak Load กำลังไฟเฉลี่ย คะแนนความน่าเชื่อถือ และแนวโน้มการใช้พลังงาน",
+    tag: "สรุปภาพรวม",
+    recommended: false,
   },
 ];
 
@@ -38,10 +48,15 @@ export default function LoadDataPage() {
     <main className="energy-workspace-bg min-h-screen">
       <section className="mx-auto w-full max-w-[90rem] px-4 py-8 md:px-6 lg:px-8 lg:py-10">
         <PageHeader
-          eyebrow="ข้อมูลของฉัน"
+          eyebrow="ข้อมูลของฉัน · บันทึกในอุปกรณ์"
           title="เริ่มจากข้อมูลการใช้ไฟที่คุณมี"
-          description="เลือกวิธีที่ตรงกับข้อมูลของคุณที่สุด ระบบจะแจ้งระดับความน่าเชื่อถือของผล และช่วยพาไปยังขั้นต่อไป"
+          description="เลือกวิธีที่สะดวกที่สุด ระบบจะบันทึกข้อมูลไว้ในอุปกรณ์นี้โดยอัตโนมัติ เพื่อนำไปเปรียบเทียบค่าไฟ TOU และประเมิน Solar ในขั้นถัดไป"
         />
+
+        <div className="mt-6">
+          <LoadDataStatusBanner />
+        </div>
+
         <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {methods.map((method) => (
             <a
@@ -50,7 +65,11 @@ export default function LoadDataPage() {
               className="block rounded-xl focus:outline-none focus:ring-2 focus:ring-ring"
             >
               <Card
-                className={`energy-panel h-full transition hover:-translate-y-0.5 hover:border-primary hover:shadow-float ${method.recommended ? "energy-panel-load border-primary/50" : "energy-panel-neutral"}`}
+                className={`energy-panel h-full transition hover:-translate-y-0.5 hover:border-primary hover:shadow-float ${
+                  method.recommended
+                    ? "energy-panel-load border-primary/50"
+                    : "energy-panel-neutral"
+                }`}
               >
                 <CardHeader>
                   <div className="flex items-center justify-between">
@@ -60,7 +79,14 @@ export default function LoadDataPage() {
                     />
                     {method.recommended ? (
                       <Badge variant="outline">แนะนำ</Badge>
-                    ) : null}
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="text-[11px] text-muted-foreground"
+                      >
+                        {method.tag}
+                      </Badge>
+                    )}
                   </div>
                   <CardTitle className="pt-2 text-lg">{method.label}</CardTitle>
                 </CardHeader>
@@ -73,9 +99,11 @@ export default function LoadDataPage() {
             </a>
           ))}
         </div>
+
         <div className="energy-panel-neutral mt-6 rounded-xl border p-4 text-sm text-muted-foreground shadow-panel">
-          <strong className="text-foreground">ยังไม่มีรูปแบบการใช้ไฟ?</strong>{" "}
-          เริ่มจากรายการเครื่องใช้ไฟฟ้าได้ ระบบจะระบุชัดเจนว่าเป็นผลประมาณการ
+          <strong className="text-foreground">ยังไม่มีบิลค่าไฟ?</strong>{" "}
+          สามารถเริ่มสร้างรูปแบบการใช้ไฟจากรายการเครื่องใช้ไฟฟ้าก่อนได้
+          ระบบจะระบุชัดเจนว่าเป็นผลประมาณการ
           และคุณสามารถเพิ่มข้อมูลจากบิลภายหลังเพื่อเพิ่มความน่าเชื่อถือ
         </div>
       </section>
