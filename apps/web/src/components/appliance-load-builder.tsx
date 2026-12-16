@@ -5,27 +5,37 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  CalendarRange,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock3,
   Gauge,
+  Lock,
   Plus,
   ReceiptText,
   Save,
   Trash2,
+  Unlock,
   Zap,
 } from "lucide-react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
+  ReferenceArea,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
-  Area,
-  AreaChart,
 } from "recharts";
-import { simulateApplianceLoadProfileRange } from "@thai-energy-planner/calculation-engine";
+import {
+  calculateAcParametersFromEfficiency,
+  calculateRefrigeratorDailyKwh,
+  calculateRiceCookerDailyKwh,
+  simulateApplianceLoadProfileRange,
+} from "@thai-energy-planner/calculation-engine";
 import type {
   ApplianceInput,
   ApplianceScheduleInput,
@@ -45,6 +55,13 @@ import {
   applianceWorkspaceStorageKey,
   readStoredApplianceWorkspace,
 } from "@/lib/local-appliance-workspace";
+import { readActiveProject } from "@/lib/active-project";
+import { announceAnalysisStorageChanged } from "@/lib/analysis-storage";
+import {
+  readStoredBillWorkspace,
+  storedBillWorkspaceMatchesProject,
+} from "@/lib/local-bill-workspace";
+import { isProductFeatureEnabled } from "@/lib/product-config";
 
 const days = [
   { value: 1, label: "จ" },
@@ -66,8 +83,12 @@ const presets = [
   {
     name: "เครื่องปรับอากาศ Inverter 9,000 BTU",
     category: "เครื่องปรับอากาศ",
-    powerW: 800,
-    dutyCycle: 0.65,
+    coolingCapacityBtu: 9000,
+    compressorType: "inverter" as const,
+    calculationMethod: "ac_efficiency" as const,
+    efficiencyRatio: 15,
+    powerW: 600,
+    dutyCycle: 1,
     start: "18:00",
     end: "23:00",
   },
@@ -83,7 +104,7 @@ const presets = [
     name: "เครื่องทำน้ำอุ่น",
     category: "เครื่องทำน้ำอุ่น",
     powerW: 3500,
-    dutyCycle: 1,
+    dutyCycle: 0.7,
     start: "06:30",
     end: "07:00",
   },
@@ -106,7 +127,7 @@ const presets = [
   {
     name: "ไฟส่องสว่าง LED",
     category: "แสงสว่าง",
-    powerW: 12,
+    powerW: 9,
     dutyCycle: 1,
     start: "18:00",
     end: "23:00",
@@ -132,6 +153,8 @@ type ApplianceSeed = {
   daysOfWeek?: number[];
   coolingCapacityBtu?: number;
   compressorType?: "inverter" | "fixed_speed";
+  calculationMethod?: ApplianceInput["calculationMethod"];
+  efficiencyRatio?: number;
 };
 
 const additionalPresets: ApplianceSeed[] = [
@@ -147,7 +170,7 @@ const additionalPresets: ApplianceSeed[] = [
     name: "ไมโครเวฟ",
     category: "ครัว",
     powerW: 1200,
-    dutyCycle: 0.5,
+    dutyCycle: 1,
     start: "18:00",
     end: "18:30",
   },
@@ -155,9 +178,25 @@ const additionalPresets: ApplianceSeed[] = [
     name: "ปั๊มน้ำ",
     category: "ปั๊มน้ำ",
     powerW: 370,
-    dutyCycle: 0.4,
+    dutyCycle: 0.3,
     start: "06:00",
     end: "20:00",
+  },
+  {
+    name: "เตารีด",
+    category: "เครื่องใช้ไฟฟ้าภายในบ้าน",
+    powerW: 1000,
+    dutyCycle: 0.55,
+    start: "19:00",
+    end: "20:00",
+  },
+  {
+    name: "กระติกน้ำร้อน (Thermo Pot)",
+    category: "ครัว",
+    powerW: 80,
+    dutyCycle: 1,
+    start: "06:00",
+    end: "22:00",
   },
   {
     name: "พัดลม",
@@ -166,6 +205,22 @@ const additionalPresets: ApplianceSeed[] = [
     dutyCycle: 1,
     start: "18:00",
     end: "06:00",
+  },
+  {
+    name: "เครื่องฟอกอากาศ",
+    category: "เครื่องใช้ไฟฟ้าภายในบ้าน",
+    powerW: 45,
+    dutyCycle: 1,
+    start: "18:00",
+    end: "06:00",
+  },
+  {
+    name: "ไดร์เป่าผม",
+    category: "เครื่องใช้ไฟฟ้าภายในบ้าน",
+    powerW: 1200,
+    dutyCycle: 1,
+    start: "07:00",
+    end: "07:30",
   },
   {
     name: "เครื่องอบผ้า",
@@ -184,8 +239,43 @@ const additionalPresets: ApplianceSeed[] = [
     start: "20:00",
     end: "21:00",
   },
+  {
+    name: "EV Home Charger (Wallbox)",
+    category: "ยานยนต์ไฟฟ้า",
+    powerW: 7400,
+    dutyCycle: 1,
+    start: "22:00",
+    end: "04:00",
+  },
 ];
-const allPresets: ApplianceSeed[] = [...presets, ...additionalPresets];
+const evEnabled = isProductFeatureEnabled("ev");
+const allPresets: ApplianceSeed[] = [...presets, ...additionalPresets].filter(
+  (preset) => evEnabled || preset.category !== "ยานยนต์ไฟฟ้า",
+);
+
+type BehaviorPresetId = "commuter" | "wfh" | "shop_day";
+
+const behaviorPresets: Array<{
+  id: BehaviorPresetId;
+  label: string;
+  detail: string;
+}> = [
+  {
+    id: "commuter",
+    label: "ออกทำงานนอกบ้านกลางวัน",
+    detail: "อยู่บ้านเย็น–ค่ำ + เสาร์–อาทิตย์ทั้งวัน (เด่นเรื่อง TOU)",
+  },
+  {
+    id: "wfh",
+    label: "Work from Home / อยู่บ้านกลางวัน",
+    detail: "ใช้ไฟช่วงกลางวัน 09:00–22:00 ทุกวัน",
+  },
+  {
+    id: "shop_day",
+    label: "ร้านค้า / เปิดกลางวันทุกวัน",
+    detail: "โหลดหลักช่วงเปิดร้าน 08:00–20:00 ทุกวัน",
+  },
+];
 
 const homeStarterSets: Array<{
   id: string;
@@ -289,7 +379,7 @@ const homeStarterSets: Array<{
       {
         name: "ไฟส่องสว่าง LED",
         category: "แสงสว่าง",
-        powerW: 12,
+        powerW: 9,
         quantity: 14,
         dutyCycle: 1,
         start: "18:00",
@@ -308,7 +398,7 @@ const homeStarterSets: Array<{
         name: "เครื่องทำน้ำอุ่น",
         category: "เครื่องทำน้ำอุ่น",
         powerW: 3500,
-        dutyCycle: 1,
+        dutyCycle: 0.7,
         start: "06:30",
         end: "07:00",
       },
@@ -316,7 +406,7 @@ const homeStarterSets: Array<{
         name: "ปั๊มน้ำ",
         category: "ปั๊มน้ำ",
         powerW: 370,
-        dutyCycle: 0.4,
+        dutyCycle: 0.3,
         start: "06:00",
         end: "20:00",
       },
@@ -368,6 +458,7 @@ function persistApplianceDraft(draft: Draft) {
         applianceWorkspaceStorageKey,
         JSON.stringify(draft),
       );
+    announceAnalysisStorageChanged();
     return true;
   } catch {
     return false;
@@ -423,6 +514,12 @@ function applianceFromSeed(seed: ApplianceSeed): ApplianceInput {
     quantity: seed.quantity ?? 1,
     dutyCycle: seed.dutyCycle,
     applianceKind: isAirConditioner ? "air_conditioner" : "other",
+    ...(seed.calculationMethod
+      ? { calculationMethod: seed.calculationMethod }
+      : {}),
+    ...(seed.efficiencyRatio !== undefined
+      ? { efficiencyRatio: seed.efficiencyRatio }
+      : {}),
     ...(isAirConditioner
       ? {
           coolingCapacityBtu: seed.coolingCapacityBtu,
@@ -468,6 +565,15 @@ export function ApplianceLoadBuilder({
   const [expandedScheduleIndex, setExpandedScheduleIndex] = useState<
     number | null
   >(initialAppliances.length ? 0 : null);
+  const [showStarterSets, setShowStarterSets] = useState(false);
+  const [activeBehaviorPreset, setActiveBehaviorPreset] =
+    useState<BehaviorPresetId | null>(null);
+  const [estimatedMonthlyBillThb, setEstimatedMonthlyBillThb] = useState("");
+  const [autoScaleToBill, setAutoScaleToBill] = useState(true);
+  const [billBenchmark, setBillBenchmark] = useState<{
+    monthCount: number;
+    avgKwh: number;
+  } | null>(null);
   const hasUserEditedBeforeHydration = useRef(false);
 
   useEffect(() => {
@@ -486,7 +592,25 @@ export function ApplianceLoadBuilder({
           setMode(storedMode);
           setIntervalMinutes(draft.intervalMinutes);
           setStartDate(draft.startDate);
-          setEndDate(draft.endDate);
+          // Auto-upgrade legacy 7-day default window to full month while keeping custom date ranges
+          const isLegacyDefaultRange =
+            draft.startDate === "2026-07-01" && draft.endDate === "2026-07-07";
+          setEndDate(isLegacyDefaultRange ? initialEndDate : draft.endDate);
+        }
+      }
+      const projectId = readActiveProject(window.localStorage)?.id;
+      const billWorkspace = readStoredBillWorkspace();
+      if (
+        billWorkspace?.mode === "user" &&
+        storedBillWorkspaceMatchesProject(billWorkspace, projectId)
+      ) {
+        const kwhValues = billWorkspace.rows
+          .map((row) => Number(String(row.energyKwh).replace(/,/g, "").trim()))
+          .filter((val) => Number.isFinite(val) && val > 0);
+        if (kwhValues.length > 0) {
+          const avgKwh =
+            kwhValues.reduce((sum, val) => sum + val, 0) / kwhValues.length;
+          setBillBenchmark({ monthCount: kwhValues.length, avgKwh });
         }
       }
     } catch {
@@ -494,7 +618,7 @@ export function ApplianceLoadBuilder({
     } finally {
       setHydrated(true);
     }
-  }, []);
+  }, [initialEndDate]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -562,22 +686,111 @@ export function ApplianceLoadBuilder({
   const dailyKwh = simulation?.averageDailyKwh ?? 0;
   const monthlyKwh = dailyKwh * 30.44;
   const peakKw = simulation?.peakKw ?? 0;
-  const quality =
-    appliances.length >= 5
-      ? {
-          label: "ปานกลาง",
-          score: 62,
-          detail: "คำนวณจากรายการและช่วงเวลาที่ระบุ",
-        }
-      : {
-          label: "ต่ำ",
-          score: 38,
-          detail: "ข้อมูลเครื่องใช้ไฟฟ้ายังมีจำนวนจำกัด",
-        };
+  const simulationDays = simulation?.dayCount ?? 31;
+  const isFullMonthWindow = simulationDays >= 30;
   const chartData = useMemo(
     () => buildHourlyChart(simulation?.intervals ?? []),
     [simulation?.intervals],
   );
+  const perApplianceStats = useMemo(() => {
+    const perItemDaily = simulation?.applianceDailyKwh ?? [];
+    if (!appliances.length || !perItemDaily.length) return [];
+    const sumDaily = perItemDaily.reduce((sum, val) => sum + val, 0);
+    return perItemDaily.map((itemDailyKwh) => ({
+      dailyKwh: itemDailyKwh,
+      monthlyKwh: itemDailyKwh * 30.44,
+      sharePercent: sumDaily > 0 ? (itemDailyKwh / sumDaily) * 100 : 0,
+    }));
+  }, [appliances.length, simulation?.applianceDailyKwh]);
+
+  const peakBreakdown = useMemo(() => {
+    let onPeakKwh = 0;
+    let offPeakKwh = 0;
+    chartData.forEach((row, hourIdx) => {
+      if (hourIdx >= 9 && hourIdx < 22) {
+        onPeakKwh += row.loadKw;
+      } else {
+        offPeakKwh += row.loadKw;
+      }
+    });
+    const sum = onPeakKwh + offPeakKwh;
+    return {
+      onPeakKwh,
+      offPeakKwh,
+      onPeakPercent: sum > 0 ? (onPeakKwh / sum) * 100 : 0,
+      offPeakPercent: sum > 0 ? (offPeakKwh / sum) * 100 : 0,
+    };
+  }, [chartData]);
+
+  const billMatchPercent = useMemo(() => {
+    if (!billBenchmark || billBenchmark.avgKwh <= 0 || !hasAppliances)
+      return null;
+    const diffRatio =
+      Math.abs(monthlyKwh - billBenchmark.avgKwh) / billBenchmark.avgKwh;
+    return Math.max(0, Math.min(100, (1 - diffRatio) * 100));
+  }, [billBenchmark, hasAppliances, monthlyKwh]);
+
+  const quickBillCalibration = useMemo(() => {
+    const billThb = Number(estimatedMonthlyBillThb.replace(/,/g, "").trim());
+    if (!Number.isFinite(billThb) || billThb < 100 || monthlyKwh <= 0) {
+      return null;
+    }
+    const blendedRate = 4.45;
+    const targetMonthlyKwh = billThb / blendedRate;
+    const estimatedFromAppliancesThb = Math.round(monthlyKwh * blendedRate);
+    const scaleFactor = Math.max(
+      0.4,
+      Math.min(2.5, targetMonthlyKwh / monthlyKwh),
+    );
+    const matchPercent = Math.max(
+      0,
+      Math.min(
+        100,
+        Math.round(
+          (1 - Math.abs(monthlyKwh - targetMonthlyKwh) / targetMonthlyKwh) *
+            100,
+        ),
+      ),
+    );
+    return {
+      billThb,
+      targetMonthlyKwh,
+      estimatedFromAppliancesThb,
+      scaleFactor,
+      matchPercent,
+    };
+  }, [estimatedMonthlyBillThb, monthlyKwh]);
+
+  const quality = useMemo(() => {
+    if (!hasAppliances) {
+      return {
+        label: "ต่ำ",
+        score: 0,
+        detail: "เพิ่มเครื่องใช้ไฟฟ้าเพื่อเริ่มประเมิน",
+      };
+    }
+    let score = appliances.length >= 5 ? 58 : 38;
+    if (isFullMonthWindow) score += 12;
+    if (billMatchPercent !== null) {
+      score += billMatchPercent >= 85 ? 25 : billMatchPercent >= 65 ? 15 : 5;
+    }
+    score = Math.min(100, score);
+    const label = score >= 75 ? "สูง" : score >= 55 ? "ปานกลาง" : "ต่ำ";
+    const detail =
+      billMatchPercent !== null
+        ? `เทียบกับบิล ${billBenchmark!.monthCount} เดือน (ใกล้เคียง ${formatNumber(billMatchPercent)}%)`
+        : isFullMonthWindow
+          ? `จำลองครบ ${simulationDays} วัน (แนะนำกรอกบิลเพิ่มเพื่อปรับสเกล)`
+          : "ข้อมูลช่วง 7 วัน — แนะนำสลับเป็น 31 วันเต็มเดือน";
+    return { label, score, detail };
+  }, [
+    appliances.length,
+    billBenchmark,
+    billMatchPercent,
+    hasAppliances,
+    isFullMonthWindow,
+    simulationDays,
+  ]);
 
   function update(index: number, patch: Partial<ApplianceInput>) {
     setAppliances((current) =>
@@ -639,11 +852,33 @@ export function ApplianceLoadBuilder({
     setSaveStatus("idle");
   }
 
+  function updateAllSchedulesTime(
+    index: number,
+    patch: { startTime?: string; endTime?: string },
+  ) {
+    setAppliances((current) =>
+      current.map((item, itemIndex) => {
+        if (itemIndex !== index) return item;
+        const nextSchedule = { ...item.schedule, ...patch };
+        const nextSchedules = item.schedules?.length
+          ? item.schedules.map((schedule) => ({ ...schedule, ...patch }))
+          : undefined;
+        return {
+          ...item,
+          schedule: nextSchedule,
+          ...(nextSchedules ? { schedules: nextSchedules } : {}),
+        };
+      }),
+    );
+    setMode("user");
+    setSaveStatus("idle");
+  }
+
   function addPreset(presetName: string) {
     const preset = allPresets.find((item) => item.name === presetName);
     if (!preset) return;
     hasUserEditedBeforeHydration.current = true;
-    setExpandedScheduleIndex(appliances.length);
+    setExpandedScheduleIndex(null);
     setAppliances((current) => [...current, applianceFromSeed(preset)]);
     setMode("user");
   }
@@ -659,13 +894,14 @@ export function ApplianceLoadBuilder({
       return;
     setAppliances(starterSet.items.map(applianceFromSeed));
     setExpandedScheduleIndex(0);
+    setShowStarterSets(false);
     setMode("sample");
     setSaveStatus("idle");
   }
 
   function addCustom() {
     hasUserEditedBeforeHydration.current = true;
-    setExpandedScheduleIndex(appliances.length);
+    setExpandedScheduleIndex(null);
     setAppliances((current) => [
       ...current,
       {
@@ -694,20 +930,127 @@ export function ApplianceLoadBuilder({
     index: number,
     btu: number,
     compressorType: "inverter" | "fixed_speed",
+    efficiencyRatioInput?: number,
   ) {
-    const size = airConditionerSizes.find((item) => item.btu === btu);
-    if (!size) return;
-    const power =
-      compressorType === "inverter" ? size.inverterW : size.fixedSpeedW;
+    const defaultRatio = compressorType === "inverter" ? 15 : 11.5;
+    const ratio =
+      efficiencyRatioInput && efficiencyRatioInput > 0
+        ? efficiencyRatioInput
+        : defaultRatio;
+    const acParams = calculateAcParametersFromEfficiency({
+      coolingCapacityBtu: btu,
+      efficiencyRatio: ratio,
+      compressorType,
+    });
     update(index, {
       applianceKind: "air_conditioner",
       coolingCapacityBtu: btu,
       compressorType,
-      power,
+      calculationMethod: "ac_efficiency",
+      efficiencyRatio: ratio,
+      power: Math.max(1, Math.round(acParams.powerW)),
       powerUnit: "W",
       powerSource: "catalog",
-      dutyCycle: compressorType === "inverter" ? 0.65 : 0.85,
+      dutyCycle: acParams.dutyCycle,
       name: `เครื่องปรับอากาศ ${compressorType === "inverter" ? "Inverter" : "Fixed speed"} ${btu.toLocaleString("th-TH")} BTU`,
+    });
+  }
+
+  function updateRefrigerator(
+    index: number,
+    method: "basic" | "refrigerator_label" | "refrigerator_capacity",
+    value?: number,
+  ) {
+    const current = appliances[index];
+    if (!current) return;
+    if (method === "basic") {
+      update(index, {
+        calculationMethod: "basic",
+        power: 120,
+        powerUnit: "W",
+        dutyCycle: 0.35,
+      });
+      return;
+    }
+    if (method === "refrigerator_label") {
+      const annualEnergyKwh =
+        value && value > 0 ? value : (current.annualEnergyKwh ?? 400);
+      const dailyKwh = calculateRefrigeratorDailyKwh({
+        mode: "refrigerator_label",
+        annualEnergyKwh,
+      });
+      update(index, {
+        calculationMethod: "refrigerator_label",
+        annualEnergyKwh,
+        power: Math.max(1, Math.round((dailyKwh / 24) * 1000)),
+        powerUnit: "W",
+        dutyCycle: 1,
+        powerSource: "nameplate",
+      });
+      return;
+    }
+    const capacityCuFt =
+      value && value > 0 ? value : (current.capacityCuFt ?? 10);
+    const dailyKwh = calculateRefrigeratorDailyKwh({
+      mode: "refrigerator_capacity",
+      capacityCuFt,
+    });
+    update(index, {
+      calculationMethod: "refrigerator_capacity",
+      capacityCuFt,
+      power: Math.max(1, Math.round((dailyKwh / 24) * 1000)),
+      powerUnit: "W",
+      dutyCycle: 1,
+      powerSource: "catalog",
+    });
+  }
+
+  function updateRiceCooker(
+    index: number,
+    method: "basic" | "rice_cooker_dual",
+    patch?: Partial<{
+      cookPowerW: number;
+      cookHoursPerDay: number;
+      warmPowerW: number;
+      warmHoursPerDay: number;
+    }>,
+  ) {
+    const current = appliances[index];
+    if (!current) return;
+    if (method === "basic") {
+      update(index, {
+        calculationMethod: "basic",
+        power: 700,
+        powerUnit: "W",
+        dutyCycle: 0.75,
+      });
+      return;
+    }
+    const cookPowerW = Math.max(1, patch?.cookPowerW ?? current.cookPowerW ?? 700);
+    const cookHoursPerDay = Math.max(
+      0,
+      patch?.cookHoursPerDay ?? current.cookHoursPerDay ?? 0.5,
+    );
+    const warmPowerW = Math.max(0, patch?.warmPowerW ?? current.warmPowerW ?? 50);
+    const warmHoursPerDay = Math.max(
+      0,
+      patch?.warmHoursPerDay ?? current.warmHoursPerDay ?? 4,
+    );
+    const dailyKwh = calculateRiceCookerDailyKwh({
+      cookPowerW,
+      cookHoursPerDay,
+      warmPowerW,
+      warmHoursPerDay,
+    });
+    update(index, {
+      calculationMethod: "rice_cooker_dual",
+      cookPowerW,
+      cookHoursPerDay,
+      warmPowerW,
+      warmHoursPerDay,
+      power: Math.max(1, Math.round(dailyKwh * 1000)),
+      powerUnit: "W",
+      dutyCycle: 1,
     });
   }
 
@@ -730,7 +1073,17 @@ export function ApplianceLoadBuilder({
         startDate,
         endDate,
       });
-      const rows = simulation.intervals;
+      const shouldScale = Boolean(quickBillCalibration && autoScaleToBill);
+      const scaleFactor = shouldScale ? quickBillCalibration!.scaleFactor : 1;
+      const rows: LoadIntervalInput[] = shouldScale
+        ? simulation.intervals.map((row) => ({
+            ...row,
+            energyKwh: row.energyKwh * scaleFactor,
+            ...(row.powerKw !== undefined
+              ? { powerKw: row.powerKw * scaleFactor }
+              : {}),
+          }))
+        : simulation.intervals;
       const snapshot = saveLocalLoadProfileSnapshot({
         sourceName:
           mode === "sample"
@@ -739,17 +1092,34 @@ export function ApplianceLoadBuilder({
         sourceKind: mode === "sample" ? "demo" : "appliance",
         isSample: mode === "sample",
         totalKwh: rows.reduce((sum, row) => sum + row.energyKwh, 0),
-        peakKw,
+        peakKw: peakKw * scaleFactor,
         detectedIntervalMinutes: intervalMinutes,
         rows,
         warnings: [
-          "ผลคำนวณจากข้อมูลเครื่องใช้ไฟฟ้าที่ผู้ใช้ระบุ ยังไม่ได้เปรียบเทียบกับบิลค่าไฟ",
+          shouldScale
+            ? "ปรับสเกลจากเครื่องใช้ไฟฟ้าให้ใกล้เคียงค่าไฟโดยประมาณต่อเดือนที่ผู้ใช้ระบุ"
+            : "ผลคำนวณจากข้อมูลเครื่องใช้ไฟฟ้าที่ผู้ใช้ระบุ ยังไม่ได้เปรียบเทียบกับบิลค่าไฟ",
         ],
+        ...(shouldScale && quickBillCalibration
+          ? {
+              calibration: {
+                appliedAt: new Date().toISOString(),
+                factor: quickBillCalibration.scaleFactor,
+                billMonthlyKwh: quickBillCalibration.targetMonthlyKwh,
+                profileMonthlyKwhBefore: monthlyKwh,
+              },
+            }
+          : {}),
         persist: false,
       });
-      setSaveStatus("saving");
-      await persistLocalLoadProfile(snapshot);
       setSaveStatus("local_only");
+      void persistLocalLoadProfile(snapshot)
+        .then((result) => {
+          if (result.status === "saved") {
+            setSaveStatus("saved");
+          }
+        })
+        .catch(() => undefined);
       if (targetRoute === true || targetRoute === "bills") {
         window.location.assign("/analysis/load-data/bills?source=appliance");
       } else if (targetRoute === "tou") {
@@ -774,21 +1144,126 @@ export function ApplianceLoadBuilder({
     setMode("user");
   }
 
+  function applyBehaviorPreset(presetId: BehaviorPresetId) {
+    hasUserEditedBeforeHydration.current = true;
+    setActiveBehaviorPreset(presetId);
+    const baseList =
+      appliances.length > 0
+        ? appliances
+        : homeStarterSets[0]!.items.map(applianceFromSeed);
+
+    const updated = baseList.map((item) => {
+      const isAlwaysOn =
+        isRefrigerator(item) ||
+        (item.schedule.startTime === "00:00" &&
+          item.schedule.endTime === "00:00") ||
+        item.name.includes("เราเตอร์");
+      if (isAlwaysOn) return item;
+
+      const isAc = isAirConditioner(item);
+      const weekdayRange =
+        presetId === "commuter"
+          ? isAc
+            ? { startTime: "20:00", endTime: "06:00" }
+            : { startTime: "18:30", endTime: "22:30" }
+          : presetId === "wfh"
+            ? isAc
+              ? { startTime: "10:00", endTime: "23:00" }
+              : { startTime: "09:00", endTime: "22:00" }
+            : { startTime: "08:00", endTime: "20:00" };
+
+      const weekendRange =
+        presetId === "commuter"
+          ? isAc
+            ? { startTime: "11:00", endTime: "23:00" }
+            : { startTime: "09:00", endTime: "22:00" }
+          : weekdayRange;
+
+      const perDaySchedules: ApplianceScheduleInput[] = [
+        0, 1, 2, 3, 4, 5, 6,
+      ].map((day) => {
+        const range = day === 0 || day === 6 ? weekendRange : weekdayRange;
+        return {
+          startTime: range.startTime,
+          endTime: range.endTime,
+          daysOfWeek: [day],
+          workingDayOnly: false,
+          holidayOnly: false,
+          seasonalMonths: [],
+        };
+      });
+
+      return {
+        ...item,
+        schedule: {
+          startTime: weekdayRange.startTime,
+          endTime: weekdayRange.endTime,
+          daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+          workingDayOnly: false,
+          holidayOnly: false,
+          seasonalMonths: [],
+        },
+        schedules: perDaySchedules,
+      };
+    });
+
+    setAppliances(updated);
+    setShowStarterSets(false);
+    setMode("user");
+    setSaveStatus("idle");
+  }
+
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6">
-      <div className="energy-panel-load flex flex-col gap-3 rounded-xl border p-4 shadow-panel sm:flex-row sm:items-center sm:justify-between">
+      <div className="energy-panel-load flex flex-col gap-3 rounded-xl border p-4 shadow-panel lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-sm font-semibold">
             สร้าง Load Profile จากข้อมูลเครื่องใช้ไฟฟ้า
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            ข้อมูลหน้านี้จะใช้ต่อในการเปรียบเทียบค่าไฟ ประเมิน Solar
-            และจัดทำรายงาน
+            ตั้งเวลาแค่ 1 สัปดาห์ ระบบจะขยายเป็นรูปแบบการใช้ไฟเต็มเดือน ({simulationDays} วัน) ให้โดยอัตโนมัติ
           </p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Save className="h-4 w-4" />
-          {autoSaveLabel}
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            aria-label="ช่วงวันจำลอง Load Profile"
+            className="inline-flex items-center gap-1 rounded-lg border border-border bg-background/80 p-1 text-xs"
+            role="group"
+          >
+            <CalendarRange className="ml-1.5 h-3.5 w-3.5 text-primary" />
+            <button
+              className={`rounded-md px-2.5 py-1 font-medium transition ${
+                isFullMonthWindow
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => {
+                setStartDate("2026-07-01");
+                setEndDate("2026-07-31");
+              }}
+              type="button"
+            >
+              เต็มเดือน (31 วัน · แนะนำ)
+            </button>
+            <button
+              className={`rounded-md px-2.5 py-1 font-medium transition ${
+                !isFullMonthWindow
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => {
+                setStartDate("2026-07-01");
+                setEndDate("2026-07-07");
+              }}
+              type="button"
+            >
+              รายสัปดาห์ (7 วัน)
+            </button>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Save className="h-4 w-4" />
+            {autoSaveLabel}
+          </div>
         </div>
       </div>
 
@@ -808,6 +1283,141 @@ export function ApplianceLoadBuilder({
           </div>
         </div>
       ) : null}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-panel md:p-5 dark:border-white/[0.08]">
+          <div className="flex items-center gap-2">
+            <Clock3 className="h-4 w-4 text-primary" />
+            <p className="text-sm font-semibold">
+              พฤติกรรมการอยู่บ้าน (1 คลิก — ปรับเวลาใช้งานทั้งชุด)
+            </p>
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            เลือกให้ตรงชีวิตประจำวัน (วันเสาร์–อาทิตย์เป็น Off-Peak ทั้งวัน มีผลต่อความคุ้มค่า TOU)
+          </p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {behaviorPresets.map((preset) => {
+              const selected = activeBehaviorPreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={!hydrated}
+                  onClick={() => applyBehaviorPreset(preset.id)}
+                  className={`flex flex-col items-start rounded-xl border p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${
+                    selected
+                      ? "border-[#F17837] bg-[#F17837]/10 ring-1 ring-[#F17837]/30"
+                      : "border-border bg-background/70 hover:border-primary/50"
+                  }`}
+                >
+                  <span className="text-xs font-semibold text-foreground">
+                    {preset.label}
+                  </span>
+                  <span className="mt-1 text-[11px] leading-4 text-muted-foreground">
+                    {preset.detail}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-panel md:p-5 dark:border-white/[0.08]">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ReceiptText className="h-4 w-4 text-primary" />
+              <label
+                htmlFor="estimated-monthly-bill"
+                className="text-sm font-semibold"
+              >
+                ปกติจ่ายค่าไฟประมาณเดือนละกี่บาท? (ไม่บังคับ)
+              </label>
+            </div>
+            {estimatedMonthlyBillThb ? (
+              <button
+                type="button"
+                onClick={() => setEstimatedMonthlyBillThb("")}
+                className="text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                ล้าง
+              </button>
+            ) : null}
+          </div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            ใส่ตัวเลขเดียวเพื่อเช็กว่าโหลดที่กรอกใกล้เคียงค่าไฟจริงไหม (ไม่ต้องกรอกตารางบิล)
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <div className="relative w-36">
+              <input
+                id="estimated-monthly-bill"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={100}
+                placeholder="เช่น 2500"
+                value={estimatedMonthlyBillThb}
+                onChange={(event) =>
+                  setEstimatedMonthlyBillThb(event.target.value)
+                }
+                className="h-9 w-full rounded-lg border border-input bg-background px-3 pr-10 text-sm font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+              <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                บาท
+              </span>
+            </div>
+            <input
+              aria-label="สไลเดอร์ค่าไฟต่อเดือนโดยประมาณ"
+              type="range"
+              min={0}
+              max={12000}
+              step={100}
+              value={
+                Number.isFinite(Number(estimatedMonthlyBillThb))
+                  ? Math.min(12000, Math.max(0, Number(estimatedMonthlyBillThb)))
+                  : 0
+              }
+              onChange={(event) => {
+                const v = Number(event.target.value);
+                setEstimatedMonthlyBillThb(v > 0 ? String(v) : "");
+              }}
+              className="h-2 min-w-[140px] flex-1 accent-[#F17837]"
+            />
+          </div>
+          {quickBillCalibration ? (
+            <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border/80 bg-muted/40 p-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-muted-foreground">
+                  จากเครื่องใช้ไฟฟ้า ~
+                  <strong className="text-foreground">
+                    ฿
+                    {quickBillCalibration.estimatedFromAppliancesThb.toLocaleString(
+                      "th-TH",
+                    )}
+                    /ด.
+                  </strong>{" "}
+                  · ใกล้เคียง{" "}
+                  <strong className="text-primary">
+                    {quickBillCalibration.matchPercent}%
+                  </strong>
+                </span>
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={autoScaleToBill}
+                  onChange={(event) => setAutoScaleToBill(event.target.checked)}
+                  className="h-3.5 w-3.5 accent-[#F17837]"
+                />
+                <span>
+                  ปรับสเกลโหลดให้ตรงค่าไฟจริงอัตโนมัติ (×
+                  {quickBillCalibration.scaleFactor.toFixed(2)})
+                </span>
+              </label>
+            </div>
+          ) : null}
+        </div>
+      </div>
 
       <section className="energy-panel-neutral rounded-2xl border p-4 shadow-panel md:p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -848,28 +1458,56 @@ export function ApplianceLoadBuilder({
             </Button>
           </div>
         </div>
-        <div className="mt-4 rounded-md border border-dashed border-primary/40 bg-primary/5 p-3">
-          <p className="text-sm font-semibold">เริ่มจากบ้านตัวอย่าง</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            เพิ่มรายการพื้นฐานให้ครบก่อน แล้วแก้จำนวน กำลังไฟ
-            และเวลาให้ตรงบ้านจริง
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {homeStarterSets.map((starterSet) => (
+        <div className="mt-4 rounded-xl border border-border bg-muted/30 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold">เริ่มจากบ้านตัวอย่าง</p>
+              {appliances.length === 0 || showStarterSets ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  เพิ่มรายการพื้นฐานให้ครบก่อน แล้วแก้จำนวน กำลังไฟ
+                  และเวลาให้ตรงบ้านจริง
+                </p>
+              ) : null}
+            </div>
+            {appliances.length > 0 ? (
               <Button
-                key={starterSet.id}
+                className="h-8 px-3 text-xs"
                 variant="outline"
                 disabled={!hydrated}
-                className="h-auto min-h-10 flex-col items-start px-3 py-2 text-left"
-                onClick={() => addHomeStarterSet(starterSet.id)}
+                onClick={() => setShowStarterSets((visible) => !visible)}
               >
-                <span>{starterSet.label}</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {starterSet.description}
-                </span>
+                {showStarterSets ? (
+                  <>
+                    ซ่อนชุดบ้านตัวอย่าง
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    เปลี่ยนชุดบ้านตัวอย่าง
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                )}
               </Button>
-            ))}
+            ) : null}
           </div>
+          {appliances.length === 0 || showStarterSets ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {homeStarterSets.map((starterSet) => (
+                <Button
+                  key={starterSet.id}
+                  variant="outline"
+                  disabled={!hydrated}
+                  className="h-auto min-h-10 flex-col items-start px-3 py-2 text-left"
+                  onClick={() => addHomeStarterSet(starterSet.id)}
+                >
+                  <span>{starterSet.label}</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {starterSet.description}
+                  </span>
+                </Button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {appliances.length === 0 ? (
@@ -897,13 +1535,36 @@ export function ApplianceLoadBuilder({
               const hasScheduledDay = (
                 item.schedules?.length ? item.schedules : [item.schedule]
               ).some((schedule) => schedule.daysOfWeek.length > 0);
+              const formulaLocked = isFormulaLocked(item);
+              const itemStat = perApplianceStats[index];
 
               return (
                 <div
                   key={`${index}-${item.category}`}
                   className="min-w-0 rounded-lg border border-border p-4"
                 >
-                  <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_.7fr_auto]">
+                  {formulaLocked ? (
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/25 bg-primary/5 px-3 py-1.5 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+                        <Lock className="h-3.5 w-3.5" />
+                        คำนวณกำลังไฟและ Duty Cycle จากสูตรเฉพาะอัตโนมัติ (ล็อกไว้เพื่อป้องกันพิมพ์ทับ)
+                      </span>
+                      <button
+                        className="inline-flex items-center gap-1 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        onClick={() =>
+                          update(index, {
+                            calculationMethod: "basic",
+                            powerSource: "manual",
+                          })
+                        }
+                        type="button"
+                      >
+                        <Unlock className="h-3 w-3" />
+                        ปลดล็อกเพื่อกรอกวัตต์เอง
+                      </button>
+                    </div>
+                  ) : null}
+                  <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.4fr_.85fr_.65fr_.75fr_auto]">
                     <TextField
                       label="ชื่อเครื่องใช้ไฟฟ้า"
                       value={item.name}
@@ -916,14 +1577,20 @@ export function ApplianceLoadBuilder({
                       value={powerW}
                       min={1}
                       step={1}
+                      disabled={formulaLocked}
                       placeholder="เช่น 800"
-                      helperText="วัตต์ (W) เช่น 800"
+                      helperText={
+                        formulaLocked
+                          ? "ค่าเฉลี่ยที่คำนวณได้จากสูตรเฉพาะ"
+                          : "วัตต์ (W) เช่น 800"
+                      }
                       error={powerError}
                       onChange={(power) =>
                         update(index, {
                           power,
                           powerUnit: "W",
                           powerSource: "nameplate",
+                          calculationMethod: "basic",
                         })
                       }
                     />
@@ -938,6 +1605,24 @@ export function ApplianceLoadBuilder({
                       onChange={(quantity) =>
                         update(index, {
                           quantity: Math.max(1, Math.round(quantity)),
+                        })
+                      }
+                    />
+                    <NumberField
+                      label="Duty Cycle (0–1)"
+                      value={item.dutyCycle}
+                      min={0.05}
+                      step={0.05}
+                      disabled={formulaLocked}
+                      placeholder="เช่น 0.7"
+                      helperText={
+                        formulaLocked
+                          ? "คำนวณจากสูตรอัตโนมัติ"
+                          : "สัดส่วนทำงานจริง (0.05–1)"
+                      }
+                      onChange={(dutyCycle) =>
+                        update(index, {
+                          dutyCycle: Math.min(1, Math.max(0.05, dutyCycle || 0.05)),
                         })
                       }
                     />
@@ -963,7 +1648,7 @@ export function ApplianceLoadBuilder({
                     </Button>
                   </div>
                   {isAirConditioner(item) ? (
-                    <div className="mt-3 grid gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 md:grid-cols-3">
+                    <div className="mt-3 grid gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 md:grid-cols-4">
                       <label className="grid gap-1 text-xs font-medium">
                         ขนาดแอร์ (BTU)
                         <select
@@ -974,6 +1659,7 @@ export function ApplianceLoadBuilder({
                               index,
                               Number(event.target.value),
                               item.compressorType ?? "inverter",
+                              item.efficiencyRatio,
                             )
                           }
                         >
@@ -997,23 +1683,206 @@ export function ApplianceLoadBuilder({
                             )
                           }
                         >
-                          <option value="inverter">Inverter</option>
-                          <option value="fixed_speed">Fixed speed</option>
+                          <option value="inverter">Inverter (SEER)</option>
+                          <option value="fixed_speed">Fixed speed (EER)</option>
                         </select>
                       </label>
+                      <NumberField
+                        label={
+                          (item.compressorType ?? "inverter") === "inverter"
+                            ? "ค่า SEER (BTU/Wh)"
+                            : "ค่า EER (BTU/Wh)"
+                        }
+                        value={
+                          item.efficiencyRatio ??
+                          ((item.compressorType ?? "inverter") === "inverter"
+                            ? 15
+                            : 11.5)
+                        }
+                        min={5}
+                        step={0.5}
+                        placeholder="เช่น 15"
+                        helperText={
+                          (item.compressorType ?? "inverter") === "inverter"
+                            ? "Inverter ใช้ SEER (ไม่คูณ 0.7 ซ้ำ)"
+                            : "Fixed speed ใช้ EER × 0.7"
+                        }
+                        onChange={(ratio) =>
+                          updateAirConditioner(
+                            index,
+                            item.coolingCapacityBtu ?? 9000,
+                            item.compressorType ?? "inverter",
+                            ratio > 0 ? ratio : undefined,
+                          )
+                        }
+                      />
                       <div className="rounded-md bg-background px-3 py-2 text-xs leading-5 text-muted-foreground">
                         <strong className="text-foreground">
-                          แหล่งกำลังไฟ:{" "}
+                          สูตรที่คำนวณ:{" "}
                         </strong>
-                        {powerSourceLabel(item.powerSource)}
+                        {(item.compressorType ?? "inverter") === "inverter"
+                          ? "((BTU/SEER)/1000) × t"
+                          : "((BTU/EER)/1000) × t × 0.7"}
                         <br />
-                        ค่ามาตรฐานจาก BTU เป็นค่าเริ่มต้น ควรแก้ W
-                        ตามฉลากเครื่องจริงเพื่อเพิ่มความแม่นยำ
+                        แหล่งข้อมูล: {powerSourceLabel(item.powerSource)}
                       </div>
                     </div>
                   ) : null}
+                  {isRefrigerator(item) ? (
+                    <div className="mt-3 grid gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 md:grid-cols-3">
+                      <label className="grid gap-1 text-xs font-medium">
+                        วิธีคำนวณตู้เย็น
+                        <select
+                          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                          value={item.calculationMethod ?? "basic"}
+                          onChange={(event) =>
+                            updateRefrigerator(
+                              index,
+                              event.target.value as
+                                | "basic"
+                                | "refrigerator_label"
+                                | "refrigerator_capacity",
+                            )
+                          }
+                        >
+                          <option value="basic">
+                            ทั่วไป (กำลังไฟ W × Duty Cycle)
+                          </option>
+                          <option value="refrigerator_label">
+                            Mode 1: ฉลากเบอร์ 5 (kWh/ปี ÷ 365)
+                          </option>
+                          <option value="refrigerator_capacity">
+                            Mode 2: ขนาดคิว (คิว × 3.417 ÷ 30)
+                          </option>
+                        </select>
+                      </label>
+                      {item.calculationMethod === "refrigerator_label" ? (
+                        <NumberField
+                          label="หน่วยไฟต่อปี (kWh/ปี)"
+                          value={item.annualEnergyKwh ?? 400}
+                          min={50}
+                          step={10}
+                          helperText="ค่าพลังงานไฟฟ้าต่อปีบนฉลากเบอร์ 5"
+                          onChange={(val) =>
+                            updateRefrigerator(index, "refrigerator_label", val)
+                          }
+                        />
+                      ) : item.calculationMethod === "refrigerator_capacity" ? (
+                        <NumberField
+                          label="ความจุตู้เย็น (คิว / cu.ft.)"
+                          value={item.capacityCuFt ?? 10}
+                          min={1}
+                          step={0.5}
+                          helperText="สูตร: (คิว × 3.417) ÷ 30 ต่อวัน"
+                          onChange={(val) =>
+                            updateRefrigerator(
+                              index,
+                              "refrigerator_capacity",
+                              val,
+                            )
+                          }
+                        />
+                      ) : (
+                        <div className="rounded-md bg-background px-3 py-2 text-xs leading-5 text-muted-foreground md:col-span-2">
+                          เลือก Mode 1 (ฉลากเบอร์ 5) หรือ Mode 2 (ขนาดคิว)
+                          เพื่อคำนวณตามสูตรเฉพาะตู้เย็นได้แม่นยำขึ้น
+                        </div>
+                      )}
+                      {item.calculationMethod === "refrigerator_label" ||
+                      item.calculationMethod === "refrigerator_capacity" ? (
+                        <div className="rounded-md bg-background px-3 py-2 text-xs leading-5 text-muted-foreground">
+                          <strong className="text-foreground">
+                            หน่วยต่อวัน:{" "}
+                          </strong>
+                          {formatNumber(
+                            calculateRefrigeratorDailyKwh({
+                              mode: item.calculationMethod,
+                              annualEnergyKwh: item.annualEnergyKwh,
+                              capacityCuFt: item.capacityCuFt,
+                            }),
+                          )}{" "}
+                          kWh/วัน
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {isRiceCooker(item) ? (
+                    <div className="mt-3 grid gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 md:grid-cols-5">
+                      <label className="grid gap-1 text-xs font-medium">
+                        วิธีคำนวณหม้อหุงข้าว
+                        <select
+                          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                          value={item.calculationMethod ?? "basic"}
+                          onChange={(event) =>
+                            updateRiceCooker(
+                              index,
+                              event.target.value as "basic" | "rice_cooker_dual",
+                            )
+                          }
+                        >
+                          <option value="basic">ทั่วไป (W × Duty Cycle)</option>
+                          <option value="rice_cooker_dual">
+                            แยกโหมด หุง + อุ่น (Cook + Warm)
+                          </option>
+                        </select>
+                      </label>
+                      {item.calculationMethod === "rice_cooker_dual" ? (
+                        <>
+                          <NumberField
+                            label="P_Cook (W)"
+                            value={item.cookPowerW ?? 700}
+                            min={100}
+                            step={50}
+                            onChange={(cookPowerW) =>
+                              updateRiceCooker(index, "rice_cooker_dual", {
+                                cookPowerW,
+                              })
+                            }
+                          />
+                          <NumberField
+                            label="t_Cook (ชม.)"
+                            value={item.cookHoursPerDay ?? 0.5}
+                            min={0.1}
+                            step={0.1}
+                            onChange={(cookHoursPerDay) =>
+                              updateRiceCooker(index, "rice_cooker_dual", {
+                                cookHoursPerDay,
+                              })
+                            }
+                          />
+                          <NumberField
+                            label="P_Warm (W)"
+                            value={item.warmPowerW ?? 50}
+                            min={0}
+                            step={5}
+                            onChange={(warmPowerW) =>
+                              updateRiceCooker(index, "rice_cooker_dual", {
+                                warmPowerW,
+                              })
+                            }
+                          />
+                          <NumberField
+                            label="t_Warm (ชม.)"
+                            value={item.warmHoursPerDay ?? 4}
+                            min={0}
+                            step={0.5}
+                            onChange={(warmHoursPerDay) =>
+                              updateRiceCooker(index, "rice_cooker_dual", {
+                                warmHoursPerDay,
+                              })
+                            }
+                          />
+                        </>
+                      ) : (
+                        <div className="rounded-md bg-background px-3 py-2 text-xs leading-5 text-muted-foreground md:col-span-4">
+                          สามารถเลือก &ldquo;แยกโหมด หุง + อุ่น&rdquo;
+                          เพื่อคำนวณ (P_Cook/1000)×t_Cook + (P_Warm/1000)×t_Warm
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
                   <div className="mt-4 rounded-md border border-border bg-muted/20 p-3">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                       <div>
                         <p className="text-sm font-semibold">
                           ตั้งเวลาแยกตามวัน
@@ -1031,28 +1900,52 @@ export function ApplianceLoadBuilder({
                           </p>
                         )}
                       </div>
-                      <Button
-                        aria-expanded={expandedScheduleIndex === index}
-                        className="h-9 justify-between gap-2 px-3 text-xs sm:justify-center"
-                        variant="outline"
-                        onClick={() =>
-                          setExpandedScheduleIndex((current) =>
-                            current === index ? null : index,
-                          )
-                        }
-                      >
-                        {expandedScheduleIndex === index ? (
+                      <div className="flex flex-wrap items-end gap-2">
+                        {expandedScheduleIndex !== index ? (
                           <>
-                            ซ่อนเวลาใช้งานของ {item.name}
-                            <ChevronUp className="h-4 w-4" />
+                            <div className="w-28">
+                              <TimeField
+                                label="เริ่ม"
+                                value={item.schedule.startTime}
+                                onChange={(startTime) =>
+                                  updateAllSchedulesTime(index, { startTime })
+                                }
+                              />
+                            </div>
+                            <div className="w-28">
+                              <TimeField
+                                label="หยุด"
+                                value={item.schedule.endTime}
+                                onChange={(endTime) =>
+                                  updateAllSchedulesTime(index, { endTime })
+                                }
+                              />
+                            </div>
                           </>
-                        ) : (
-                          <>
-                            แก้เวลาใช้งานของ {item.name}
-                            <ChevronDown className="h-4 w-4" />
-                          </>
-                        )}
-                      </Button>
+                        ) : null}
+                        <Button
+                          aria-expanded={expandedScheduleIndex === index}
+                          className="h-10 justify-between gap-2 px-3 text-xs sm:justify-center"
+                          variant="outline"
+                          onClick={() =>
+                            setExpandedScheduleIndex((current) =>
+                              current === index ? null : index,
+                            )
+                          }
+                        >
+                          {expandedScheduleIndex === index ? (
+                            <>
+                              ซ่อนเวลาใช้งานของ {item.name}
+                              <ChevronUp className="h-4 w-4" />
+                            </>
+                          ) : (
+                            <>
+                              แก้เวลาใช้งานของ {item.name}
+                              <ChevronDown className="h-4 w-4" />
+                            </>
+                          )}
+                        </Button>
+                      </div>
                     </div>
                     {expandedScheduleIndex === index ? (
                       <>
@@ -1081,7 +1974,7 @@ export function ApplianceLoadBuilder({
                             เปิดใช้ทุกวัน
                           </Button>
                         </div>
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="mt-3 grid gap-2.5 md:grid-cols-2 2xl:grid-cols-3">
                           {days.map((day) => {
                             const schedule = scheduleForDay(item, day.value);
                             const active = Boolean(schedule);
@@ -1145,9 +2038,23 @@ export function ApplianceLoadBuilder({
                       </>
                     ) : null}
                   </div>
-                  <p className="mt-3 text-right text-xs text-muted-foreground">
-                    ตัวคูณการทำงาน {Math.round(item.dutyCycle * 100)}%
-                  </p>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    {itemStat && itemStat.dailyKwh > 0 ? (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-700 dark:text-emerald-300">
+                        <Zap className="h-3.5 w-3.5" />
+                        {formatNumber(itemStat.dailyKwh)} kWh/วัน ·{" "}
+                        {formatNumber(itemStat.monthlyKwh)} kWh/เดือน (
+                        {formatNumber(itemStat.sharePercent)}% ของทั้งบ้าน)
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">
+                        ระบุเวลาใช้งานเพื่อดูสัดส่วนหน่วยไฟต่อวัน
+                      </span>
+                    )}
+                    <span className="text-muted-foreground">
+                      ตัวคูณการทำงาน {Math.round(item.dutyCycle * 100)}%
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -1189,34 +2096,132 @@ export function ApplianceLoadBuilder({
             detail={hasAppliances ? quality.detail : undefined}
           />
         </div>
-        <div className="mt-5 h-[300px] rounded-lg border border-border p-3">
+        {billBenchmark && hasAppliances ? (
+          <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-foreground">
+                เทียบเป้าหมายค่าเฉลี่ยบิลจริง ({billBenchmark.monthCount} เดือน:{" "}
+                {formatNumber(billBenchmark.avgKwh)} kWh/เดือน)
+              </span>
+              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                จัดได้ {formatNumber(monthlyKwh)} kWh/เดือน · ใกล้เคียง{" "}
+                {formatNumber(billMatchPercent ?? 0)}%
+              </span>
+            </div>
+            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-background/80 ring-1 ring-border">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
+                style={{
+                  width: `${Math.min(100, Math.round((monthlyKwh / billBenchmark.avgKwh) * 100))}%`,
+                }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
+              {monthlyKwh < billBenchmark.avgKwh * 0.85
+                ? `ยังขาดอยู่ราว ${formatNumber(billBenchmark.avgKwh - monthlyKwh)} kWh/เดือน — ลองเพิ่มอุปกรณ์ที่เปิดประจำหรือขยายชั่วโมงแอร์`
+                : monthlyKwh > billBenchmark.avgKwh * 1.15
+                  ? `สูงกว่าค่าเฉลี่ยบิลอยู่ ${formatNumber(monthlyKwh - billBenchmark.avgKwh)} kWh/เดือน — ลองลดชั่วโมงใช้งานหรือ Duty Cycle`
+                  : "ปริมาณไฟรวมใกล้เคียงบิลจริงมากแล้ว พร้อมบันทึกเพื่อปรับสเกลเทียบต่อได้ทันที"}
+            </p>
+          </div>
+        ) : null}
+        {hasAppliances && chartData.some((row) => row.loadKw > 0) ? (
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs tabular-nums">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F17837]/40 bg-[#F17837]/15 px-3 py-1 font-medium text-amber-800 dark:text-[#FF9E66]">
+              <span className="h-2 w-2 rounded-full bg-[#F17837]" />
+              ช่วง On-Peak (09:00–22:00 น.):{" "}
+              {formatNumber(peakBreakdown.onPeakPercent)}% (
+              {formatNumber(peakBreakdown.onPeakKwh)} kWh/วัน)
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3FB5A5]/40 bg-[#3FB5A5]/15 px-3 py-1 font-medium text-emerald-700 dark:text-[#7CE5D7]">
+              <span className="h-2 w-2 rounded-full bg-[#3FB5A5]" />
+              ช่วง Off-Peak (22:00–09:00 น.):{" "}
+              {formatNumber(peakBreakdown.offPeakPercent)}% (
+              {formatNumber(peakBreakdown.offPeakKwh)} kWh/วัน)
+            </span>
+          </div>
+        ) : null}
+        <div className="mt-3 h-[320px] rounded-2xl border border-border/80 bg-gradient-to-b from-card to-muted/20 p-3 dark:border-white/[0.08] dark:bg-[#192022]">
           {chartData.some((row) => row.loadKw > 0) ? (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={chartData}
-                margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+                margin={{ top: 14, right: 14, left: 0, bottom: 4 }}
               >
                 <defs>
-                  <linearGradient id="loadFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f97316" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#f97316" stopOpacity={0.03} />
+                  <linearGradient id="offPeakFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3FB5A5" stopOpacity={0.42} />
+                    <stop offset="95%" stopColor="#3FB5A5" stopOpacity={0.04} />
+                  </linearGradient>
+                  <linearGradient id="onPeakFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#F17837" stopOpacity={0.45} />
+                    <stop offset="55%" stopColor="#F17837" stopOpacity={0.18} />
+                    <stop offset="95%" stopColor="#F17837" stopOpacity={0.04} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="hour" tick={{ fontSize: 11 }} interval={2} />
-                <YAxis unit=" kW" tick={{ fontSize: 11 }} width={60} />
-                <Tooltip
-                  formatter={(value) => [
-                    `${formatNumber(Number(value))} kW`,
-                    "โหลดเฉลี่ย",
+                <CartesianGrid
+                  stroke="hsl(var(--chart-grid))"
+                  strokeDasharray="3 4"
+                  strokeOpacity={0.65}
+                  vertical={false}
+                />
+                <ReferenceArea
+                  x1="09:00"
+                  x2="22:00"
+                  fill="#F17837"
+                  fillOpacity={0.08}
+                  ifOverflow="extendDomain"
+                />
+                {dailyKwh > 0 ? (
+                  <ReferenceLine
+                    y={dailyKwh / 24}
+                    stroke="#97A0A3"
+                    strokeDasharray="4 4"
+                    strokeOpacity={0.85}
+                    label={{
+                      value: `เฉลี่ย ${formatNumber(dailyKwh / 24)} kW`,
+                      position: "insideTopRight",
+                      fill: "#97A0A3",
+                      fontSize: 11,
+                    }}
+                  />
+                ) : null}
+                <XAxis
+                  axisLine={false}
+                  dataKey="hour"
+                  interval={2}
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                  tickLine={false}
+                />
+                <YAxis
+                  axisLine={false}
+                  domain={[
+                    0,
+                    (dataMax: number) =>
+                      Math.max(0.5, Math.ceil(dataMax * 1.18 * 10) / 10),
                   ]}
+                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                  tickLine={false}
+                  unit=" kW"
+                  width={56}
+                />
+                <Tooltip content={<HourlyLoadTooltip />} />
+                <Area
+                  connectNulls={false}
+                  dataKey="offPeakKw"
+                  fill="url(#offPeakFill)"
+                  name="Off-Peak (ค่าไฟถูก)"
+                  stroke="#3FB5A5"
+                  strokeWidth={2.5}
+                  type="monotone"
                 />
                 <Area
-                  dataKey="loadKw"
-                  name="โหลดเฉลี่ย"
-                  stroke="#ea580c"
+                  connectNulls={false}
+                  dataKey="peakKw"
+                  fill="url(#onPeakFill)"
+                  name="On-Peak (ค่าไฟแพง)"
+                  stroke="#F17837"
                   strokeWidth={2.5}
-                  fill="url(#loadFill)"
                   type="monotone"
                 />
               </AreaChart>
@@ -1227,10 +2232,15 @@ export function ApplianceLoadBuilder({
             </div>
           )}
         </div>
-        <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-          <Clock3 className="h-4 w-4" />
-          กราฟแสดงกำลังไฟเฉลี่ยรายชั่วโมงตามช่วงเวลาที่ผู้ใช้ระบุ
-        </p>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <Clock3 className="h-4 w-4 text-primary" />
+            เส้นสีเขียว = Off-Peak (2.63 บ./หน่วย) · เส้นสีแดงส้ม = On-Peak 09:00–22:00 น. (5.79 บ./หน่วย)
+          </span>
+          <span className="text-[11px]">
+            เส้นประสีฟ้า = ค่าเฉลี่ยโหลด {formatNumber(dailyKwh / 24)} kW
+          </span>
+        </div>
       </section>
 
       {validationIssues.length ? (
@@ -1263,15 +2273,17 @@ export function ApplianceLoadBuilder({
               พร้อมวิเคราะห์
             </span>
           </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-border bg-background p-3.5">
-              <p className="text-sm font-semibold">เปรียบเทียบ TOU</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                ใช้ Load Profile นี้เพื่อแยกสัดส่วนการใช้ไฟช่วง Peak และ
-                Off-Peak
-              </p>
+          <div className="mt-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold">เปรียบเทียบ TOU</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  ใช้ Load Profile นี้เพื่อแยกสัดส่วนการใช้ไฟช่วง Peak และ
+                  Off-Peak
+                </p>
+              </div>
               <Button
-                className="mt-3 w-full sm:w-auto"
+                className="w-full shrink-0 sm:w-auto"
                 size="sm"
                 onClick={() => void saveLoadProfile("tou")}
               >
@@ -1279,25 +2291,11 @@ export function ApplianceLoadBuilder({
                 <ArrowRight className="ml-1 h-3 w-3" />
               </Button>
             </div>
-            <div className="rounded-xl border border-border bg-background p-3.5">
-              <p className="text-sm font-semibold">ประเมิน Solar (On-grid)</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                ใช้โหลดกลางวันเพื่อคำนวณขนาดระบบโซลาร์และระยะเวลาคืนทุน
-              </p>
-              <Button
-                className="mt-3 w-full sm:w-auto"
-                size="sm"
-                onClick={() => void saveLoadProfile("solar")}
-              >
-                บันทึกแล้วไปประเมิน Solar{" "}
-                <ArrowRight className="ml-1 h-3 w-3" />
-              </Button>
-            </div>
           </div>
         </section>
       ) : null}
 
-      <div className="sticky bottom-3 z-10 flex flex-col gap-2 rounded-2xl border border-border bg-background/90 p-3 shadow-float backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
+      <div className="sticky bottom-3 z-10 flex flex-col gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-float backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
         <a
           className="hidden h-10 items-center justify-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted sm:inline-flex"
           href="/analysis/load-data"
@@ -1336,10 +2334,10 @@ export function ApplianceLoadBuilder({
               validationIssues.length > 0 ||
               saveStatus === "saving"
             }
-            onClick={() => void saveLoadProfile(true)}
+            onClick={() => void saveLoadProfile("tou")}
           >
-            <span className="sm:hidden">บันทึกและกรอกบิล</span>
-            <span className="hidden sm:inline">บันทึกแล้วกรอกบิล</span>
+            <span className="sm:hidden">บันทึกและเทียบ TOU</span>
+            <span className="hidden sm:inline">บันทึกแล้วไปเปรียบเทียบ TOU</span>
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
@@ -1348,6 +2346,56 @@ export function ApplianceLoadBuilder({
   );
 }
 
+function HourlyLoadTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: Array<{
+    payload?: {
+      hour: string;
+      loadKw: number;
+      isOnPeak: boolean;
+      periodLabel: string;
+    };
+  }>;
+}) {
+  if (!active || !payload?.length || !payload[0]?.payload) return null;
+  const point = payload[0].payload;
+  const hourNum = Number(point.hour.slice(0, 2));
+  const nextHour = `${String((hourNum + 1) % 24).padStart(2, "0")}:00`;
+  return (
+    <div className="rounded-xl border border-slate-700/70 bg-slate-950/95 px-3.5 py-2.5 text-xs text-slate-100 shadow-xl backdrop-blur-md">
+      <div className="flex items-center justify-between gap-4">
+        <span className="font-mono font-bold text-white">
+          {point.hour}–{nextHour} น.
+        </span>
+        <span
+          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+            point.isOnPeak
+              ? "bg-rose-500/20 text-rose-300"
+              : "bg-emerald-500/20 text-emerald-300"
+          }`}
+        >
+          {point.periodLabel}
+        </span>
+      </div>
+      <p className="mt-1.5 font-mono text-sm font-bold text-cyan-300">
+        {formatNumber(point.loadKw)} kW
+      </p>
+      <p className="mt-0.5 text-[11px] text-slate-300">
+        อัตรา TOU ประมาณ {point.isOnPeak ? "5.79" : "2.63"} บาท/หน่วย
+      </p>
+    </div>
+  );
+}
+
+const bangkokHourFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Bangkok",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
 function buildHourlyChart(rows: LoadIntervalInput[]) {
   const buckets = Array.from({ length: 24 }, (_, hour) => ({
     hour: `${String(hour).padStart(2, "0")}:00`,
@@ -1355,22 +2403,24 @@ function buildHourlyChart(rows: LoadIntervalInput[]) {
     count: 0,
   }));
   for (const row of rows) {
-    const hour = Number(
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Bangkok",
-        hour: "2-digit",
-        hourCycle: "h23",
-      }).format(new Date(row.timestamp)),
-    );
+    const hour = Number(bangkokHourFormatter.format(new Date(row.timestamp)));
     const bucket = buckets[hour];
     if (!bucket) continue;
     bucket.total += row.powerKw ?? 0;
     bucket.count += 1;
   }
-  return buckets.map((bucket) => ({
-    hour: bucket.hour,
-    loadKw: bucket.count ? bucket.total / bucket.count : 0,
-  }));
+  return buckets.map((bucket, hour) => {
+    const loadKw = bucket.count ? bucket.total / bucket.count : 0;
+    const isOnPeak = hour >= 9 && hour < 22;
+    return {
+      hour: bucket.hour,
+      loadKw,
+      peakKw: hour >= 9 && hour <= 22 ? loadKw : null,
+      offPeakKw: hour <= 9 || hour >= 22 ? loadKw : null,
+      isOnPeak,
+      periodLabel: isOnPeak ? "On-Peak" : "Off-Peak",
+    };
+  });
 }
 
 function TextField({
@@ -1429,7 +2479,7 @@ function TimeField({
       {label}
       <input
         aria-label={label}
-        className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs tabular-nums disabled:cursor-not-allowed disabled:opacity-50"
         type="time"
         value={value}
         disabled={disabled}
@@ -1447,6 +2497,7 @@ function NumberField({
   placeholder,
   error,
   helperText,
+  disabled = false,
 }: {
   label: string;
   value: number;
@@ -1456,15 +2507,19 @@ function NumberField({
   placeholder?: string;
   error?: string | null;
   helperText?: string;
+  disabled?: boolean;
 }) {
   return (
-    <label className="grid min-w-0 gap-1 text-xs font-medium">
+    <label
+      className={`grid min-w-0 gap-1 text-xs font-medium ${disabled ? "text-muted-foreground" : ""}`}
+    >
       {label}
       <input
         aria-label={label}
         aria-invalid={Boolean(error)}
+        disabled={disabled}
         placeholder={placeholder}
-        className={`h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm ${
+        className={`h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-75 ${
           error ? "border-destructive bg-destructive/5" : "border-input"
         }`}
         inputMode="decimal"
@@ -1496,14 +2551,14 @@ function Metric({
   detail?: string | undefined;
 }) {
   return (
-    <div className="rounded-lg border border-border bg-background p-4">
+    <div className="rounded-xl border border-border bg-background p-4 dark:border-white/[0.08] dark:bg-[#192022]">
       <div className="flex items-center gap-2 text-primary">
         {icon}
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
       </div>
-      <p className="mt-3 text-xl font-semibold">{value}</p>
+      <p className="mt-3 text-xl font-semibold tabular-nums text-card-foreground">{value}</p>
       {detail ? (
-        <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</p>
       ) : null}
     </div>
   );
@@ -1518,6 +2573,26 @@ function isAirConditioner(item: ApplianceInput) {
   return (
     item.applianceKind === "air_conditioner" ||
     item.category === "เครื่องปรับอากาศ"
+  );
+}
+
+function isRefrigerator(item: ApplianceInput) {
+  return item.category === "ตู้เย็น" || item.name.includes("ตู้เย็น");
+}
+
+function isRiceCooker(item: ApplianceInput) {
+  return (
+    item.calculationMethod === "rice_cooker_dual" ||
+    item.name.includes("หม้อหุงข้าว")
+  );
+}
+
+function isFormulaLocked(item: ApplianceInput) {
+  return (
+    item.calculationMethod === "ac_efficiency" ||
+    item.calculationMethod === "refrigerator_label" ||
+    item.calculationMethod === "refrigerator_capacity" ||
+    item.calculationMethod === "rice_cooker_dual"
   );
 }
 

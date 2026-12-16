@@ -13,29 +13,21 @@ export function AnalysisGoalBanner() {
   const guidance = getAnalysisGoalGuidance(goal);
 
   return (
-    <section className="mt-5 rounded-xl border border-primary/25 bg-primary/5 p-4 md:p-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <Target aria-hidden="true" className="h-5 w-5" />
-          </span>
-          <div>
-            <p className="text-sm font-semibold">
-              ระบบกำลังจัดลำดับผลตามเป้าหมายของคุณ
-            </p>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              {guidance.focus}
-            </p>
-          </div>
-        </div>
-        <Badge variant="outline" className="w-fit shrink-0">
-          {analysisGoalCopy[goal].label}
-        </Badge>
+    <section className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2 text-xs">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <Target aria-hidden="true" className="h-4 w-4" />
+        </span>
+        <p className="text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            เป้าหมายการวิเคราะห์:
+          </span>{" "}
+          {guidance.focus}
+        </p>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        เป้าหมายมีผลต่อลำดับคำแนะนำเท่านั้น
-        ตัวเลขยังคำนวณจากข้อมูลและอัตราเดียวกัน
-      </p>
+      <Badge variant="outline" className="w-fit shrink-0">
+        {analysisGoalCopy[goal].label}
+      </Badge>
     </section>
   );
 }

@@ -64,14 +64,16 @@ function isWebVitalPayload(value: unknown): value is WebVitalPayload {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<WebVitalPayload>;
   return (
-    candidate.path === "/analysis/solar" &&
+    typeof candidate.path === "string" &&
+    candidate.path.startsWith("/analysis") &&
     typeof candidate.name === "string" &&
     ALLOWED_METRICS.has(candidate.name) &&
     typeof candidate.value === "number" &&
     Number.isFinite(candidate.value) &&
     candidate.value >= 0 &&
-    typeof candidate.startTime === "number" &&
-    Number.isFinite(candidate.startTime) &&
-    candidate.startTime >= 0
+    (candidate.startTime === undefined ||
+      (typeof candidate.startTime === "number" &&
+        Number.isFinite(candidate.startTime) &&
+        candidate.startTime >= 0))
   );
 }

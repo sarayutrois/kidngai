@@ -293,7 +293,7 @@ export function LoadProfileImporter() {
           {preview.canImport && preview.rowCount > 0 ? (
             <div className="flex flex-col gap-3 rounded-xl border border-success bg-success/10 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="font-semibold text-success-foreground">
+                <p className="font-semibold text-emerald-800 dark:text-[#6EE7D8]">
                   ข้อมูลถูกต้อง พร้อมบันทึกเพื่อวิเคราะห์
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">

@@ -145,4 +145,123 @@ describe("appliance load profiles", () => {
     expect(range.totalKwh).toBe(2);
     expect(canonical.profile.intervals).toHaveLength(48);
   });
+
+  it("models fixed-speed AC (EER * 0.7) vs inverter AC (SEER without double-counting)", () => {
+    const fixedAc = {
+      ...weekdayAppliance,
+      name: "Fixed-speed AC",
+      applianceKind: "air_conditioner" as const,
+      coolingCapacityBtu: 10000,
+      compressorType: "fixed_speed" as const,
+      calculationMethod: "ac_efficiency" as const,
+      efficiencyRatio: 10,
+      power: 1000,
+      dutyCycle: 0.7,
+    };
+    const inverterAc = {
+      ...weekdayAppliance,
+      name: "Inverter AC",
+      applianceKind: "air_conditioner" as const,
+      coolingCapacityBtu: 15000,
+      compressorType: "inverter" as const,
+      calculationMethod: "ac_efficiency" as const,
+      efficiencyRatio: 15,
+      power: 1000,
+      dutyCycle: 1,
+    };
+
+    const fixedRes = simulateApplianceLoadProfile({
+      appliances: [fixedAc],
+      date: "2026-07-06",
+      intervalMinutes: 60,
+    });
+    const invRes = simulateApplianceLoadProfile({
+      appliances: [inverterAc],
+      date: "2026-07-06",
+      intervalMinutes: 60,
+    });
+
+    expect(fixedRes.kwhPerDay).toBeCloseTo(0.7, 5);
+    expect(invRes.kwhPerDay).toBeCloseTo(1.0, 5);
+  });
+
+  it("calculates refrigerator Mode 1 (annual kWh / 365) and Mode 2 (cu.ft. * 3.417 / 30)", () => {
+    const allDaySchedule = {
+      startTime: "00:00",
+      endTime: "00:00",
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      workingDayOnly: false,
+      holidayOnly: false,
+      seasonalMonths: [],
+    };
+    const mode1 = simulateApplianceLoadProfile({
+      appliances: [
+        {
+          name: "Fridge Label 5",
+          category: "ตู้เย็น",
+          power: 42,
+          powerUnit: "W",
+          quantity: 1,
+          dutyCycle: 1,
+          calculationMethod: "refrigerator_label",
+          annualEnergyKwh: 365,
+          schedule: allDaySchedule,
+        },
+      ],
+      date: "2026-07-06",
+      intervalMinutes: 60,
+    });
+    const mode2 = simulateApplianceLoadProfile({
+      appliances: [
+        {
+          name: "Fridge Capacity",
+          category: "ตู้เย็น",
+          power: 47,
+          powerUnit: "W",
+          quantity: 1,
+          dutyCycle: 1,
+          calculationMethod: "refrigerator_capacity",
+          capacityCuFt: 10,
+          schedule: allDaySchedule,
+        },
+      ],
+      date: "2026-07-06",
+      intervalMinutes: 60,
+    });
+
+    expect(mode1.kwhPerDay).toBeCloseTo(1.0, 4);
+    expect(mode2.kwhPerDay).toBeCloseTo(1.139, 4);
+  });
+
+  it("calculates dual-mode rice cooker (cook + keep-warm)", () => {
+    const riceCooker = simulateApplianceLoadProfile({
+      appliances: [
+        {
+          name: "หม้อหุงข้าว",
+          category: "ครัว",
+          power: 600,
+          powerUnit: "W",
+          quantity: 1,
+          dutyCycle: 1,
+          calculationMethod: "rice_cooker_dual",
+          cookPowerW: 700,
+          cookHoursPerDay: 0.5,
+          warmPowerW: 50,
+          warmHoursPerDay: 5,
+          schedule: {
+            startTime: "17:00",
+            endTime: "18:00",
+            daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+            workingDayOnly: false,
+            holidayOnly: false,
+            seasonalMonths: [],
+          },
+        },
+      ],
+      date: "2026-07-06",
+      intervalMinutes: 60,
+    });
+
+    expect(riceCooker.kwhPerDay).toBeCloseTo(0.6, 5);
+  });
 });

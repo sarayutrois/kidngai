@@ -2,7 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, FileUp, RefreshCw, ServerCog } from "lucide-react";
+import {
+  ArrowRight,
+  FileUp,
+  Lightbulb,
+  RefreshCw,
+  ServerCog,
+} from "lucide-react";
 import {
   canonicalLoadProfileToLoadIntervals,
   type SolarAnalysisResult,
@@ -11,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AnalysisDataTrustCard } from "@/components/analysis-data-trust-card";
+import { ResultInsightModal } from "@/components/result-insight-modal";
 import { assessAnalysisDataTrust } from "@/lib/analysis-data-trust";
 import {
   localLoadProfileMatchesProject,
@@ -24,7 +31,6 @@ import {
 import type { SolarAssumptionSettings } from "@/lib/solar-assumptions";
 import {
   compactSolarCalculationSuccess,
-  deriveSolarStatus,
   getSolarBenefitBreakdown,
   persistSolarAnalysis,
   readStoredSolarAnalysis,
@@ -32,7 +38,6 @@ import {
   solarSettingsFingerprint,
   storedSolarAnalysisMatches,
   type SolarCalculationSuccess,
-  type SolarStatus,
 } from "@/lib/local-solar-analysis";
 import { LocalBillResultContext } from "@/components/local-bill-result-context";
 import type { LocalAnalysisReportDraft } from "@/lib/local-analysis-snapshot";
@@ -248,13 +253,6 @@ export function SolarApiRuntimePanel({
       </Card>
     );
 
-  const status = deriveSolarStatus({
-    hasLoadProfile: Boolean(snapshot),
-    isCalculating: isLoading,
-    hasCalculatedResult: Boolean(calculatedResult),
-    hasError: Boolean(error),
-  });
-
   if (!snapshot)
     return (
       <Card className="border-dashed">
@@ -320,7 +318,7 @@ export function SolarApiRuntimePanel({
     : undefined;
 
   return (
-    <Card className="border-primary/40 bg-primary/5">
+    <Card className="rounded-[24px] border-primary/40 bg-primary/5 dark:border-[#F17837]/35 dark:bg-[#252C2E]">
       <CardHeader>
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
@@ -342,13 +340,7 @@ export function SolarApiRuntimePanel({
           <div className="flex flex-wrap gap-2">
             {activeProject ? (
               <Badge variant="information">โปรเจกต์ {activeProject.name}</Badge>
-            ) : (
-              <Badge variant="outline">วิเคราะห์ส่วนตัว</Badge>
-            )}
-            <Badge variant={status === "calculated" ? "success" : "outline"}>
-              {solarStatusLabel(status)}
-            </Badge>
-            <Badge>{dataStatus.label}</Badge>
+            ) : null}
             <Badge variant="outline">
               {formatNumber(snapshot.totalKwh)} kWh
             </Badge>
@@ -361,36 +353,38 @@ export function SolarApiRuntimePanel({
         </div>
       </CardHeader>
       <CardContent className="grid gap-4">
-        <AnalysisDataTrustCard compact trust={dataTrust} />
         {!calculatedResult ? (
-          <div className="rounded-xl border border-primary/25 bg-background p-4">
-            <p className="font-semibold">ข้อมูลที่จะใช้ในการประเมินครั้งนี้</p>
-            <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Metric label="แหล่งข้อมูล" value={snapshot.sourceName} />
-              <Metric
-                label="ปริมาณการใช้ไฟในชุดข้อมูล"
-                value={`${formatNumber(snapshot.totalKwh)} kWh`}
-              />
-              <Metric
-                label="ขนาด Solar เริ่มต้น"
-                value={`${formatNumber(activeSettings.systemSizeKwp)} kWp`}
-              />
-              <Metric
-                label="เงินลงทุนตั้งต้น"
-                value={`${formatNumber(activeSettings.capexThb)} บาท`}
-              />
+          <>
+            <AnalysisDataTrustCard compact trust={dataTrust} />
+            <div className="rounded-xl border border-primary/25 bg-background p-4">
+              <p className="font-semibold">ข้อมูลที่จะใช้ในการประเมินครั้งนี้</p>
+              <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Metric label="แหล่งข้อมูล" value={snapshot.sourceName} />
+                <Metric
+                  label="ปริมาณการใช้ไฟในชุดข้อมูล"
+                  value={`${formatNumber(snapshot.totalKwh)} kWh`}
+                />
+                <Metric
+                  label="ขนาด Solar เริ่มต้น"
+                  value={`${formatNumber(activeSettings.systemSizeKwp)} kWp`}
+                />
+                <Metric
+                  label="เงินลงทุนตั้งต้น"
+                  value={`${formatNumber(activeSettings.capexThb)} บาท`}
+                />
+              </div>
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                ตัวเลขขนาดระบบและเงินลงทุนเป็นสมมติฐานตั้งต้น
+                ยังไม่ใช่คำแนะนำหรือผลการประเมิน คุณสามารถแก้ไขได้ก่อนเริ่มคำนวณ
+              </p>
             </div>
-            <p className="mt-3 text-xs leading-5 text-muted-foreground">
-              ตัวเลขขนาดระบบและเงินลงทุนเป็นสมมติฐานตั้งต้น
-              ยังไม่ใช่คำแนะนำหรือผลการประเมิน คุณสามารถแก้ไขได้ก่อนเริ่มคำนวณ
-            </p>
-          </div>
-        ) : null}
-        {dataStatus.warning ? (
-          <div className="rounded-md border border-warning bg-warning/10 p-3 text-sm leading-6 text-warning-foreground">
-            ผลลัพธ์นี้เป็นการประเมินเบื้องต้น ความแม่นยำจะเพิ่มขึ้นเมื่อใช้ Load
-            Profile จากมิเตอร์หรือข้อมูลรายช่วงเวลา
-          </div>
+            {dataStatus.warning ? (
+              <div className="rounded-md border border-warning bg-warning/10 p-3 text-sm leading-6 text-warning-foreground">
+                ผลลัพธ์นี้เป็นการประเมินเบื้องต้น ความแม่นยำจะเพิ่มขึ้นเมื่อใช้
+                Load Profile จากมิเตอร์หรือข้อมูลรายช่วงเวลา
+              </div>
+            ) : null}
+          </>
         ) : null}
         {isLoading ? (
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
@@ -423,17 +417,11 @@ export function SolarApiRuntimePanel({
               hasBills={hasBills}
               systemRecommendation={systemRecommendation!}
             />
-            <div className="rounded-md border border-border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
-              คำนวณเมื่อ {formatDate(calculatedResult.trace.calculatedAt)} ·
-              เขตเวลา {calculatedResult.trace.timezone} · Engine{" "}
-              {calculatedResult.trace.calculationEngineVersion} · Tariff{" "}
-              {calculatedResult.trace.tariffVersionIds.join(", ")} · Ft{" "}
-              {calculatedResult.trace.ftVersionIds.join(", ")}
-            </div>
+            <AnalysisDataTrustCard compact trust={dataTrust} />
           </>
         ) : null}
         {calculatedResult?.warnings.length ? (
-          <div className="rounded-md border border-warning bg-warning/10 p-3 text-sm leading-6 text-warning-foreground">
+          <div className="rounded-lg border border-border/60 bg-muted/20 px-3.5 py-2.5 text-xs leading-5 text-muted-foreground">
             {calculatedResult.warnings.map((warning) => (
               <p key={warning}>{solarWarningCopy(warning)}</p>
             ))}
@@ -477,16 +465,7 @@ export function SolarApiRuntimePanel({
   );
 }
 
-function solarStatusLabel(status: SolarStatus) {
-  const labels: Record<SolarStatus, string> = {
-    missing_load_profile: "ยังไม่มี Load Profile",
-    ready_to_calculate: "พร้อมเริ่มประเมิน",
-    calculating: "กำลังคำนวณจริง",
-    calculated: "คำนวณเสร็จแล้ว",
-    error: "คำนวณไม่สำเร็จ",
-  };
-  return labels[status];
-}
+
 
 function RuntimeMetrics({
   analysis,
@@ -501,8 +480,42 @@ function RuntimeMetrics({
   hasBills: boolean;
   systemRecommendation: SolarSystemRecommendation;
 }) {
+  const [showInsightModal, setShowInsightModal] = useState(false);
   const comparison = analysis.billComparison;
   const benefitBreakdown = getSolarBenefitBreakdown(comparison);
+  const monthlyBillBefore = comparison.bestWithoutSolar.monthlyBillThb;
+  const monthlyBillAfter = comparison.bestWithSolar.monthlyBillThb;
+  const monthlySavings = Math.max(0, monthlyBillBefore - monthlyBillAfter);
+  const selfConsumptionPct =
+    analysis.selfConsumption.selfConsumptionRatio * 100;
+  const evaluatedSizeKwp =
+    analysis.solarProfile.assumptionsSnapshot.systemSizeKwp;
+  const afterRatioPct =
+    monthlyBillBefore > 0
+      ? Math.min(100, Math.max(0, (monthlyBillAfter / monthlyBillBefore) * 100))
+      : 100;
+
+  const plainSummary =
+    systemRecommendation.verdict === "not_recommended"
+      ? `จากขนาดที่ตั้งไว้ ${formatNumber(evaluatedSizeKwp)} kWp บ้านคุณใช้ไฟช่วงกลางวันน้อย จึงใช้ไฟจากแผงเองได้เพียง ${formatNumber(selfConsumptionPct)}% ลดค่าไฟได้ประมาณ ${formatNumber(monthlySavings)} บาท/เดือน (${formatNumber(benefitBreakdown.billSavings)} บาท/ปี) ซึ่งยังไม่คุ้มกับงบลงทุน`
+      : systemRecommendation.verdict === "recommend"
+        ? `ขนาด ${formatNumber(systemRecommendation.systemSizeKwp ?? evaluatedSizeKwp)} kWp ช่วยลดค่าไฟได้ประมาณ ${formatNumber(monthlySavings)} บาท/เดือน (${formatNumber(benefitBreakdown.billSavings)} บาท/ปี) ใช้ไฟจากแผงเอง ${formatNumber(selfConsumptionPct)}% และคืนทุนราว ${systemRecommendation.combinedPaybackLabel}`
+        : `จากขนาดที่ประเมิน ${formatNumber(evaluatedSizeKwp)} kWp ลดค่าไฟได้ประมาณ ${formatNumber(monthlySavings)} บาท/เดือน ใช้ไฟจากแผงเอง ${formatNumber(selfConsumptionPct)}% ควรปรับขนาดระบบหรือเทียบกับมิเตอร์ TOU เพิ่มเติมก่อนตัดสินใจ`;
+
+  const selfConsumptionCue =
+    selfConsumptionPct < 35
+      ? "กลางวันใช้ไฟน้อย ไฟที่ผลิตได้ส่วนใหญ่เหลือทิ้ง"
+      : selfConsumptionPct < 60
+        ? "ใช้ไฟกลางวันปานกลาง พอช่วยลดค่าไฟได้"
+        : "ใช้ไฟกลางวันสูง ตรงช่วงแดด คุ้มค่าดี";
+
+  const panelDisplay =
+    systemRecommendation.panelCount === null
+      ? "— (ยังไม่แนะนำติดตั้ง)"
+      : systemRecommendation.estimatedRoofAreaSqm !== null
+        ? `${systemRecommendation.panelCount.toLocaleString("th-TH")} แผง × ${formatNumber(systemRecommendation.panelWatt ?? 0)} W · พื้นที่ ~${formatNumber(systemRecommendation.estimatedRoofAreaSqm)} ตร.ม.`
+        : `${systemRecommendation.panelCount.toLocaleString("th-TH")} แผง × ${formatNumber(systemRecommendation.panelWatt ?? 0)} W`;
+
   const recommendationTone =
     systemRecommendation.verdict === "recommend"
       ? "energy-panel-success border-success/40"
@@ -512,24 +525,22 @@ function RuntimeMetrics({
   return (
     <>
       <section
-        className={`rounded-[1.5rem] border p-5 shadow-float md:p-6 ${recommendationTone}`}
+        className={`rounded-xl border p-5 shadow-float dark:shadow-none md:p-6 ${recommendationTone}`}
       >
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               คำตอบ Solar สำหรับคุณ
             </p>
-            <h3 className="mt-1 text-xl font-semibold">
+            <h3 className="mt-1 text-xl font-semibold text-card-foreground">
               {systemRecommendation.headline}
             </h3>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+              {plainSummary}
+            </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Badge
-              variant="outline"
-              className="border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 font-medium"
-            >
-              ประเมินเบื้องต้น
-            </Badge>
+            <Badge variant="warning">ประเมินเบื้องต้น</Badge>
             <Badge
               variant={
                 systemRecommendation.verdict === "recommend"
@@ -546,73 +557,77 @@ function RuntimeMetrics({
             </Badge>
           </div>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4">
+
+        <div className="mt-4 grid gap-3 md:grid-cols-3">
+          <div className="rounded-xl border border-border/60 bg-background/80 p-3.5 dark:border-white/[0.08] dark:bg-[#192022]">
+            <p className="text-xs font-medium text-muted-foreground">
+              ค่าไฟต่อเดือน (ก่อน → หลัง)
+            </p>
+            <p className="mt-1 text-lg font-semibold text-card-foreground">
+              {formatNumber(monthlyBillBefore)} →{" "}
+              {formatNumber(monthlyBillAfter)} บ./ด.
+            </p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              ประหยัดประมาณ {formatNumber(monthlySavings)} บาท/เดือน
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-background/80 p-3.5 dark:border-white/[0.08] dark:bg-[#192022]">
+            <p className="text-xs font-medium text-muted-foreground">
+              สัดส่วนไฟ Solar ที่ใช้เอง
+            </p>
+            <p className="mt-1 text-lg font-semibold text-card-foreground">
+              {formatNumber(selfConsumptionPct)}%
+            </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{
+                  width: `${Math.min(100, Math.max(4, selfConsumptionPct))}%`,
+                }}
+              />
+            </div>
+            <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
+              {selfConsumptionCue}
+            </p>
+          </div>
+          <div className="rounded-xl border border-border/60 bg-background/80 p-3.5 dark:border-white/[0.08] dark:bg-[#192022]">
+            <p className="text-xs font-medium text-muted-foreground">
+              ระยะคืนทุนโดยประมาณ
+            </p>
+            <p className="mt-1 text-lg font-semibold text-card-foreground">
+              {systemRecommendation.combinedPaybackLabel}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              ประเมินที่ {formatNumber(evaluatedSizeKwp)} kWp · งบตั้งต้น{" "}
+              {formatNumber(analysis.financial.initialInvestmentThb)} บ.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
+            className="rounded-xl border border-border/60 bg-background/75 p-2.5 dark:border-white/[0.08] dark:bg-[#192022]"
             label="ระบบที่แนะนำ"
             value={systemRecommendation.systemTypeLabel}
           />
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
-            label="ขนาด Solar"
-            value={
-              systemRecommendation.systemSizeKwp === null
-                ? "ยังไม่แนะนำขนาด"
-                : `${formatNumber(systemRecommendation.systemSizeKwp)} kWp`
-            }
-          />
-          <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
-            label="พื้นที่หลังคาโดยประมาณ"
-            value={
-              systemRecommendation.estimatedRoofAreaSqm === null
-                ? "—"
-                : `~${formatNumber(systemRecommendation.estimatedRoofAreaSqm)} ตร.ม.`
-            }
-          />
-          <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
-            label="ประหยัดต่อปี"
-            value={`${formatNumber(benefitBreakdown.billSavings)} บาท/ปี`}
-          />
-          <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
-            label="ระยะคืนทุน"
-            value={systemRecommendation.combinedPaybackLabel}
-          />
-          <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
+            className="rounded-xl border border-border/60 bg-background/75 p-2.5 dark:border-white/[0.08] dark:bg-[#192022]"
             label="จำนวนแผงโดยประมาณ"
-            value={
-              systemRecommendation.panelCount === null
-                ? "—"
-                : `${systemRecommendation.panelCount.toLocaleString("th-TH")} แผง × ${formatNumber(systemRecommendation.panelWatt ?? 0)} W`
-            }
+            value={panelDisplay}
           />
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
+            className="rounded-xl border border-border/60 bg-background/75 p-2.5 dark:border-white/[0.08] dark:bg-[#192022]"
             label="Inverter โดยประมาณ"
             value={
               systemRecommendation.inverterSizeKw === null
-                ? "—"
+                ? "— (ยังไม่แนะนำติดตั้ง)"
                 : `${formatNumber(systemRecommendation.inverterSizeKw)} kW`
             }
           />
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-3"
+            className="rounded-xl border border-border/60 bg-background/75 p-2.5 dark:border-white/[0.08] dark:bg-[#192022]"
             label="งบติดตั้งเบื้องต้น"
             value={formatRecommendationBudget(systemRecommendation)}
-          />
-          <Info
-            className="col-span-2 rounded-xl border border-border/60 bg-background/75 p-3 lg:col-span-4"
-            label="ข้อมูลที่ใช้ตัดสินใจ"
-            value={
-              snapshot.calibration
-                ? "Load ที่ปรับเทียบกับบิลแล้ว"
-                : hasBills
-                  ? "มีบิล แต่ยังไม่ยืนยันปรับเทียบ"
-                  : "Load Profile ยังไม่มีบิลยืนยัน"
-            }
           />
         </div>
         {systemRecommendation.systemType !== "not_recommended" ? (
@@ -620,7 +635,7 @@ function RuntimeMetrics({
         ) : null}
         <div className="mt-5 grid gap-4 border-t border-border/70 pt-4 lg:grid-cols-2">
           <div>
-            <p className="text-sm font-semibold">เหตุผลที่แนะนำ</p>
+            <p className="text-sm font-semibold">ทำไมระบบถึงสรุปแบบนี้</p>
             <ul className="mt-2 grid gap-1 text-sm leading-6 text-muted-foreground">
               {systemRecommendation.reasons.map((reason) => (
                 <li key={reason}>• {reason}</li>
@@ -640,6 +655,14 @@ function RuntimeMetrics({
           ขั้นต่อไป: {systemRecommendation.nextAction}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 px-4 text-sm font-semibold text-slate-950 shadow-sm transition hover:brightness-105"
+            onClick={() => setShowInsightModal(true)}
+            type="button"
+          >
+            <Lightbulb aria-hidden="true" className="h-4 w-4" />
+            สรุปผลแบบเข้าใจง่าย
+          </button>
           <Link
             className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background/80 px-4 text-sm font-semibold transition hover:bg-muted"
             href={
@@ -648,18 +671,151 @@ function RuntimeMetrics({
           >
             {hasBills ? "บันทึกผล Solar" : "เพิ่มบิลเพื่อทำรายงาน"}
           </Link>
+          {systemRecommendation.verdict === "not_recommended" ? (
+            <Link
+              className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+              href="/analysis/scenarios"
+            >
+              เปรียบเทียบมิเตอร์ TOU แทน
+            </Link>
+          ) : null}
         </div>
       </section>
+      <ResultInsightModal
+        open={showInsightModal}
+        onClose={() => setShowInsightModal(false)}
+        title={
+          systemRecommendation.verdict === "not_recommended"
+            ? "ทำไมยังไม่แนะนำให้ติดตั้ง Solar จากข้อมูลชุดนี้?"
+            : systemRecommendation.verdict === "recommend"
+              ? "ทำไมระบบ Solar ขนาดนี้จึงคุ้มค่าสำหรับบ้านคุณ?"
+              : "สรุปผลประเมิน Solar ของบ้านคุณ"
+        }
+        subtitle="สรุปเหตุผลหลัก 3 ข้อ พร้อมข้อเสนอแนะที่ช่วยให้คุ้มค่าขึ้น"
+        card1={{
+          variant: "solar",
+          title:
+            selfConsumptionPct < 40
+              ? `ใช้ไฟกลางวันน้อยเกินไป (${formatNumber(selfConsumptionPct)}%)`
+              : `ใช้ไฟกลางวันได้ตรงช่วงแดด (${formatNumber(selfConsumptionPct)}%)`,
+          donutPrimaryLabel: "กลางวัน",
+          donutPrimaryPct: selfConsumptionPct,
+          donutSecondaryLabel: "ช่วงอื่น",
+          donutSecondaryPct: Math.max(0, 100 - selfConsumptionPct),
+          donutPrimaryTone: selfConsumptionPct < 40 ? "amber" : "emerald",
+          description:
+            selfConsumptionPct < 40
+              ? `แผงโซลาร์ผลิตไฟตอนกลางวัน แต่บ้านคุณใช้ไฟจากแผงเองเพียง ${formatNumber(selfConsumptionPct)}% ไฟส่วนใหญ่จึงเหลือทิ้งเปล่า`
+              : `บ้านคุณใช้ไฟช่วงกลางวันตรงกับเวลาที่แผงผลิตได้ดี (${formatNumber(selfConsumptionPct)}%) ช่วยลดการซื้อไฟจากการไฟฟ้าได้มาก`,
+        }}
+        card2={{
+          title:
+            systemRecommendation.verdict === "not_recommended"
+              ? "ระยะเวลาคืนทุนนานเกินไป"
+              : "ความคุ้มค่าและระยะคืนทุน",
+          highlight:
+            analysis.financial.simplePaybackYears !== null
+              ? `คืนทุน ~${formatNumber(analysis.financial.simplePaybackYears)} ปี`
+              : "คืนทุน > 20 ปี",
+          sublabel:
+            systemRecommendation.verdict === "not_recommended"
+              ? "(ไม่คุ้มในอายุโครงการ)"
+              : `ประเมินที่ขนาด ${formatNumber(evaluatedSizeKwp)} kWp`,
+          barLeftLabel: `ลดค่าไฟ ${formatNumber(monthlySavings)} บ./ด.`,
+          barRightLabel: `งบลงทุน ${formatNumber(analysis.financial.initialInvestmentThb)} บ.`,
+          barTopPct:
+            analysis.financial.initialInvestmentThb > 0
+              ? Math.min(
+                  100,
+                  Math.max(
+                    12,
+                    ((benefitBreakdown.billSavings * 10) /
+                      analysis.financial.initialInvestmentThb) *
+                      100,
+                  ),
+                )
+              : 18,
+          barBottomPct: 100,
+          description: `ค่าไฟลดลงประมาณ ${formatNumber(monthlySavings)} บาท/เดือน (${formatNumber(benefitBreakdown.billSavings)} บาท/ปี) เทียบกับค่าลงทุน ${formatNumber(analysis.financial.initialInvestmentThb)} บาท`,
+        }}
+        card3={{
+          title:
+            systemRecommendation.verdict === "not_recommended"
+              ? "วิธีแก้ไขเพื่อให้คุ้มค่ามากขึ้น"
+              : "คำแนะนำก่อนติดตั้งจริง",
+          tips:
+            systemRecommendation.verdict === "not_recommended"
+              ? [
+                  "เพิ่มพฤติกรรมใช้ไฟช่วงกลางวันให้มากขึ้น",
+                  "เปลี่ยนมาใช้เครื่องใช้ไฟฟ้าหนักช่วงแดดจัด (ซักผ้า, ชาร์จรถ, เปิดแอร์)",
+                  "หรือลดขนาดระบบลงแล้วลองประเมินใหม่ / เทียบมิเตอร์ TOU",
+                ]
+              : [
+                  "ตรวจพื้นที่หลังคาและเงาบังช่วง 09:00–15:00 น. ก่อนสรุปขนาด",
+                  "ขอใบเสนอราคาเทียบ 2–3 เจ้าโดยใช้งบตั้งต้นนี้เป็นเกณฑ์",
+                  "เปิดเครื่องใช้ไฟฟ้าหนักช่วงแดดจัดเพื่อเพิ่มสัดส่วนใช้ไฟเอง",
+                ],
+        }}
+        nextSteps={
+          systemRecommendation.verdict === "not_recommended"
+            ? [
+                { icon: "trend", label: "1. เพิ่มข้อมูลการใช้ไฟกลางวัน" },
+                { icon: "search", label: "2. ตรวจสอบเงาบังหลังคา" },
+                { icon: "scale", label: "3. ทดลองประเมินขนาดระบบที่เล็กลง" },
+              ]
+            : [
+                { icon: "sun", label: "1. ตรวจสภาพและทิศหลังคาจริง" },
+                { icon: "scale", label: "2. เทียบใบเสนอราคา 2–3 เจ้า" },
+                { icon: "file", label: "3. บันทึกรายงานไว้ประกอบตัดสินใจ" },
+              ]
+        }
+        primaryCta={{
+          label:
+            systemRecommendation.verdict === "not_recommended"
+              ? "ปรับขนาดระบบใหม่"
+              : "ดูรายละเอียดทั้งหมด",
+          ...(systemRecommendation.verdict === "not_recommended"
+            ? { href: "/analysis/solar/config" }
+            : { onClick: () => setShowInsightModal(false) }),
+        }}
+      />
       <section className="rounded-md border border-border bg-background p-4 text-sm">
         <h3 className="font-semibold">เปรียบเทียบก่อนและหลังติดตั้ง Solar</h3>
+        <div className="mt-3 grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3">
+          <div className="grid gap-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">ก่อนติดตั้ง</span>
+              <span className="font-semibold">
+                {formatNumber(monthlyBillBefore)} บาท/เดือน
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full w-full rounded-full bg-muted-foreground/50" />
+            </div>
+          </div>
+          <div className="grid gap-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-muted-foreground">หลังติดตั้ง</span>
+              <span className="font-semibold text-primary">
+                {formatNumber(monthlyBillAfter)} บาท/เดือน
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full rounded-full bg-primary transition-all"
+                style={{ width: `${Math.max(4, afterRatioPct)}%` }}
+              />
+            </div>
+          </div>
+        </div>
         <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
           <Info
             label="ค่าไฟก่อนติดตั้ง"
-            value={`${formatNumber(comparison.bestWithoutSolar.monthlyBillThb)} บาท/เดือน`}
+            value={`${formatNumber(monthlyBillBefore)} บาท/เดือน`}
           />
           <Info
             label="ค่าไฟหลังติดตั้ง"
-            value={`${formatNumber(comparison.bestWithSolar.monthlyBillThb)} บาท/เดือน`}
+            value={`${formatNumber(monthlyBillAfter)} บาท/เดือน`}
           />
           <Info
             label="ประหยัดค่าไฟรายปี"
@@ -747,6 +903,12 @@ function RuntimeMetrics({
               />
             </div>
           </div>
+          <div className="rounded-md border border-border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground">
+            คำนวณเมื่อ {formatDate(trace.calculatedAt)} · เขตเวลา{" "}
+            {trace.timezone} · Engine {trace.calculationEngineVersion} · Tariff{" "}
+            {trace.tariffVersionIds.join(", ")} · Ft{" "}
+            {trace.ftVersionIds.join(", ")}
+          </div>
         </div>
       </details>
     </>
@@ -774,7 +936,7 @@ function SolarSystemFlow({
   return (
     <div
       aria-label="ภาพการทำงานของระบบ Solar ที่แนะนำ"
-      className="mt-5 rounded-xl border border-border/70 bg-background/75 p-4"
+      className="mt-5 rounded-2xl border border-border/70 bg-background/75 p-4 dark:border-white/[0.08] dark:bg-[#192022]"
     >
       <p className="text-sm font-semibold">
         ภาพรวมระบบ {recommendation.systemTypeLabel.split(" — ")[0]}
@@ -782,8 +944,8 @@ function SolarSystemFlow({
       <div className="mt-3 grid gap-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] md:items-stretch">
         {nodes.map((node, index) => (
           <div className="contents" key={node.label}>
-            <div className="rounded-lg border border-primary/20 bg-primary/[0.06] p-3 text-center">
-              <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+            <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-3 text-center dark:border-[#F17837]/30 dark:bg-[#252C2E]">
+              <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-[#F17837] font-mono text-xs font-bold text-white">
                 {index + 1}
               </span>
               <p className="mt-2 text-sm font-semibold">{node.label}</p>
@@ -810,9 +972,9 @@ function SolarSystemFlow({
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-border bg-card p-4">
+    <div className="rounded-md border border-border bg-card p-4 dark:border-white/10">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-2 text-sm font-semibold">{value}</p>
+      <p className="mt-2 text-sm font-semibold tabular-nums text-card-foreground">{value}</p>
     </div>
   );
 }
@@ -828,7 +990,7 @@ function Info({
   return (
     <div className={className}>
       <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 font-medium">{value}</p>
+      <p className="mt-1 font-medium tabular-nums text-card-foreground">{value}</p>
     </div>
   );
 }

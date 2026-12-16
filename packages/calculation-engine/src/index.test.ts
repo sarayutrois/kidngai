@@ -83,7 +83,7 @@ describe("calculation foundation", () => {
       offPeakKwh: 110,
     });
 
-    expect(comparison.normalBill.grandTotal).toBe("1042.86");
+    expect(comparison.normalBill.grandTotal).toBe("934.24");
     expect(comparison.touBill.tariffStatus).toBe("published");
     expect(comparison.cheaperMode).toBe("normal");
   });
@@ -94,7 +94,7 @@ describe("calculation foundation", () => {
       customerSegment: "residential",
       billDate: "2026-07-01",
       energyKwh: 0,
-      monthlyBillThb: 1042.86,
+      monthlyBillThb: 934.24,
     });
 
     expect(estimatedKwh).toBeCloseTo(250, 1);

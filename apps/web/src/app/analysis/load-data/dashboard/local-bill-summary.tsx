@@ -164,6 +164,8 @@ export function LocalBillSummary() {
       ? averageBillMonthlyKwh / estimatedProfileMonthlyKwh
       : null;
   const isCalibrated = snapshot?.calibration !== undefined;
+  const appliedCalibrationFactor =
+    snapshot?.calibration?.factor ?? calibrationFactor;
   const profileMonthlyKwhBeforeCalibration =
     snapshot?.calibration?.profileMonthlyKwhBefore ??
     estimatedProfileMonthlyKwh;
@@ -306,8 +308,28 @@ export function LocalBillSummary() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="success">{dataQuality.labelTh}</Badge>
-            <Badge variant="outline">{workspace.audience}</Badge>
+            <Badge
+              variant={
+                profile
+                  ? dataTrust.level === "high"
+                    ? "success"
+                    : dataTrust.level === "medium"
+                      ? "information"
+                      : "warning"
+                  : dataQuality.level === "high"
+                    ? "success"
+                    : dataQuality.level === "medium"
+                      ? "information"
+                      : "warning"
+              }
+            >
+              {profile
+                ? `${dataTrust.label} · ${dataTrust.score}/100`
+                : `${dataQuality.labelTh} (${summary.monthCount} เดือน)`}
+            </Badge>
+            <Badge variant="outline">
+              {formatAudienceLabel(workspace.audience)}
+            </Badge>
           </div>
         </div>
       </CardHeader>
@@ -384,7 +406,7 @@ export function LocalBillSummary() {
             ) : null}
             {calibration.warnings.map((warning) => (
               <p className="mt-2 text-sm text-warning" key={warning}>
-                {warning}
+                {formatCalibrationWarning(warning)}
               </p>
             ))}
             {estimatedProfileMonthlyKwh &&
@@ -445,7 +467,7 @@ export function LocalBillSummary() {
                   <Metric
                     icon={BarChart3}
                     label="ตัวคูณที่ใช้"
-                    value={`${formatNumber(calibrationFactor)} เท่า`}
+                    value={`${formatNumber(appliedCalibrationFactor ?? 1)} เท่า`}
                   />
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">
@@ -764,4 +786,26 @@ function bangkokDate(timestamp: string) {
   const month = parts.find((part) => part.type === "month")?.value;
   const day = parts.find((part) => part.type === "day")?.value;
   return year && month && day ? `${year}-${month}-${day}` : timestamp;
+}
+
+function formatAudienceLabel(audience: StoredBillWorkspace["audience"]) {
+  if (audience === "home") return "บ้านพักอาศัย";
+  if (audience === "shop") return "ร้านค้า";
+  if (audience === "business") return "ธุรกิจขนาดเล็ก";
+  return audience;
+}
+
+const calibrationWarningMessages: Record<string, string> = {
+  "No bill months overlap with the load profile period.":
+    "เดือนในบิลค่าไฟยังไม่มีเดือนที่ตรงกับช่วงเวลาของ Load Profile (ด้านล่างใช้ค่าเฉลี่ยรายเดือนจากบิลช่วยเทียบสเกลแทน)",
+  "Some load-profile months have no matching bill and were excluded.":
+    "บางเดือนของ Load Profile ยังไม่มีบิลคู่เทียบ จึงไม่ได้นำมาคิดในตารางเทียบรายเดือน",
+  "Some bill months have no matching load profile and were excluded.":
+    "บางเดือนของบิลค่าไฟยังไม่มีข้อมูล Load Profile ในเดือนนั้น จึงไม่ได้นำมาคิดในตารางเทียบรายเดือน",
+  "Load-profile coverage is incomplete for at least one compared bill month.":
+    "ข้อมูล Load Profile ในบางเดือนที่นำมาเทียบยังไม่ครอบคลุมทั้งเดือน",
+};
+
+function formatCalibrationWarning(warning: string) {
+  return calibrationWarningMessages[warning] ?? warning;
 }

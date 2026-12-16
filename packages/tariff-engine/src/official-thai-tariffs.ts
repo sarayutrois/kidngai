@@ -8,6 +8,8 @@ import type {
 
 export type OfficialVoltageLevel = "low_voltage" | "medium_voltage";
 
+export type OfficialTariffSchedule = "may_2023" | "sep_2026";
+
 export type OfficialTariffLookupInput = {
   authority: Authority;
   customerSegment: Extract<CustomerSegment, "residential" | "small_business">;
@@ -15,10 +17,13 @@ export type OfficialTariffLookupInput = {
   billDate?: string | undefined;
   monthlyEnergyKwh?: number | undefined;
   voltageLevel?: OfficialVoltageLevel | undefined;
+  tariffSchedule?: OfficialTariffSchedule | undefined;
 };
 
 const PEA_TARIFF_SOURCE_TH =
   "https://www.pea.co.th/sites/default/files/documents/tariff/Electricity_Tariff_MAY_2023.pdf";
+const PEA_RESIDENTIAL_SEP_2026_SOURCE =
+  "https://www.pea.co.th/sites/default/files/users/user34/attachments/%E0%B8%9B%E0%B8%A3%E0%B8%B0%E0%B8%8A%E0%B8%B2%E0%B8%AA%E0%B8%B1%E0%B8%A1%E0%B8%9E%E0%B8%B1%E0%B8%99%E0%B8%98%E0%B9%8C%E0%B8%AD%E0%B8%B1%E0%B8%95%E0%B8%A3%E0%B8%B2%E0%B8%84%E0%B9%88%E0%B8%B2%E0%B9%84%E0%B8%9F%E0%B8%9F%E0%B9%89%E0%B8%B2%20%E0%B8%9A%E0%B9%89%E0%B8%B2%E0%B8%99%E0%B8%AD%E0%B8%A2%E0%B8%B9%E0%B9%88%E0%B8%AD%E0%B8%B2%E0%B8%A8%E0%B8%B1%E0%B8%A2.pdf";
 const PEA_TARIFF_SOURCE_EN =
   "https://www.pea.co.th/sites/default/files/documents/tariff/EN_Electricity_Tariffs_May_2023.pdf";
 const MEA_RESIDENTIAL_SOURCE =
@@ -26,7 +31,7 @@ const MEA_RESIDENTIAL_SOURCE =
 const MEA_SMALL_BUSINESS_SOURCE =
   "https://www.mea.or.th/our-services/service-rates/other/lhKD8oIlS";
 const FT_SOURCE = "https://www.erc.or.th/th/automatic/";
-const VERIFIED_AT = "2026-07-05T00:00:00+07:00";
+const VERIFIED_AT = "2026-12-16T00:00:00+07:00";
 const CURRENT_FT = "0.1623";
 const VAT_7 = [
   {
@@ -73,6 +78,13 @@ const commonFtPeriods = [
     sourceUrl: FT_SOURCE,
     verifiedAt: VERIFIED_AT,
   },
+  {
+    effectiveFrom: "2026-09-01",
+    effectiveTo: "2026-12-31",
+    ftThbPerKwh: CURRENT_FT,
+    sourceUrl: FT_SOURCE,
+    verifiedAt: VERIFIED_AT,
+  },
 ];
 
 const thaiTouHolidays2026 = [
@@ -114,6 +126,20 @@ const standardProgressiveTiers = [
   tier("0-150 kWh", "0", "150", "3.2484", 1),
   tier("151-400 kWh", "150", "400", "4.2218", 2),
   tier("Over 400 kWh", "400", null, "4.4217", 3),
+];
+
+export const residentialLowUseTiersSep2026 = [
+  tier("0-15 kWh", "0", "15", "2.3488", 1),
+  tier("16-25 kWh", "15", "25", "2.9882", 2),
+  tier("26-200 kWh", "25", "200", "3.0000", 3),
+  tier("201-400 kWh", "200", "400", "4.1584", 4),
+  tier("Over 400 kWh", "400", null, "4.3583", 5),
+];
+
+export const standardProgressiveTiersSep2026 = [
+  tier("0-200 kWh", "0", "200", "3.0000", 1),
+  tier("201-400 kWh", "200", "400", "4.1584", 2),
+  tier("Over 400 kWh", "400", null, "4.3583", 3),
 ];
 
 const metadataByAuthority = {
@@ -239,11 +265,57 @@ export const officialThaiTariffVersions: TariffVersionConfig[] = (
   ];
 });
 
+export const officialThaiResidentialNormalSep2026: TariffVersionConfig[] = (
+  ["PEA", "MEA"] as const
+).flatMap((authority) => {
+  const meta = metadataByAuthority[authority];
+  const sourceUrl =
+    authority === "PEA" ? PEA_RESIDENTIAL_SEP_2026_SOURCE : meta.normalSourceUrl;
+  return [
+    normalTariff({
+      authority,
+      id: `${authority.toLowerCase()}-residential-normal-low-use-2026-09-published`,
+      customerSegment: "residential",
+      planName: `${authority} Residential Normal 1.1.1 up to 150 kWh (Sep 2026)`,
+      serviceChargeThb: "8.19",
+      voltageLevel: "low_voltage",
+      sourceUrl,
+      notes:
+        "Residential progressive normal rate 1.1.1 (Sep 2026 schedule: 5 tiers).",
+      effectiveFrom: "2026-09-01",
+      versionLabel: "official-base-rate-2026-09-with-ft-history",
+      tiers: residentialLowUseTiersSep2026,
+    }),
+    normalTariff({
+      authority,
+      id: `${authority.toLowerCase()}-residential-normal-standard-2026-09-published`,
+      customerSegment: "residential",
+      planName: `${authority} Residential Normal 1.1.2 over 150 kWh (Sep 2026)`,
+      serviceChargeThb: "24.62",
+      voltageLevel: "low_voltage",
+      sourceUrl,
+      notes:
+        "Residential progressive normal rate 1.1.2 (Sep 2026 schedule: 3 tiers).",
+      effectiveFrom: "2026-09-01",
+      versionLabel: "official-base-rate-2026-09-with-ft-history",
+      tiers: standardProgressiveTiersSep2026,
+    }),
+  ];
+});
+
 export function getOfficialThaiTariff(
   input: OfficialTariffLookupInput,
 ): TariffVersionConfig {
   const voltageLevel = input.voltageLevel ?? "low_voltage";
-  const candidates = officialThaiTariffVersions.filter(
+  const schedule = input.tariffSchedule ?? "sep_2026";
+  const sourceVersions =
+    schedule === "sep_2026" &&
+    input.customerSegment === "residential" &&
+    input.meterMode === "normal" &&
+    voltageLevel === "low_voltage"
+      ? officialThaiResidentialNormalSep2026
+      : officialThaiTariffVersions;
+  const candidates = sourceVersions.filter(
     (version) =>
       version.authority === input.authority &&
       version.customerSegment === input.customerSegment &&
@@ -269,9 +341,11 @@ export function getOfficialThaiTariff(
   }
 
   const billDate = input.billDate?.slice(0, 10);
+  const effectiveCheckStart =
+    schedule === "sep_2026" ? "2023-05-01" : selected.effectiveFrom;
   if (
     billDate &&
-    !isEffectiveOn(billDate, selected.effectiveFrom, selected.effectiveTo)
+    !isEffectiveOn(billDate, effectiveCheckStart, selected.effectiveTo)
   ) {
     throw new Error(
       `No official Thai tariff is verified for bill date ${billDate}.`,
@@ -309,6 +383,8 @@ function normalTariff(input: {
   voltageLevel: OfficialVoltageLevel;
   sourceUrl: string;
   notes: string;
+  effectiveFrom?: string | undefined;
+  versionLabel?: string | undefined;
   tiers: TariffVersionConfig["energyRateTiers"];
 }): TariffVersionConfig {
   return baseTariff(input, "normal", {
@@ -345,6 +421,8 @@ function baseTariff(
     voltageLevel: OfficialVoltageLevel;
     sourceUrl: string;
     notes: string;
+    effectiveFrom?: string | undefined;
+    versionLabel?: string | undefined;
   },
   meterMode: MeterMode,
   rates: Pick<TariffVersionConfig, "energyRateTiers" | "touPeriods">,
@@ -354,13 +432,14 @@ function baseTariff(
     authority: input.authority,
     customerSegment: input.customerSegment,
     meterMode,
-    effectiveFrom: "2023-05-01",
+    effectiveFrom: input.effectiveFrom ?? "2023-05-01",
     effectiveTo: null,
     status: "published",
     verifiedAt: VERIFIED_AT,
     sourceUrl: input.sourceUrl,
     verifiedBy: "KIDNGAI tariff seed",
-    versionLabel: "official-base-rate-2023-with-ft-history",
+    versionLabel:
+      input.versionLabel ?? "official-base-rate-2023-with-ft-history",
     planName: input.planName,
     voltageLevel: input.voltageLevel,
     serviceChargeThb: input.serviceChargeThb,

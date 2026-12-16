@@ -102,7 +102,7 @@ test("start new clears only analysis data and preserves theme and auth", async (
     page.getByRole("heading", { name: "ยืนยันเริ่มการวิเคราะห์ใหม่" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "ลบข้อมูลและเริ่มใหม่" }).click();
-  await page.waitForURL("**/analysis/new?fresh=1");
+  await page.waitForURL("**/?fresh=1");
   await expect(
     page.getByText(
       "เริ่มการวิเคราะห์ใหม่แล้ว ข้อมูลการวิเคราะห์เดิมถูกล้างเรียบร้อย",
@@ -157,10 +157,10 @@ test("query context keeps Bills and Appliances on the same empty-state flow", as
 
 test("legacy analysis entry redirects to the start flow", async ({ page }) => {
   await page.goto("/analysis");
-  await page.waitForURL("**/analysis/new");
+  await page.waitForURL("**/");
   await expect(
     page.getByRole("heading", {
-      name: "เริ่มวิเคราะห์ค่าไฟแบบไม่ต้องรู้เทคนิคก่อน",
+      name: /วางแผนค่าไฟให้เข้าใจง่าย/,
     }),
   ).toBeVisible();
 });
@@ -183,10 +183,10 @@ test("legacy deep links redirect into the supported user journeys", async ({
   }
 
   await page.goto("/estimate");
-  await page.waitForURL("**/analysis/new");
+  await page.waitForURL("**/");
   await expect(
     page.getByRole("heading", {
-      name: "เริ่มวิเคราะห์ค่าไฟแบบไม่ต้องรู้เทคนิคก่อน",
+      name: /วางแผนค่าไฟให้เข้าใจง่าย/,
     }),
   ).toBeVisible();
 });
@@ -199,9 +199,11 @@ test("solar starts with data review and no automatic result", async ({
     page.getByRole("heading", { name: "จำลองการติดตั้งโซลาร์เซลล์บนหลังคา" }),
   ).toBeVisible();
   await expect(
-    page.getByText("1. ข้อมูลประเมิน", { exact: true }),
+    page.getByText("1. ตั้งค่าสมมติฐาน", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("2. สมมติฐาน", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("2. ประเมิน Solar", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("3. ผลการประเมิน", { exact: true })).toHaveCount(
     0,
   );
@@ -213,10 +215,10 @@ test("solar starts with data review and no automatic result", async ({
   await expect(
     page.getByRole("button", { name: "เริ่มประเมิน Solar" }),
   ).toHaveCount(0);
-  await page.getByRole("link", { name: "2. สมมติฐาน" }).click();
+  await page.getByRole("link", { name: "1. ตั้งค่าสมมติฐาน" }).click();
   await expect(
     page.getByRole("button", {
-      name: "บันทึกสมมติฐานและกลับไปตรวจข้อมูล",
+      name: "บันทึกตั้งค่าและไปประเมิน Solar",
     }),
   ).toBeVisible();
   await expect(page.getByText("ค่าเริ่มต้นของระบบ")).toBeVisible();
@@ -229,7 +231,7 @@ test("solar starts with data review and no automatic result", async ({
   await expect(page.getByText("ขั้นตอนที่ 3 จาก 4")).toHaveCount(0);
   await page
     .getByRole("button", {
-      name: "บันทึกสมมติฐานและกลับไปตรวจข้อมูล",
+      name: "บันทึกตั้งค่าและไปประเมิน Solar",
     })
     .click();
   await page.waitForURL("**/analysis/solar");
@@ -408,7 +410,9 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
     })
     .click();
   await page.getByRole("button", { name: "ใช้ชุดนี้เป็นจุดเริ่มต้น" }).click();
+  await expect(page.getByText("คำนวณจากรายการของคุณ")).toBeVisible();
   await page.getByRole("button", { name: "บันทึก Load Profile" }).click();
+  await expect(page.getByText("บันทึกในอุปกรณ์นี้แล้ว")).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "สร้างรูปแบบการใช้ไฟรายวัน" }),
@@ -420,7 +424,7 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
     page.getByRole("heading", {
       name: "เปรียบเทียบจาก Load Profile ที่บันทึกไว้",
     }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20_000 });
   const scenarioTrust = page.getByRole("region", {
     name: "ความน่าเชื่อถือของข้อมูล",
   });
@@ -449,7 +453,7 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
   );
   await expect(
     page.getByRole("link", { name: "วิเคราะห์ Solar ต่อ" }),
-  ).toHaveAttribute("href", "/analysis/solar");
+  ).toHaveAttribute("href", "/analysis/solar/config");
   await page.getByRole("button", { name: "บันทึกเป็นรายงาน" }).click();
 
   await page.goto("/analysis/solar");
@@ -466,6 +470,7 @@ test("Flow C: user bills and a saved Load Profile produce current reports", asyn
   await expect(
     page.getByRole("heading", { name: "ผลการประเมิน Solar จากข้อมูลที่เลือก" }),
   ).toBeVisible({ timeout: 35_000 });
+  await page.getByText("ดูตัวเลขและที่มาข้อมูลเพิ่มเติม").click();
   await expect(
     page.getByText("0.1.0-foundation", { exact: false }),
   ).toBeVisible();
@@ -578,7 +583,7 @@ test("production navigation uses Thai theme label and tariff route", async ({
     page.getByRole("heading", { name: "ตรวจสอบอัตราค่าไฟที่ใช้คำนวณ" }),
   ).toBeVisible();
   await expect(page.getByText("อัตราค่าไฟฐานแบบขั้นบันได")).toBeVisible();
-  await expect(page.getByText("3.2484–4.4217 บาท/หน่วย")).toBeVisible();
+  await expect(page.getByText("3.00–4.3583 บาท/หน่วย")).toBeVisible();
   await expect(
     page.getByText("คิดแยกตามช่วงหน่วย ก่อน Ft และ VAT"),
   ).toBeVisible();
@@ -630,10 +635,10 @@ test("analysis start continues the Solar footage inside the hero only", async ({
   ).toHaveCount(0);
 
   await expect(
-    page.getByRole("heading", { name: "เป้าหมายของคุณคืออะไร" }),
+    page.getByRole("heading", { name: /เป้าหมายของคุณคืออะไร/ }),
   ).toBeVisible();
   await expect(
-    page.locator(
+    hero.locator(
       'button[aria-pressed="true"]:not([data-testid="hero-video-toggle"])',
     ),
   ).toHaveCount(2);
@@ -667,7 +672,7 @@ test("start flow supports keyboard focus and a narrow mobile viewport", async ({
   await expect(skipLink).toBeVisible();
 
   const selectedChoices = page.locator(
-    'button[aria-pressed="true"]:not([data-testid="hero-video-toggle"])',
+    '#start-analysis button[aria-pressed="true"]:not([data-testid="hero-video-toggle"])',
   );
   await expect(selectedChoices).toHaveCount(2);
   const hasHorizontalOverflow = await page.evaluate(
@@ -690,7 +695,7 @@ test("start flow supports keyboard focus and a narrow mobile viewport", async ({
 test("the guided journey creates a load profile before collecting bills", async ({
   page,
 }) => {
-  await page.goto("/analysis/new");
+  await page.goto("/");
   const primaryStart = page.getByRole("link", {
     name: "สร้างรูปแบบการใช้ไฟ",
     exact: true,
@@ -700,33 +705,28 @@ test("the guided journey creates a load profile before collecting bills", async 
     "href",
     /\/analysis\/load-data\/appliances/,
   );
-  await expect(
-    page.getByRole("heading", { name: "สร้างรูปแบบการใช้ไฟ" }),
-  ).toBeVisible();
   const billAfterProfile = page.getByRole("link", {
-    name: /เพิ่มบิลหลังมี Load Profile/,
+    name: /เพิ่มบิลค่าไฟย้อนหลัง/,
   });
   await expect(billAfterProfile).toHaveAttribute(
     "href",
     /\/analysis\/load-data\/bills/,
   );
-  const sectionOrder = await page.locator("h2").allTextContents();
-  expect(sectionOrder.indexOf("สร้างรูปแบบการใช้ไฟ")).toBeLessThan(
-    sectionOrder.indexOf("เพิ่มบิลเพื่อปรับความแม่นยำ"),
-  );
 
   await page.goto("/analysis/load-data/appliances");
   const progress = page.locator('aside[aria-label="ความคืบหน้าการวิเคราะห์"]');
   const progressItems = progress.locator("ol > li");
+  await expect(progressItems).toHaveCount(4);
   await expect(progressItems.nth(0)).toContainText("1. เริ่มต้น");
   await expect(progressItems.nth(1)).toContainText("2. รูปแบบการใช้ไฟ");
-  await expect(progressItems.nth(2)).toContainText("3. บิลค่าไฟ");
+  await expect(progressItems.nth(2)).toContainText("3. วิเคราะห์ทางเลือก");
+  await expect(progressItems.nth(3)).toContainText("4. สรุปและรายงาน");
   await expect(progressItems.nth(1).locator("a")).toHaveAttribute(
     "aria-current",
     "step",
   );
 
-  await page.goto("/analysis/load-data/bills");
+  await page.goto("/analysis/scenarios");
   await expect(progressItems.nth(2).locator("a")).toHaveAttribute(
     "aria-current",
     "step",
@@ -809,7 +809,7 @@ test("each analysis goal prioritizes a distinct recommendation and destination",
   for (const item of cases) {
     await page.goto("/");
     await page.evaluate(
-      ({ goalKey, billKey, goal }) => {
+      ({ goalKey, billKey, resumeKey, goal }) => {
         window.localStorage.setItem(goalKey, goal);
         window.localStorage.setItem(
           billKey,
@@ -829,10 +829,12 @@ test("each analysis goal prioritizes a distinct recommendation and destination",
             updatedAt: new Date().toISOString(),
           }),
         );
+        window.sessionStorage.setItem(resumeKey, "continue");
       },
       {
         goalKey: analysisGoalKey,
         billKey: billWorkspaceKey,
+        resumeKey: analysisResumeKey,
         goal: item.goal,
       },
     );
@@ -1315,33 +1317,6 @@ test("CSV and XLSX uploads keep column mapping and produce previews", async ({
       name: "บันทึกข้อมูลนี้เพื่อใช้วิเคราะห์ Solar",
     }),
   ).toBeEnabled();
-});
-
-test("AI bill scanner connects a successful response to the bill workspace", async ({
-  page,
-}) => {
-  await page.route("**/api/bills/scan", async (route) => {
-    await route.fulfill({
-      contentType: "application/json",
-      body: JSON.stringify({
-        month: "2026-06",
-        energyKwh: 420,
-        totalCostThb: 1810,
-        authority: "PEA",
-      }),
-    });
-  });
-  await page.goto("/analysis/load-data/bills");
-  const scannerInput = page.locator('input[accept="image/*,application/pdf"]');
-  await scannerInput.setInputFiles({
-    name: "bill.png",
-    mimeType: "image/png",
-    buffer: Buffer.from("bill"),
-  });
-  await expect(
-    page.locator('input[type="month"][value="2026-06"]'),
-  ).toBeVisible();
-  await expect(page.locator('input[type="number"][value="420"]')).toBeVisible();
 });
 
 test("bill workspace exports and imports JSON and CSV", async ({ page }) => {

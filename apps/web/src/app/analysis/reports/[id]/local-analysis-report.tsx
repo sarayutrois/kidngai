@@ -117,7 +117,10 @@ export function LocalAnalysisReport({ id }: { id: string }) {
               </Badge>
             ) : null}
           </div>
-          <div className="flex flex-wrap gap-2 print:hidden" data-pdf-exclude>
+          <div
+            className="flex flex-wrap items-center gap-1.5 print:hidden"
+            data-pdf-exclude
+          >
             {isCurrent ? (
               <ReportActions
                 csvRows={report.resultRows}
@@ -128,7 +131,7 @@ export function LocalAnalysisReport({ id }: { id: string }) {
               />
             ) : null}
             <button
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
               onClick={() => {
                 deleteLocalAnalysisReport(report.id);
                 window.location.href = "/analysis/reports";
@@ -136,7 +139,7 @@ export function LocalAnalysisReport({ id }: { id: string }) {
               type="button"
             >
               ลบรายงาน
-              <Trash2 aria-hidden="true" className="h-4 w-4" />
+              <Trash2 aria-hidden="true" className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
@@ -208,7 +211,7 @@ export function LocalAnalysisReport({ id }: { id: string }) {
             <CardContent className="grid gap-3">
               {report.recommendations.map((recommendation, index) => (
                 <div
-                  key={`${recommendation.title}-${recommendation.nextAction ?? ""}`}
+                  key={`${recommendation.title}-${index}`}
                   className="rounded-md border border-border bg-card p-4"
                 >
                   <Badge variant={index === 0 ? "success" : "outline"}>
@@ -371,9 +374,9 @@ export function LocalAnalysisReport({ id }: { id: string }) {
               <CardTitle>ข้อจำกัดและขั้นตอนถัดไป</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
-              {report.limitations.map((item) => (
+              {report.limitations.map((item, index) => (
                 <div
-                  key={`${item.title}-${item.nextAction ?? ""}`}
+                  key={`${item.title}-${item.description}-${index}`}
                   className="rounded-md border border-border p-4"
                 >
                   <p className="font-semibold">{item.title}</p>

@@ -73,3 +73,51 @@ export function completedBillInputs(bills: MonthlyBillInput[]) {
       bill.totalCostThb > 0,
   );
 }
+
+export function customerSegmentForAudience(
+  audience: AnalysisAudience,
+): NonNullable<MonthlyBillInput["customerSegment"]> {
+  if (audience === "shop") return "small_business";
+  if (audience === "business") return "medium_business";
+  return "residential";
+}
+
+export function nextBillMonth(
+  month: string | undefined,
+  existingMonths: Iterable<string> = [],
+): string {
+  const taken = new Set(existingMonths);
+  const now = new Date();
+  let candidate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+  if (month) {
+    const parts = month.split("-").map(Number);
+    const year = parts[0];
+    const monthNumber = parts[1];
+    if (
+      year !== undefined &&
+      monthNumber !== undefined &&
+      Number.isFinite(year) &&
+      Number.isFinite(monthNumber) &&
+      monthNumber >= 1 &&
+      monthNumber <= 12
+    ) {
+      const date = new Date(Date.UTC(year, monthNumber, 1));
+      for (let i = 0; i < 120; i += 1) {
+        const formatted = `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+        if (!taken.has(formatted)) {
+          return formatted;
+        }
+        date.setUTCMonth(date.getUTCMonth() + 1);
+      }
+      return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+    }
+  }
+
+  while (taken.has(candidate)) {
+    const [y = now.getFullYear(), m = 1] = candidate.split("-").map(Number);
+    const next = new Date(Date.UTC(y, m, 1));
+    candidate = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
+  }
+  return candidate;
+}

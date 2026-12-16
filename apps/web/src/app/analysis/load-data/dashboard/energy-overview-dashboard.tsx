@@ -8,10 +8,10 @@ import {
   BarChart3,
   CheckCircle2,
   CircleDollarSign,
+  Compass,
   FileWarning,
   Gauge,
   ShieldCheck,
-  Sparkles,
   SunMedium,
   Zap,
 } from "lucide-react";
@@ -231,15 +231,15 @@ export function EnergyOverviewDashboard() {
           tone={nextStep.tone}
         >
           <div className="flex items-center justify-between gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-background/80 text-primary shadow-sm ring-1 ring-border/60">
-              <Sparkles aria-hidden="true" className="h-5 w-5" />
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-background text-primary">
+              <Compass aria-hidden="true" className="h-5 w-5" />
             </span>
             <Badge variant={nextStep.badgeVariant}>{nextStep.badge}</Badge>
           </div>
-          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <p className="mt-5 text-xs font-medium text-muted-foreground">
             สิ่งที่ควรทำตอนนี้
           </p>
-          <h2 className="mt-2 text-2xl font-semibold leading-tight tracking-[-0.035em]">
+          <h2 className="mt-1.5 text-2xl font-semibold leading-tight tracking-[-0.025em]">
             {nextStep.title}
           </h2>
           <p className="mt-3 text-sm leading-7 text-muted-foreground">
@@ -247,7 +247,7 @@ export function EnergyOverviewDashboard() {
           </p>
           <div className="mt-auto pt-6">
             <Link
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-foreground px-4 text-sm font-semibold text-background shadow-sm transition hover:-translate-y-0.5 hover:shadow-panel focus:outline-none focus:ring-2 focus:ring-ring"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-foreground px-4 text-sm font-medium text-background transition hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-ring"
               href={nextStep.href}
             >
               {nextStep.action}

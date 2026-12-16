@@ -2,7 +2,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  Sparkles,
+  FileCheck2,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -43,52 +43,50 @@ export function DecisionStory({
       aria-label="คำตอบหลักจากผลการวิเคราะห์"
       data-testid="decision-answer"
       className={cn(
-        "relative isolate scroll-mt-24 overflow-hidden rounded-[1.5rem] border bg-card shadow-float",
-        tone === "positive" && "energy-panel-success border-success/40",
-        tone === "caution" && "energy-panel-solar border-warning/45",
-        tone === "neutral" && "energy-panel-tou border-primary/30",
+        "relative isolate scroll-mt-24 overflow-hidden rounded-[24px] border bg-card shadow-panel dark:bg-[#252C2E] dark:shadow-none",
+        tone === "positive" && "border-primary/35 dark:border-[#F17837]/40",
+        tone === "caution" && "border-warning/45 dark:border-[#EE9B36]/45",
+        tone === "neutral" && "border-border dark:border-white/[0.08]",
       )}
     >
       <div
         aria-hidden="true"
-        className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-primary via-warning to-primary"
+        className={cn(
+          "h-1 w-full",
+          tone === "caution" ? "bg-warning" : "bg-[#F17837]",
+        )}
       />
       {banner ? (
-        <div className="relative border-b border-border/60">{banner}</div>
-      ) : (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 -z-10 h-72 w-72 rounded-full bg-primary/10 blur-3xl"
-        />
-      )}
+        <div className="relative border-b border-border/60 dark:border-white/10">{banner}</div>
+      ) : null}
 
-      <div className="grid gap-7 p-6 pt-8 lg:grid-cols-[1.25fr_0.75fr] lg:p-8 lg:pt-10">
+      <div className="grid gap-6 p-5 lg:grid-cols-[1.08fr_0.92fr] lg:p-7">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="inline-flex items-center gap-2 rounded-full bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm">
-              <Sparkles aria-hidden="true" className="h-4 w-4" />
+            <p className="inline-flex items-center gap-1.5 rounded-lg bg-[#F17837]/15 px-3 py-1.5 text-xs font-semibold text-primary dark:text-[#FF9E66]">
+              <FileCheck2 aria-hidden="true" className="h-3.5 w-3.5" />
               {eyebrow}
             </p>
             {badge}
             {confidence ? (
-              <Badge className="bg-card/90" variant="outline">
+              <Badge className="bg-card" variant="outline">
                 {confidence}
               </Badge>
             ) : null}
           </div>
-          <h2 className="mt-5 max-w-3xl text-3xl font-semibold leading-tight tracking-[-0.025em] text-foreground md:text-4xl">
+          <h2 className="mt-4 max-w-3xl text-2xl font-semibold leading-tight tracking-tight text-card-foreground md:text-3xl">
             {title}
           </h2>
-          <div className="mt-6 flex gap-3 rounded-2xl border border-border/70 bg-muted/45 p-4">
+          <div className="mt-4 flex gap-3 rounded-2xl border border-border bg-muted/40 p-3.5 dark:border-white/[0.08] dark:bg-[#192022]">
             <CheckCircle2
               aria-hidden="true"
               className="mt-0.5 h-5 w-5 shrink-0 text-success"
             />
             <div>
-              <p className="text-sm font-semibold">
+              <p className="text-sm font-semibold text-card-foreground">
                 เหตุผลที่ระบบเลือกคำตอบนี้
               </p>
-              <p className="mt-1 text-base leading-7 text-foreground/80">
+              <p className="mt-1 text-sm leading-6 text-foreground/85">
                 {reason}
               </p>
             </div>
@@ -96,7 +94,7 @@ export function DecisionStory({
         </div>
 
         <div>
-          <p className="text-sm font-semibold text-foreground">
+          <p className="text-sm font-semibold text-card-foreground">
             ตัวเลขที่ยืนยันคำตอบ
           </p>
           <dl className="mt-3 grid gap-2">
@@ -104,10 +102,10 @@ export function DecisionStory({
               <div
                 key={item.label}
                 className={cn(
-                  "flex items-start justify-between gap-4 rounded-xl border px-4 py-3",
+                  "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl border px-3.5 py-2.5",
                   index === 0
-                    ? "border-primary/25 bg-primary/[0.07]"
-                    : "border-border/60 bg-muted/40",
+                    ? "border-[#F17837]/35 bg-[#F17837]/[0.08]"
+                    : "border-border/60 bg-muted/40 dark:border-white/[0.08] dark:bg-[#192022]",
                 )}
               >
                 <dt className="text-xs leading-5 text-muted-foreground">
@@ -115,8 +113,8 @@ export function DecisionStory({
                 </dt>
                 <dd
                   className={cn(
-                    "text-right font-semibold tabular-nums",
-                    index === 0 ? "text-lg text-primary" : "text-sm",
+                    "shrink-0 whitespace-nowrap text-right font-semibold tabular-nums",
+                    index === 0 ? "text-lg text-[#F17837]" : "text-sm text-card-foreground",
                   )}
                 >
                   {item.value}

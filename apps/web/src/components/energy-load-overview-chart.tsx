@@ -66,8 +66,8 @@ export function EnergyLoadOverviewChart({
               contentStyle={{
                 background: "hsl(var(--popover))",
                 border: "1px solid hsl(var(--border))",
-                borderRadius: "0.8rem",
-                boxShadow: "0 14px 35px rgb(15 23 42 / 0.12)",
+                borderRadius: "0.5rem",
+                color: "hsl(var(--popover-foreground))",
               }}
               formatter={(value) => [
                 `${format(Number(value))} kW`,

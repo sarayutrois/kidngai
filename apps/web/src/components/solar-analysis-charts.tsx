@@ -47,6 +47,18 @@ export type SolarSizingChartDatum = {
   annualNetBenefitThb: number;
 };
 
+const bioforgeTooltipStyle = {
+  backgroundColor: "hsl(var(--popover))",
+  border: "1px solid hsl(var(--border))",
+  borderRadius: "0.5rem",
+  color: "hsl(var(--popover-foreground))",
+};
+
+const bioforgeTickStyle = {
+  fontSize: 11,
+  fill: "hsl(var(--muted-foreground))",
+};
+
 export function SolarAnalysisCharts({
   intervals,
   monthlyGeneration,
@@ -65,25 +77,28 @@ export function SolarAnalysisCharts({
       <ChartPanel title="การใช้ไฟและพลังงานจาก Solar">
         <ResponsiveContainer width="100%" height={260}>
           <ComposedChart data={intervals}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={3} />
-            <YAxis width={72} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="label" tick={bioforgeTickStyle} tickLine={false} interval={3} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={72} />
             <Tooltip
+              contentStyle={bioforgeTooltipStyle}
               formatter={(value) => `${formatNumber(Number(value))} kWh`}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
             />
             <Legend />
             <Area
               type="monotone"
               dataKey="loadKwh"
               name="การใช้ไฟ"
-              fill="#bfdbfe"
-              stroke="#2563eb"
+              fill="#97A0A3"
+              fillOpacity={0.2}
+              stroke="#97A0A3"
             />
             <Line
               type="monotone"
               dataKey="solarKwh"
               name="Solar"
-              stroke="#d97706"
+              stroke="#F17837"
               strokeWidth={2}
               dot={false}
             />
@@ -94,23 +109,25 @@ export function SolarAnalysisCharts({
       <ChartPanel title="ไฟฟ้าจากโครงข่ายและไฟฟ้าที่ส่งกลับเข้าสู่ระบบ">
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={intervals}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={3} />
-            <YAxis width={72} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="label" tick={bioforgeTickStyle} tickLine={false} interval={3} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={72} />
             <Tooltip
+              contentStyle={bioforgeTooltipStyle}
               formatter={(value) => `${formatNumber(Number(value))} kWh`}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
             />
             <Legend />
             <Bar
               dataKey="gridImportKwh"
               name="ไฟฟ้าจากโครงข่าย"
-              fill="#0f766e"
+              fill="#97A0A3"
               radius={[3, 3, 0, 0]}
             />
             <Bar
               dataKey="gridExportKwh"
               name="ไฟฟ้าที่ส่งกลับเข้าสู่ระบบ"
-              fill="#f59e0b"
+              fill="#F17837"
               radius={[3, 3, 0, 0]}
             />
           </BarChart>
@@ -120,16 +137,18 @@ export function SolarAnalysisCharts({
       <ChartPanel title="พลังงาน Solar รายเดือน">
         <ResponsiveContainer width="100%" height={240}>
           <BarChart data={monthlyGeneration}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-            <YAxis width={72} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="month" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={72} />
             <Tooltip
+              contentStyle={bioforgeTooltipStyle}
               formatter={(value) => `${formatNumber(Number(value))} kWh`}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
             />
             <Bar
               dataKey="generationKwh"
               name="kWh"
-              fill="#ca8a04"
+              fill="#F17837"
               radius={[4, 4, 0, 0]}
             />
           </BarChart>
@@ -139,16 +158,18 @@ export function SolarAnalysisCharts({
       <ChartPanel title="ไฟฟ้า Solar ที่ใช้ภายในและไฟฟ้าที่ส่งกลับเข้าสู่ระบบ">
         <ResponsiveContainer width="100%" height={240}>
           <BarChart data={selfConsumption}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-            <YAxis width={72} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="name" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={72} />
             <Tooltip
+              contentStyle={bioforgeTooltipStyle}
               formatter={(value) => `${formatNumber(Number(value))} kWh`}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
             />
             <Bar
               dataKey="kwh"
               name="kWh"
-              fill="#16a34a"
+              fill="#3FB5A5"
               radius={[4, 4, 0, 0]}
             />
           </BarChart>
@@ -158,24 +179,26 @@ export function SolarAnalysisCharts({
       <ChartPanel title="กระแสเงินสดรายปี">
         <ResponsiveContainer width="100%" height={250}>
           <ComposedChart data={cashFlows}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="year" tick={{ fontSize: 11 }} />
-            <YAxis width={82} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="year" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={82} />
             <Tooltip
+              contentStyle={bioforgeTooltipStyle}
               formatter={(value) => `${formatNumber(Number(value))} บาท`}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
             />
             <Legend />
             <Bar
               dataKey="netCashFlowThb"
               name="กระแสเงินสด"
-              fill="#2563eb"
+              fill="#F17837"
               radius={[3, 3, 0, 0]}
             />
             <Line
               type="monotone"
               dataKey="cumulativeCashFlowThb"
               name="สะสม"
-              stroke="#dc2626"
+              stroke="#3FB5A5"
               strokeWidth={2}
               dot={false}
             />
@@ -186,18 +209,22 @@ export function SolarAnalysisCharts({
       <ChartPanel title="มูลค่าปัจจุบันสุทธิและระยะเวลาคืนทุนตามขนาดระบบ">
         <ResponsiveContainer width="100%" height={250}>
           <LineChart data={sizing}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="systemSizeKwp" tick={{ fontSize: 11 }} />
-            <YAxis yAxisId="left" width={82} />
-            <YAxis yAxisId="right" orientation="right" width={72} />
-            <Tooltip formatter={(value) => formatNumber(Number(value))} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="systemSizeKwp" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} yAxisId="left" tick={bioforgeTickStyle} tickLine={false} width={82} />
+            <YAxis axisLine={false} yAxisId="right" orientation="right" tick={bioforgeTickStyle} tickLine={false} width={72} />
+            <Tooltip
+              contentStyle={bioforgeTooltipStyle}
+              formatter={(value) => formatNumber(Number(value))}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
+            />
             <Legend />
             <Line
               yAxisId="left"
               type="monotone"
               dataKey="npvThb"
               name="NPV"
-              stroke="#0f766e"
+              stroke="#3FB5A5"
               strokeWidth={2}
             />
             <Line
@@ -205,7 +232,7 @@ export function SolarAnalysisCharts({
               type="monotone"
               dataKey="paybackYears"
               name="ระยะเวลาคืนทุน"
-              stroke="#d97706"
+              stroke="#F17837"
               strokeWidth={2}
             />
           </LineChart>
@@ -223,8 +250,8 @@ function ChartPanel({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-md border border-border bg-card p-4">
-      <h3 className="text-sm font-semibold">{title}</h3>
+    <div className="rounded-xl border border-border bg-card p-4 dark:border-white/10">
+      <h3 className="text-sm font-semibold text-card-foreground">{title}</h3>
       <div className="mt-3">{children}</div>
     </div>
   );

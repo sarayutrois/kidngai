@@ -1,84 +1,72 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Clock, FileText, Sun } from "lucide-react";
+import { MotionConfig, motion } from "framer-motion";
+import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const steps = [
   {
-    number: "1",
-    numColor: "bg-[#F97316] text-white",
+    number: "01",
     title: "ตรวจค่าไฟปัจจุบัน",
-    description: "ดูว่าค่าไฟของคุณมาจากอะไร",
-    icon: FileText,
-    iconColor: "text-amber-600 bg-amber-500/10",
+    description: "ระบุรายการเครื่องใช้ไฟฟ้าหรือบิลย้อนหลังเพื่อดูโครงสร้างโหลดจริง",
     href: "/analysis/load-data",
   },
   {
-    number: "2",
-    numColor: "bg-[#0284C7] text-white",
+    number: "02",
     title: "เปรียบเทียบ TOU",
-    description: "ดูว่าการเปลี่ยนช่วงเวลาใช้ไฟช่วยประหยัดได้หรือไม่",
-    icon: Clock,
-    iconColor: "text-sky-600 bg-sky-500/10",
+    description: "เช็กความคุ้มค่าของการเปลี่ยนมิเตอร์และการย้ายโหลดไปช่วง Off-Peak",
     href: "/analysis/scenarios",
   },
   {
-    number: "3",
-    numColor: "bg-[#16A34A] text-white",
+    number: "03",
     title: "ประเมิน Solar",
-    description: "ดูขนาดระบบและระยะคืนทุนเบื้องต้น",
-    icon: Sun,
-    iconColor: "text-emerald-600 bg-emerald-500/10",
+    description: "คำนวณขนาดระบบ On-grid ที่พอดีกับหลังคาและระยะเวลาคืนทุน",
     href: "/analysis/solar",
   },
 ];
 
 export function WorkflowSteps({ className }: { className?: string }) {
   return (
-    <div
-      aria-label="ขั้นตอนการทำงาน 3 ขั้น"
-      className={cn(
-        "grid gap-4 md:grid-cols-[1fr_auto_1fr_auto_1fr] items-center",
-        className,
-      )}
-    >
-      {steps.map((step, index) => (
-        <div key={step.number} className="contents">
-          <Link
-            href={step.href}
-            className="group flex items-start gap-4 rounded-2xl border border-border/80 bg-card p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-primary"
+    <MotionConfig reducedMotion="user">
+      <div
+        aria-label="ขั้นตอนการทำงาน 3 ขั้น"
+        className={cn("grid gap-6 md:grid-cols-3 md:gap-8", className)}
+      >
+        {steps.map((step, index) => (
+          <motion.div
+            key={step.number}
+            initial={{ opacity: 0, y: 24, scale: 0.94 }}
+            whileInView={{ opacity: 1, y: 0, scale: 1 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{
+              type: "spring",
+              stiffness: 290,
+              damping: 22,
+              delay: index * 0.09,
+            }}
+            whileHover={{ y: -4, scale: 1.01 }}
           >
-            <span
-              className={cn(
-                "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base font-bold shadow-sm",
-                step.numColor,
-              )}
+            <Link
+              href={step.href}
+              className="group flex h-full flex-col justify-between rounded-[24px] border border-border/80 bg-card/75 p-6 shadow-md backdrop-blur-xl transition-colors hover:border-primary/60 focus:outline-none focus:ring-2 focus:ring-ring dark:border-white/[0.1] dark:bg-[#172028]/75 dark:hover:border-[#F17837]/60"
             >
-              {step.number}
-            </span>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <span className={cn("p-1 rounded-lg", step.iconColor)}>
-                  <step.icon className="h-4 w-4" />
+              <div>
+                <span className="inline-flex items-center rounded-lg border border-border bg-muted px-2.5 py-0.5 font-mono text-xs font-medium tracking-widest text-muted-foreground transition-colors group-hover:border-[#F17837]/40 group-hover:text-primary dark:border-white/10 dark:bg-[#10171D]">
+                  {step.number}
                 </span>
-                <h3 className="font-bold text-foreground text-base tracking-tight group-hover:text-primary transition">
-                  {step.title}
+                <h3 className="mt-4 flex items-center justify-between text-lg font-semibold tracking-tight text-card-foreground">
+                  <span>{step.title}</span>
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
                 </h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {step.description}
+                </p>
               </div>
-              <p className="mt-1.5 text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                {step.description}
-              </p>
-            </div>
-          </Link>
-
-          {index < steps.length - 1 ? (
-            <div className="hidden md:flex justify-center text-primary/60">
-              <ArrowRight className="h-6 w-6" />
-            </div>
-          ) : null}
-        </div>
-      ))}
-    </div>
+            </Link>
+          </motion.div>
+        ))}
+      </div>
+    </MotionConfig>
   );
 }

@@ -3,10 +3,11 @@ import { cn } from "@/lib/utils";
 
 const variants = {
   default:
-    "bg-primary text-primary-foreground shadow-sm hover:-translate-y-0.5 hover:bg-primary/92 hover:shadow-md active:translate-y-0",
+    "bg-primary text-primary-foreground hover:bg-[#FF8847] dark:bg-[#F17837] dark:hover:bg-[#FF8847]",
   outline:
-    "border border-border bg-card/90 text-foreground hover:-translate-y-0.5 hover:border-foreground/20 hover:bg-card hover:shadow-sm active:translate-y-0",
-  ghost: "text-foreground hover:bg-muted",
+    "border border-border bg-card text-foreground hover:border-foreground/25 hover:bg-muted/50 dark:border-white/15 dark:bg-white/[0.07] dark:hover:border-white/25 dark:hover:bg-white/[0.12]",
+  ghost:
+    "text-muted-foreground hover:bg-muted/70 hover:text-foreground dark:hover:bg-white/[0.08]",
 };
 
 const sizes = {

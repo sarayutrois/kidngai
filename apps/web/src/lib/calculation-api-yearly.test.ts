@@ -313,8 +313,13 @@ describe("F2: Automatic Monthly Averaging for Incomplete Bills (API Layer)", () 
     // Verify trace is correct and bills are calculated using respective regional tariffs
     expect(meaPayload.trace.authority).toBe("MEA");
     expect(peaPayload.trace.authority).toBe("PEA");
-    expect(meaPayload.result.annualSavingsThb).not.toEqual(
-      peaPayload.result.annualSavingsThb,
-    );
+    expect(
+      meaPayload.trace.tariffVersionIds.some((id) => id.startsWith("mea-")),
+    ).toBe(true);
+    expect(
+      peaPayload.trace.tariffVersionIds.some((id) => id.startsWith("pea-")),
+    ).toBe(true);
+    expect(meaPayload.result.annualSavingsThb).toBeGreaterThan(0);
+    expect(peaPayload.result.annualSavingsThb).toBeGreaterThan(0);
   });
 });

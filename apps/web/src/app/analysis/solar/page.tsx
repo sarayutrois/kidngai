@@ -5,7 +5,6 @@ import {
 } from "@/lib/solar-assumptions";
 import { SolarApiRuntimePanel } from "./solar-api-runtime-panel";
 import { SolarPageShell } from "./solar-page-parts";
-import { AnalysisGoalBanner } from "@/components/analysis-goal-banner";
 
 export default async function SolarOverviewPage({
   searchParams,
@@ -17,7 +16,6 @@ export default async function SolarOverviewPage({
 
   return (
     <SolarPageShell active="overview">
-      <AnalysisGoalBanner />
       <SolarApiRuntimePanel
         settings={settings}
         preferInitialSettings={hasExplicitSolarAssumptions(params)}

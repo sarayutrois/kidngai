@@ -21,7 +21,7 @@ export function EnergyPanel({
   return (
     <section
       className={cn(
-        "energy-panel relative min-w-0 overflow-hidden rounded-[1.35rem] border p-5 md:p-6",
+        "energy-panel relative min-w-0 overflow-hidden rounded-xl border p-5 md:p-6",
         panelTones[tone],
         className,
       )}
@@ -46,17 +46,17 @@ export function EnergyMetric({
   return (
     <article
       className={cn(
-        "energy-metric group relative min-w-0 overflow-hidden rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5",
+        "energy-metric group relative min-w-0 overflow-hidden rounded-xl border p-4 transition duration-150",
         panelTones[tone],
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-background/80 text-primary shadow-sm ring-1 ring-border/70">
-          <Icon aria-hidden="true" className="h-[1.125rem] w-[1.125rem]" />
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-muted-foreground transition group-hover:text-primary">
+          <Icon aria-hidden="true" className="h-4 w-4" />
         </span>
       </div>
-      <p className="mt-4 break-words text-[1.35rem] font-semibold tracking-[-0.025em] text-foreground">
+      <p className="mt-3 break-words text-2xl font-semibold tracking-[-0.025em] text-foreground">
         {value}
       </p>
       <p className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</p>
@@ -80,20 +80,20 @@ export function EnergyAction({
   return (
     <Link
       className={cn(
-        "group flex min-w-0 items-start gap-3 rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-panel focus:outline-none focus:ring-2 focus:ring-ring",
+        "group flex min-w-0 items-start gap-3 rounded-xl border p-4 transition duration-150 hover:border-foreground/20 hover:bg-muted/30 focus:outline-none focus:ring-2 focus:ring-ring",
         panelTones[tone],
       )}
       href={href}
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-background/85 text-primary shadow-sm ring-1 ring-border/60">
-        <Icon aria-hidden="true" className="h-5 w-5" />
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-muted/40 text-muted-foreground transition group-hover:border-primary/30 group-hover:text-primary">
+        <Icon aria-hidden="true" className="h-4 w-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center justify-between gap-2 font-semibold">
+        <span className="flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
           {label}
           <ArrowUpRight
             aria-hidden="true"
-            className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-foreground"
+            className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground"
           />
         </span>
         <span className="mt-1 block text-xs leading-5 text-muted-foreground">
@@ -119,11 +119,11 @@ export function EnergySectionHeading({
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         {eyebrow ? (
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+          <p className="text-xs font-medium text-muted-foreground">
             {eyebrow}
           </p>
         ) : null}
-        <h2 className="mt-1 text-xl font-semibold tracking-[-0.025em] md:text-2xl">
+        <h2 className="mt-1 text-xl font-semibold tracking-[-0.02em] md:text-2xl">
           {title}
         </h2>
         {description ? (

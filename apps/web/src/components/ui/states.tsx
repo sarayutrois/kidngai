@@ -48,14 +48,14 @@ export function MetricCard({
   icon?: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
+    <section className="rounded-xl border border-border bg-card p-4 shadow-sm dark:border-white/10 dark:shadow-none">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs font-semibold text-muted-foreground">{label}</p>
         {icon ? <span className="text-primary">{icon}</span> : null}
       </div>
-      <p className="mt-2 text-xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-2 text-xl font-semibold tracking-tight tabular-nums text-card-foreground">{value}</p>
       {detail ? (
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</p>
       ) : null}
     </section>
   );

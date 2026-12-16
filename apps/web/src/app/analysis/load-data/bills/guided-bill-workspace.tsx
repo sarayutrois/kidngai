@@ -42,7 +42,6 @@ import {
   type EditableBillRow,
 } from "./use-bill-workspace";
 import { completedBillInputs } from "./bill-workspace-state";
-import { AiScannerButton } from "./ai-scanner-button";
 import { LocalDataBackupControls } from "@/components/local-data-backup-controls";
 import {
   analysisGoalCopy,
@@ -88,7 +87,6 @@ export function GuidedBillWorkspace({
     exportWorkspace,
     exportWorkspaceCsv,
     importWorkspace,
-    upsertRow,
     activeProject,
     cloudStatus,
     cloudMessage,
@@ -102,7 +100,10 @@ export function GuidedBillWorkspace({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const bills = useMemo(() => rows.map(toBillInput), [rows]);
+  const bills = useMemo(
+    () => rows.map((row) => toBillInput(row, audience)),
+    [audience, rows],
+  );
   const validation = useMemo(() => validateMonthlyBills(bills), [bills]);
   const completedBills = useMemo(
     () => completedBillInputs(validation.bills),
@@ -216,19 +217,21 @@ export function GuidedBillWorkspace({
   }
 
   return (
-    <div className="mt-6 grid gap-5">
-      <Card className="energy-panel-load shadow-panel">
-        <CardHeader>
+    <div className="mt-6 grid gap-5 lg:grid-cols-[1.45fr_0.55fr] lg:items-start">
+      {/* Left Panel: Architectural Bill Editor */}
+      <div className="grid gap-5 min-w-0">
+      <Card className="energy-panel-load shadow-panel rounded-[24px]">
+        <CardHeader className="border-b border-border/70 pb-4 dark:border-white/[0.08]">
           <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
             <div>
-              <CardTitle className="flex items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-xl">
                 <ReceiptText
                   aria-hidden="true"
                   className="h-5 w-5 text-primary"
                 />
                 กรอกบิลค่าไฟ
               </CardTitle>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                 ใส่เดือน, kWh และค่าไฟรวมก่อนก็พอ
                 ช่องอื่นใช้ช่วยจำแนกข้อมูลให้รายงานอ่านง่ายขึ้น
               </p>
@@ -238,14 +241,14 @@ export function GuidedBillWorkspace({
                 {saveStatus}
               </Badge>
               <button
-                className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+                className="inline-flex h-9 items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring dark:border-white/15 dark:bg-white/[0.06] dark:hover:bg-white/[0.1]"
                 onClick={loadExample}
                 type="button"
               >
                 ทดลองด้วยข้อมูลตัวอย่าง
               </button>
               <details className="relative">
-                <summary className="inline-flex h-9 cursor-pointer list-none items-center justify-center rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring">
+                <summary className="inline-flex h-9 cursor-pointer list-none items-center justify-center rounded-xl border border-border bg-card px-3 text-xs font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring dark:border-white/15 dark:bg-white/[0.06] dark:hover:bg-white/[0.1]">
                   นำเข้า ส่งออก และเครื่องมือ
                 </summary>
                 <div className="absolute right-0 top-11 z-20 flex min-w-64 flex-col gap-2 rounded-xl border border-border bg-popover p-3 shadow-float">
@@ -273,18 +276,6 @@ export function GuidedBillWorkspace({
                     <Upload aria-hidden="true" className="h-4 w-4" />
                     นำเข้า JSON/CSV
                   </button>
-                  <AiScannerButton
-                    onScanSuccess={(bill) => {
-                      upsertRow({
-                        month: bill.month,
-                        energyKwh: String(bill.energyKwh),
-                        totalCostThb: String(bill.totalCostThb),
-                        ...(bill.authority && {
-                          authority: bill.authority as "PEA" | "MEA",
-                        }),
-                      });
-                    }}
-                  />
                   <LocalDataBackupControls />
                   <input
                     accept="application/json,text/csv,.json,.csv"
@@ -371,16 +362,16 @@ export function GuidedBillWorkspace({
               </div>
             </div>
           ) : null}
-          <div className="overflow-x-auto rounded-md border border-border">
-            <table className="w-full min-w-[900px] border-collapse text-left text-sm">
-              <thead className="bg-muted text-muted-foreground">
+          <div className="overflow-x-auto rounded-2xl border border-border/80 bg-muted/20 dark:border-white/[0.08] dark:bg-[#192022]">
+            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+              <thead className="border-b border-border/70 bg-muted/40 text-xs text-muted-foreground dark:border-white/[0.08] dark:bg-white/[0.03]">
                 <tr>
-                  <th className="px-3 py-2.5 font-medium">เดือน (ปปปป-ดด)</th>
-                  <th className="px-3 py-2.5 font-medium">หน่วยไฟ (kWh)</th>
-                  <th className="px-3 py-2.5 font-medium">ค่าไฟรวม (บาท)</th>
-                  <th className="px-3 py-2.5 font-medium">การไฟฟ้า</th>
-                  <th className="px-3 py-2.5 font-medium">ประเภทมิเตอร์</th>
-                  <th className="px-3 py-2.5 font-medium">จัดการ</th>
+                  <th className="px-3.5 py-3 font-medium">เดือน (ปปปป-ดด)</th>
+                  <th className="px-3.5 py-3 font-medium">หน่วยไฟ (kWh)</th>
+                  <th className="px-3.5 py-3 font-medium">ค่าไฟรวม (บาท)</th>
+                  <th className="px-3.5 py-3 font-medium">การไฟฟ้า</th>
+                  <th className="px-3.5 py-3 font-medium">ประเภทมิเตอร์</th>
+                  <th className="px-3.5 py-3 font-medium">จัดการ</th>
                 </tr>
               </thead>
               <tbody>
@@ -433,7 +424,7 @@ export function GuidedBillWorkspace({
                         <input
                           aria-label={`เดือนของบิลรายการที่ ${rowIndex + 1}`}
                           aria-invalid={Boolean(monthError)}
-                          className={`h-10 w-full rounded-md border px-3 ${monthError ? "border-destructive bg-destructive/5" : "border-input"}`}
+                          className={`h-10 w-full rounded-xl border bg-background px-3 tabular-nums dark:bg-[#252C2E] ${monthError ? "border-destructive bg-destructive/5" : "border-input dark:border-white/12"}`}
                           min="2020-01"
                           max="2030-12"
                           onChange={(event) =>
@@ -455,7 +446,7 @@ export function GuidedBillWorkspace({
                         <input
                           aria-label={`หน่วยไฟ kWh ของบิลรายการที่ ${rowIndex + 1}`}
                           aria-invalid={Boolean(energyError)}
-                          className={`h-10 w-full rounded-md border px-3 ${energyError ? "border-destructive bg-destructive/5" : "border-input"}`}
+                          className={`h-10 w-full rounded-xl border bg-background px-3 tabular-nums dark:bg-[#252C2E] ${energyError ? "border-destructive bg-destructive/5" : "border-input dark:border-white/12"}`}
                           inputMode="decimal"
                           min="0"
                           onChange={(event) =>
@@ -483,7 +474,7 @@ export function GuidedBillWorkspace({
                         <input
                           aria-label={`ค่าไฟรวมของบิลรายการที่ ${rowIndex + 1}`}
                           aria-invalid={Boolean(costError)}
-                          className={`h-10 w-full rounded-md border px-3 ${costError ? "border-destructive bg-destructive/5" : "border-input"}`}
+                          className={`h-10 w-full rounded-xl border bg-background px-3 tabular-nums dark:bg-[#252C2E] ${costError ? "border-destructive bg-destructive/5" : "border-input dark:border-white/12"}`}
                           inputMode="decimal"
                           min="0"
                           onChange={(event) =>
@@ -519,7 +510,7 @@ export function GuidedBillWorkspace({
                       <td className="px-3 py-2.5 align-top">
                         <select
                           aria-label={`การไฟฟ้าของบิลรายการที่ ${rowIndex + 1}`}
-                          className="h-10 w-full rounded-md border border-input px-3"
+                          className="h-10 w-full rounded-xl border border-input bg-background px-3 dark:border-white/12 dark:bg-[#252C2E]"
                           onChange={(event) =>
                             updateRow(row.id, {
                               authority: event.target
@@ -535,7 +526,7 @@ export function GuidedBillWorkspace({
                       <td className="px-3 py-2.5 align-top">
                         <select
                           aria-label={`ประเภทมิเตอร์ของบิลรายการที่ ${rowIndex + 1}`}
-                          className="h-10 w-full rounded-md border border-input px-3"
+                          className="h-10 w-full rounded-xl border border-input bg-background px-3 dark:border-white/12 dark:bg-[#252C2E]"
                           onChange={(event) =>
                             updateRow(row.id, {
                               meterMode: event.target
@@ -568,38 +559,38 @@ export function GuidedBillWorkspace({
           </div>
 
           <button
-            className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+            className="inline-flex h-10 w-fit items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring dark:border-white/15 dark:bg-white/[0.06] dark:hover:bg-white/[0.12]"
             onClick={addRow}
             type="button"
           >
-            <Plus aria-hidden="true" className="h-4 w-4" />
+            <Plus aria-hidden="true" className="h-4 w-4 text-primary" />
             เพิ่มเดือน
           </button>
         </CardContent>
       </Card>
 
       {mode === "empty" ? (
-        <Card className="border-dashed">
-          <CardContent className="py-8 text-center">
+        <Card className="border-dashed rounded-[24px]">
+          <CardContent className="py-10 text-center">
             <ReceiptText
               aria-hidden="true"
-              className="mx-auto h-8 w-8 text-muted-foreground"
+              className="mx-auto h-8 w-8 text-primary"
             />
             <h2 className="mt-3 text-lg font-semibold">ยังไม่มีข้อมูลค่าไฟ</h2>
-            <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            <p className="mx-auto mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">
               เพิ่มบิลอย่างน้อย 1 เดือนเพื่อดูภาพรวมเบื้องต้น
               และแนะนำให้ใช้ข้อมูล 6–12 เดือนเพื่อการวิเคราะห์ที่น่าเชื่อถือขึ้น
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <button
-                className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+                className="inline-flex h-10 items-center justify-center rounded-xl bg-[#F17837] px-5 text-sm font-semibold text-white hover:bg-[#FF8847]"
                 onClick={addRow}
                 type="button"
               >
                 เริ่มกรอกข้อมูลของฉัน
               </button>
               <button
-                className="inline-flex h-10 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
+                className="inline-flex h-10 items-center justify-center rounded-xl border border-border bg-card px-4 text-sm font-medium hover:bg-muted dark:border-white/15 dark:bg-white/[0.06]"
                 onClick={loadExample}
                 type="button"
               >
@@ -611,20 +602,20 @@ export function GuidedBillWorkspace({
       ) : null}
 
       {mode === "sample" ? (
-        <div className="rounded-md border border-warning bg-warning/10 p-4 text-sm">
+        <div className="rounded-2xl border border-warning/50 bg-warning/10 p-4 text-sm">
           <p className="font-semibold">
             ข้อมูลตัวอย่างบ้าน — ตัวเลขเหล่านี้ยังไม่ใช่ข้อมูลค่าไฟของคุณ
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button
-              className="rounded-md border border-border bg-card px-3 py-2 font-medium hover:bg-muted"
+              className="rounded-xl border border-border bg-card px-3 py-2 font-medium hover:bg-muted dark:border-white/15 dark:bg-white/[0.06]"
               onClick={resetWorkspace}
               type="button"
             >
               ล้างข้อมูลตัวอย่าง
             </button>
             <button
-              className="rounded-md bg-primary px-3 py-2 font-medium text-primary-foreground hover:bg-primary/90"
+              className="rounded-xl bg-[#F17837] px-3.5 py-2 font-semibold text-white hover:bg-[#FF8847]"
               onClick={startUserEntry}
               type="button"
             >
@@ -635,10 +626,10 @@ export function GuidedBillWorkspace({
       ) : null}
 
       {rows.length > 0 && validation.issues.length > 0 ? (
-        <Card className="border-warning">
+        <Card className="border-warning rounded-[24px]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <AlertTriangle aria-hidden="true" className="h-5 w-5" />
+              <AlertTriangle aria-hidden="true" className="h-5 w-5 text-warning" />
               จุดที่ควรตรวจ
             </CardTitle>
           </CardHeader>
@@ -654,207 +645,145 @@ export function GuidedBillWorkspace({
         </Card>
       ) : null}
 
-      <div className="grid gap-3 md:grid-cols-5">
-        <Metric label="จำนวนเดือน" value={`${summary.monthCount}`} />
-        <Metric
-          label="หน่วยรวม"
-          value={hasBillData ? `${formatNumber(summary.totalKwh)} kWh` : "—"}
-        />
-        <Metric
-          label="ค่าไฟรวม"
-          value={
-            hasBillData ? `${formatNumber(summary.totalCostThb)} บาท` : "—"
-          }
-        />
-        <Metric
-          label="เฉลี่ยต่อเดือน"
-          value={
-            hasBillData
-              ? `${formatNumber(summary.totalCostThb / summary.monthCount)} บาท`
-              : "—"
-          }
-        />
-        <Metric
-          label="คุณภาพข้อมูล"
-          value={
-            mode === "sample"
-              ? "ข้อมูลตัวอย่าง"
-              : hasBillData
-                ? `${dataQuality.labelTh} (${dataQuality.score})`
-                : "ยังประเมินไม่ได้"
-          }
-        />
-      </div>
-
       {hasBillData ? (
-        <Card className="energy-panel-load shadow-panel">
-          <CardHeader className="pb-3">
+        <Card className="energy-panel-neutral rounded-[24px] shadow-panel">
+          <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Zap aria-hidden="true" className="h-4 w-4 text-primary" />
-                ความพร้อมของข้อมูลสำหรับวิเคราะห์ต่อ
-              </CardTitle>
-              <Badge
-                variant={completedBills.length >= 12 ? "success" : "outline"}
-              >
-                {completedBills.length >= 12
-                  ? "ข้อมูลครบ 12 เดือน"
-                  : `มีบิล ${completedBills.length} เดือน`}
-              </Badge>
+              <CardTitle>คำแนะนำตามเป้าหมาย</CardTitle>
+              <Badge variant="outline">{analysisGoalCopy[goal].label}</Badge>
             </div>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {goalGuidance.focus}
+            </p>
           </CardHeader>
-          <CardContent className="grid gap-3 pt-0">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-border bg-background p-3.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold">1. การเปรียบเทียบ TOU</p>
-                  <Badge variant="outline">พร้อมประเมินเบื้องต้น</Badge>
+          <CardContent className="grid gap-3">
+            {recommendations.map((item, index) => (
+              <div
+                key={index}
+                className="rounded-xl border border-border p-4 dark:border-white/10 dark:bg-[#192022]"
+              >
+                <div className="mb-2 flex flex-wrap gap-2">
+                  <Badge variant={item.tone}>{item.badge}</Badge>
                 </div>
-                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  ระบบจะใช้ค่าเฉลี่ยรายเดือนร่วมกับรูปแบบการใช้ไฟมาตรฐาน
-                  หากต้องการผลแม่นยำยิ่งขึ้น
-                  แนะนำให้สร้างรูปแบบการใช้ไฟเพื่อแยกช่วง Peak และ Off-Peak
+                <p className="font-semibold">{item.title}</p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  {item.description}
                 </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Link
-                    href={scenarioHref}
-                    className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-                  >
-                    ไปเปรียบเทียบ TOU{" "}
-                    <ArrowRight aria-hidden="true" className="h-3 w-3" />
-                  </Link>
-                  <Link
-                    href="/analysis/load-data/appliances"
-                    className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
-                  >
-                    สร้างรูปแบบการใช้ไฟเพิ่ม
-                  </Link>
-                </div>
               </div>
-
-              <div className="rounded-lg border border-border bg-background p-3.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold">
-                    2. การประเมิน Solar (On-grid)
-                  </p>
-                  <Badge
-                    variant={
-                      completedBills.length >= 12 ? "success" : "outline"
-                    }
-                  >
-                    {completedBills.length >= 12
-                      ? "แม่นยำสูง (ครบปี)"
-                      : `ข้อมูล ${completedBills.length} เดือน`}
-                  </Badge>
-                </div>
-                <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
-                  {completedBills.length >= 12
-                    ? "มีข้อมูลครบ 12 เดือนแล้ว การคำนวณจะครอบคลุมฤดูกาลทั้งปีอย่างแม่นยำ"
-                    : `มีข้อมูล ${completedBills.length} เดือน สามารถประเมินขนาดและจุดคุ้มทุนเบื้องต้นได้ แนะนำเพิ่มให้ใกล้เคียง 12 เดือน`}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Link
-                    href={solarHref}
-                    className="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-                  >
-                    ไปประเมิน Solar{" "}
-                    <ArrowRight aria-hidden="true" className="h-3 w-3" />
-                  </Link>
-                </div>
-              </div>
-            </div>
+            ))}
           </CardContent>
         </Card>
       ) : null}
+      </div>
 
-      {hasBillData ? (
-        <div className="grid gap-4 lg:grid-cols-[1fr_0.95fr]">
-          <Card className="energy-panel-neutral shadow-panel">
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle>คำแนะนำตามเป้าหมาย</CardTitle>
-                <Badge variant="outline">{analysisGoalCopy[goal].label}</Badge>
-              </div>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                {goalGuidance.focus}
-              </p>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              {recommendations.map((item, index) => (
-                <div
-                  key={index}
-                  className="rounded-md border border-border p-4"
-                >
-                  <div className="mb-2 flex flex-wrap gap-2">
-                    <Badge variant={item.tone}>{item.badge}</Badge>
-                  </div>
-                  <p className="font-semibold">{item.title}</p>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {item.description}
-                  </p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+      {/* Right Obsidian Telemetry Summary Rail */}
+      <aside className="grid gap-4 rounded-[24px] border border-border bg-muted/35 p-5 sm:p-6 dark:border-white/[0.08] dark:bg-[#1B2224]">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold tracking-tight text-foreground">
+            สรุปข้อมูลบิล
+          </h3>
+          <Badge variant={completedBills.length >= 12 ? "success" : "outline"}>
+            {completedBills.length >= 12
+              ? "ครบ 12 เดือน"
+              : `${summary.monthCount} เดือน`}
+          </Badge>
+        </div>
 
-          <Card className="energy-panel-success shadow-panel">
-            <CardHeader>
-              <CardTitle>ไปต่อหลังกรอกบิล</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              {mode === "user" &&
-              validation.canSave &&
-              completedBills.length > 0 ? (
-                <button
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring"
-                  onClick={proceedToGoalAnalysis}
-                  type="button"
-                >
-                  บันทึกบิลแล้ว: {goalGuidance.primaryAction}
-                  <ArrowRight aria-hidden="true" className="h-4 w-4" />
-                </button>
-              ) : (
-                <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">
-                  กรอกเดือนและหน่วยไฟให้ครบอย่างน้อย 1 บิล แล้วจึงเปรียบเทียบกับ
-                  Load Profile ได้
-                </p>
-              )}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+          <Metric label="จำนวนเดือน" value={`${summary.monthCount}`} />
+          <Metric
+            label="หน่วยรวม"
+            value={hasBillData ? `${formatNumber(summary.totalKwh)} kWh` : "—"}
+          />
+          <Metric
+            label="ค่าไฟรวม"
+            value={
+              hasBillData ? `${formatNumber(summary.totalCostThb)} บาท` : "—"
+            }
+          />
+          <Metric
+            label="เฉลี่ยต่อเดือน"
+            value={
+              hasBillData
+                ? `${formatNumber(summary.totalCostThb / summary.monthCount)} บาท`
+                : "—"
+            }
+          />
+          <Metric
+            label="คุณภาพข้อมูล"
+            value={
+              mode === "sample"
+                ? "ข้อมูลตัวอย่าง"
+                : hasBillData
+                  ? `${dataQuality.labelTh} (${dataQuality.score})`
+                  : "ยังประเมินไม่ได้"
+            }
+          />
+        </div>
+
+        {hasBillData ? (
+          <div className="grid gap-3 border-t border-border/70 pt-4 dark:border-white/10">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <Zap aria-hidden="true" className="h-3.5 w-3.5 text-primary" />
+              ความพร้อมของข้อมูลสำหรับวิเคราะห์ต่อ
+            </p>
+            {mode === "user" &&
+            validation.canSave &&
+            completedBills.length > 0 ? (
               <button
-                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/92 focus:outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none disabled:opacity-50"
-                disabled={
-                  mode !== "user" ||
-                  !validation.canSave ||
-                  completedBills.length === 0
-                }
-                onClick={createLocalReport}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#F17837] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#FF8847] focus:outline-none focus:ring-2 focus:ring-ring"
+                onClick={proceedToGoalAnalysis}
                 type="button"
               >
-                <FileText aria-hidden="true" className="h-4 w-4" />
-                สร้างรายงานจากบิลนี้
+                บันทึกบิลแล้ว: {goalGuidance.primaryAction}
+                <ArrowRight aria-hidden="true" className="h-4 w-4" />
               </button>
-              <NextLink
-                href={scenarioHref}
-                label="เทียบ Normal / TOU"
-                description="ใช้ข้อมูลบิลที่บันทึกไว้เพื่อประเมินค่าไฟ TOU และการย้ายโหลดเบื้องต้น"
-              />
-              <NextLink
-                href={solarHref}
-                label="ลอง Solar"
-                description="ใช้ profile ที่เหมาะกับประเภทผู้ใช้ที่เลือกไว้ แล้วประเมินคืนทุนเบื้องต้น"
-              />
-              <NextLink
-                href={buildAnalysisStartHref(
-                  "/analysis/load-data/import",
-                  audience,
-                  "interval",
-                )}
-                label="มีไฟล์ละเอียดแล้ว"
-                description="อัปโหลด Load Profile เพื่อเพิ่มความแม่นยำของ TOU และ Solar"
-              />
-            </CardContent>
-          </Card>
-        </div>
-      ) : null}
+            ) : (
+              <p className="rounded-xl border border-dashed border-border p-3 text-xs text-muted-foreground dark:border-white/12">
+                กรอกเดือนและหน่วยไฟให้ครบอย่างน้อย 1 บิล แล้วจึงเปรียบเทียบกับ
+                Load Profile ได้
+              </p>
+            )}
+            <button
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring disabled:pointer-events-none disabled:opacity-50 dark:border-white/15 dark:bg-white/[0.06]"
+              disabled={
+                mode !== "user" ||
+                !validation.canSave ||
+                completedBills.length === 0
+              }
+              onClick={createLocalReport}
+              type="button"
+            >
+              <FileText aria-hidden="true" className="h-4 w-4 text-primary" />
+              สร้างรายงานจากบิลนี้
+            </button>
+            <NextLink
+              href={scenarioHref}
+              label="เทียบ Normal / TOU"
+              description="ใช้ข้อมูลบิลที่บันทึกไว้เพื่อประเมินค่าไฟ TOU และการย้ายโหลดเบื้องต้น"
+            />
+            <NextLink
+              href="/analysis/load-data/appliances"
+              label="สร้างรูปแบบการใช้ไฟเพิ่ม"
+              description="แยกช่วง Peak และ Off-Peak จากเครื่องใช้ไฟฟ้า"
+            />
+            <NextLink
+              href={solarHref}
+              label="ลอง Solar"
+              description="ใช้ profile ที่เหมาะกับประเภทผู้ใช้ที่เลือกไว้ แล้วประเมินคืนทุนเบื้องต้น"
+            />
+            <NextLink
+              href={buildAnalysisStartHref(
+                "/analysis/load-data/import",
+                audience,
+                "interval",
+              )}
+              label="มีไฟล์ละเอียดแล้ว"
+              description="อัปโหลด Load Profile เพื่อเพิ่มความแม่นยำของ TOU และ Solar"
+            />
+          </div>
+        ) : null}
+      </aside>
     </div>
   );
 }
@@ -870,14 +799,14 @@ function NextLink({
 }) {
   return (
     <Link
-      className="rounded-md border border-border p-4 transition hover:border-primary focus:outline-none focus:ring-2 focus:ring-ring"
+      className="rounded-xl border border-border bg-card p-3.5 transition hover:border-[#F17837] focus:outline-none focus:ring-2 focus:ring-ring dark:border-white/10 dark:bg-[#252C2E]"
       href={href}
     >
-      <span className="flex items-center justify-between gap-3 font-medium">
+      <span className="flex items-center justify-between gap-3 text-sm font-semibold">
         {label}
-        <ArrowRight aria-hidden="true" className="h-4 w-4 text-primary" />
+        <ArrowRight aria-hidden="true" className="h-4 w-4 text-[#F17837]" />
       </span>
-      <span className="mt-2 block text-sm leading-6 text-muted-foreground">
+      <span className="mt-1.5 block text-xs leading-5 text-muted-foreground">
         {description}
       </span>
     </Link>
@@ -886,9 +815,9 @@ function NextLink({
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-border bg-card p-4">
+    <div className="rounded-xl border border-border bg-card p-3.5 dark:border-white/10 dark:bg-[#252C2E]">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-2 text-xl font-semibold tracking-normal">{value}</p>
+      <p className="mt-1.5 text-lg font-semibold tracking-tight tabular-nums text-card-foreground">{value}</p>
     </div>
   );
 }

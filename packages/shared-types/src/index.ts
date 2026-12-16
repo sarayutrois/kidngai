@@ -185,6 +185,22 @@ export const ApplianceInputSchema = z.object({
   applianceKind: z.enum(["air_conditioner", "other"]).optional(),
   coolingCapacityBtu: z.number().int().positive().optional(),
   compressorType: z.enum(["inverter", "fixed_speed"]).optional(),
+  calculationMethod: z
+    .enum([
+      "basic",
+      "ac_efficiency",
+      "refrigerator_label",
+      "refrigerator_capacity",
+      "rice_cooker_dual",
+    ])
+    .optional(),
+  efficiencyRatio: z.number().positive().optional(),
+  annualEnergyKwh: z.number().positive().optional(),
+  capacityCuFt: z.number().positive().optional(),
+  cookPowerW: z.number().positive().optional(),
+  cookHoursPerDay: z.number().nonnegative().optional(),
+  warmPowerW: z.number().nonnegative().optional(),
+  warmHoursPerDay: z.number().nonnegative().optional(),
   powerSource: z.enum(["catalog", "nameplate", "manual"]).optional(),
   power: z.number().positive(),
   powerUnit: z.enum(["W", "kW"]),

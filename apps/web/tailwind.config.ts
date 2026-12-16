@@ -62,6 +62,11 @@ const config: Config = {
           solar: "hsl(var(--chart-solar))",
           peak: "hsl(var(--on-peak))",
           offPeak: "hsl(var(--off-peak))",
+          1: "#F17837",
+          2: "#3FB5A5",
+          3: "#EE9B36",
+          4: "#97A0A3",
+          5: "#E2E8F0",
         },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-bg))",
@@ -80,10 +85,8 @@ const config: Config = {
         sans: ["var(--font-sans)", "Arial", "sans-serif"],
       },
       boxShadow: {
-        panel:
-          "0 1px 2px rgb(15 23 42 / 0.05), 0 16px 45px rgb(15 23 42 / 0.07)",
-        float:
-          "0 8px 20px rgb(15 23 42 / 0.08), 0 24px 70px rgb(15 23 42 / 0.08)",
+        panel: "0 1px 2px rgb(28 25 23 / 0.04)",
+        float: "0 4px 16px rgb(28 25 23 / 0.08)",
       },
     },
   },

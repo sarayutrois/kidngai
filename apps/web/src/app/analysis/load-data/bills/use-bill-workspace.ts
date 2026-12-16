@@ -11,7 +11,9 @@ import { parseBillCsv } from "@/lib/csv-parser";
 import { exportToCsv } from "@thai-energy-planner/report-engine";
 import { downloadJsonFile, downloadTextFile } from "@/lib/file-download";
 import {
+  customerSegmentForAudience,
   getStoredWorkspaceMode,
+  nextBillMonth,
   sampleHomeBills,
 } from "./bill-workspace-state";
 import {
@@ -149,9 +151,20 @@ export function useBillWorkspace(
   function updateRow(id: string, patch: Partial<EditableBillRow>) {
     setWorkspace((current) => {
       if (current.mode === "sample") {
+        const target = current.rows.find((row) => row.id === id);
+        const baseRow: EditableBillRow = target
+          ? {
+              id: target.id,
+              month: target.month,
+              energyKwh: "",
+              totalCostThb: "",
+              authority: target.authority,
+              meterMode: target.meterMode,
+            }
+          : { ...emptyRow(), id };
         return {
           mode: "user",
-          rows: [{ ...emptyRow(), id, ...patch }],
+          rows: [{ ...baseRow, ...patch }],
           projectId: activeProject?.id ?? null,
         };
       }
@@ -175,12 +188,15 @@ export function useBillWorkspace(
       mode: "user",
       rows:
         current.mode === "sample"
-          ? [{ ...emptyRow(), month: nextMonth(undefined) }]
+          ? [{ ...emptyRow(), month: nextBillMonth(undefined) }]
           : [
               ...current.rows,
               {
                 ...emptyRow(),
-                month: nextMonth(latest),
+                month: nextBillMonth(
+                  latest,
+                  current.rows.map((row) => row.month),
+                ),
                 authority: current.rows.at(-1)?.authority ?? "PEA",
                 meterMode: current.rows.at(-1)?.meterMode ?? "normal",
               },
@@ -483,7 +499,10 @@ export function toEditableRow(bill: MonthlyBillInput): EditableBillRow {
   };
 }
 
-export function toBillInput(row: EditableBillRow): MonthlyBillInput {
+export function toBillInput(
+  row: EditableBillRow,
+  audience: AnalysisAudience = "home",
+): MonthlyBillInput {
   const kwh = Number(row.energyKwh);
   const cost = Number(row.totalCostThb);
   return {
@@ -492,7 +511,7 @@ export function toBillInput(row: EditableBillRow): MonthlyBillInput {
     totalCostThb: Number.isFinite(cost) ? cost : 0,
     authority: row.authority,
     meterMode: row.meterMode,
-    customerSegment: "residential",
+    customerSegment: customerSegmentForAudience(audience),
   };
 }
 
@@ -570,25 +589,4 @@ function emptyRow(): EditableBillRow {
     authority: "PEA",
     meterMode: "normal",
   };
-}
-
-function nextMonth(month: string | undefined): string {
-  const now = new Date();
-  const fallback = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  if (!month) return fallback;
-  const parts = month.split("-").map(Number);
-  const year = parts[0];
-  const monthNumber = parts[1];
-  if (
-    year === undefined ||
-    monthNumber === undefined ||
-    !Number.isFinite(year) ||
-    !Number.isFinite(monthNumber) ||
-    monthNumber < 1 ||
-    monthNumber > 12
-  ) {
-    return fallback;
-  }
-  const date = new Date(Date.UTC(year, monthNumber - 1, 1));
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }

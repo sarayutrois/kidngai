@@ -80,19 +80,20 @@ export function ReportActions({
   }
 
   return (
-    <div className="grid gap-2 print:hidden" data-pdf-exclude>
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={() => window.print()} type="button">
-          <Printer aria-hidden="true" className="h-4 w-4" />
+    <div className="grid gap-1.5 print:hidden" data-pdf-exclude>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button onClick={() => window.print()} size="sm" type="button">
+          <Printer aria-hidden="true" className="h-3.5 w-3.5" />
           พิมพ์ / บันทึก PDF
         </Button>
         <Button
           disabled={!canExportPdf || isGeneratingPdf}
           onClick={() => void downloadPdf()}
+          size="sm"
           type="button"
           variant="outline"
         >
-          <Download aria-hidden="true" className="h-4 w-4" />
+          <Download aria-hidden="true" className="h-3.5 w-3.5" />
           {isGeneratingPdf ? "กำลังสร้าง PDF..." : pdfLabel}
         </Button>
         <Button
@@ -105,10 +106,11 @@ export function ReportActions({
               "application/json;charset=utf-8",
             );
           }}
+          size="sm"
           type="button"
           variant="outline"
         >
-          <FileJson aria-hidden="true" className="h-4 w-4" />
+          <FileJson aria-hidden="true" className="h-3.5 w-3.5" />
           ดาวน์โหลด JSON
         </Button>
         <Button
@@ -121,10 +123,11 @@ export function ReportActions({
               "text/csv;charset=utf-8",
             );
           }}
+          size="sm"
           type="button"
           variant="outline"
         >
-          <FileSpreadsheet aria-hidden="true" className="h-4 w-4" />
+          <FileSpreadsheet aria-hidden="true" className="h-3.5 w-3.5" />
           ดาวน์โหลด CSV
         </Button>
       </div>

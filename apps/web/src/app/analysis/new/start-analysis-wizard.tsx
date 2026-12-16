@@ -205,101 +205,104 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
     <>
       {fresh ? (
         <div
-          className="mx-auto mt-5 w-[calc(100%-2rem)] max-w-7xl rounded-md border border-success bg-success/10 p-4 text-sm font-medium text-success-foreground md:w-[calc(100%-3rem)]"
+          className="mx-auto mt-4 w-[calc(100%-2rem)] max-w-[1380px] rounded-2xl border border-[#3FB5A5]/40 bg-[#3FB5A5]/10 p-4 text-sm font-medium text-emerald-800 dark:text-[#7CE5D7] md:w-[calc(100%-2rem)]"
           role="status"
         >
           เริ่มการวิเคราะห์ใหม่แล้ว ข้อมูลการวิเคราะห์เดิมถูกล้างเรียบร้อย
           โดยธีมและการตั้งค่า UI ยังอยู่
         </div>
       ) : null}
-      <section className="relative isolate overflow-hidden border-b border-white/10 bg-slate-950 text-white">
-        <HeroBackgroundVideo />
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(2,6,23,0.88)_0%,rgba(2,6,23,0.72)_50%,rgba(2,6,23,0.58)_100%)] dark:bg-[linear-gradient(90deg,rgba(2,6,23,0.92)_0%,rgba(2,6,23,0.78)_50%,rgba(2,6,23,0.66)_100%)]" />
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(0deg,rgba(2,6,23,0.62)_0%,transparent_48%,rgba(2,6,23,0.28)_100%)]" />
-        <div className="mx-auto grid w-full max-w-7xl gap-8 px-4 py-8 md:px-6 lg:grid-cols-[1.02fr_0.98fr] lg:py-10">
-          <div className="flex flex-col justify-center gap-6 pr-12 md:pr-0">
-            <div className="flex flex-wrap gap-2">
-              <Badge>เริ่มวิเคราะห์</Badge>
-              <Badge
-                className="border-white/25 bg-black/25 text-white backdrop-blur-md"
-                variant="outline"
-              >
-                ใช้เวลาประมาณ 5–10 นาที
-              </Badge>
-            </div>
+      <section className="mx-auto w-full max-w-[1380px] px-3 pt-3 sm:px-4">
+        <div className="grid items-stretch gap-3 lg:grid-cols-[0.48fr_0.52fr]">
+          {/* Left Matte Charcoal Panel */}
+          <div className="flex flex-col justify-between gap-6 rounded-[24px] border border-border bg-card p-6 sm:p-9 lg:p-10 dark:border-white/[0.08] dark:bg-[#252C2E]">
             <div className="space-y-4">
-              <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-[-0.035em] text-white drop-shadow-lg md:text-5xl">
+              <div className="flex flex-wrap gap-2">
+                <Badge>เริ่มวิเคราะห์</Badge>
+                <Badge variant="outline">ใช้เวลาประมาณ 5–10 นาที</Badge>
+              </div>
+              <h1 className="max-w-xl text-3xl font-semibold leading-[1.2] tracking-tight text-foreground sm:text-4xl">
                 เริ่มวิเคราะห์ค่าไฟแบบไม่ต้องรู้เทคนิคก่อน
               </h1>
-              <p className="max-w-2xl text-base leading-7 text-white/80">
+              <p className="max-w-lg text-sm leading-relaxed text-muted-foreground sm:text-base">
                 บอกเป้าหมายและข้อมูลที่มี ระบบจะพาไปทีละขั้น
                 เพื่อให้คุณเห็นคำแนะนำเรื่องค่าไฟ TOU หรือ Solar
                 จากข้อมูลจริงของคุณ
               </p>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
               <a
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-primary px-6 text-base font-semibold text-primary-foreground shadow-md shadow-primary/15 transition hover:-translate-y-0.5 hover:bg-primary/92 focus:outline-none focus:ring-2 focus:ring-ring"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#F17837] px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#FF8847] focus:outline-none focus:ring-2 focus:ring-ring"
                 href={goalPrimaryHref}
               >
                 {analysisGoalCopy[goal].nextStep}
-                <ArrowRight aria-hidden="true" className="h-5 w-5" />
+                <ArrowRight aria-hidden="true" className="h-4 w-4" />
               </a>
               <a
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/30 bg-black/30 px-6 text-base font-semibold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-black/50 focus:outline-none focus:ring-2 focus:ring-white"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-muted/60 px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring dark:border-white/15 dark:bg-white/[0.07] dark:text-white dark:hover:bg-white/[0.12]"
                 href={importHref}
               >
                 อัปโหลดไฟล์โหลด
-                <FileSpreadsheet aria-hidden="true" className="h-5 w-5" />
+                <FileSpreadsheet aria-hidden="true" className="h-4 w-4" />
               </a>
               <button
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/30 bg-black/30 px-6 text-base font-semibold text-white backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-black/50 focus:outline-none focus:ring-2 focus:ring-white"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-border bg-muted/60 px-4 text-sm font-medium text-foreground transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring dark:border-white/15 dark:bg-white/[0.07] dark:text-white dark:hover:bg-white/[0.12]"
                 onClick={startDemoWorkspace}
                 type="button"
               >
                 ดู Dashboard จากบิลตัวอย่าง
-                <PlayCircle aria-hidden="true" className="h-5 w-5" />
+                <PlayCircle aria-hidden="true" className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <Card className="border-white/20 bg-card/95 text-card-foreground shadow-panel backdrop-blur-xl">
-            <CardHeader>
-              <CardTitle>สถานะที่เลือกตอนนี้</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <StatusRow
-                label="เป้าหมาย"
-                value={analysisGoalCopy[goal].label}
-              />
-              <StatusRow
-                label="ประเภทผู้ใช้"
-                value={
-                  userTypes.find((item) => item.value === audience)?.title ??
-                  "บ้านพักอาศัย"
-                }
-              />
-              <StatusRow
-                label="คำแนะนำแรก"
-                value={getAnalysisGoalGuidance(goal).focus}
-              />
-              <StatusRow
-                label="ข้อมูลจะถูกส่งต่อ"
-                value="ประเภทที่เลือกจะถูกส่งไปยังหน้ากรอกข้อมูล เพื่อใช้คำอธิบายและค่าเริ่มต้นที่เหมาะสม"
-              />
-            </CardContent>
-          </Card>
+          {/* Right Luminous Solar Footage + Floating Frosted Selection Status */}
+          <div className="relative flex min-h-[380px] flex-col justify-end overflow-hidden rounded-[24px] border border-border bg-[#141A1C] p-5 sm:p-7 lg:min-h-[460px] dark:border-white/[0.08]">
+            <HeroBackgroundVideo />
+            <div className="pointer-events-none absolute inset-0 z-[5] bg-gradient-to-t from-[#141A1C]/90 via-[#141A1C]/30 to-[#141A1C]/15" />
+
+            <Card className="relative z-10 border-white/20 bg-[#182022]/80 text-white shadow-[0_16px_40px_rgba(0,0,0,0.45)] backdrop-blur-xl dark:bg-[#182022]/80">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base text-white">สถานะที่เลือกตอนนี้</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-2.5 sm:grid-cols-2">
+                <StatusRow
+                  label="เป้าหมาย"
+                  value={analysisGoalCopy[goal].label}
+                />
+                <StatusRow
+                  label="ประเภทผู้ใช้"
+                  value={
+                    userTypes.find((item) => item.value === audience)?.title ??
+                    "บ้านพักอาศัย"
+                  }
+                />
+                <StatusRow
+                  label="คำแนะนำแรก"
+                  value={getAnalysisGoalGuidance(goal).focus}
+                />
+                <StatusRow
+                  label="การส่งต่อข้อมูล"
+                  value="ใช้ค่าเริ่มต้นและคำอธิบายตามประเภทที่เลือกอัตโนมัติ"
+                />
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </section>
 
-      <section className="border-b border-border bg-muted/20">
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 lg:py-10">
+      <section className="mx-auto mt-6 w-full max-w-[1380px] px-3 sm:px-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 sm:p-8 dark:border-white/[0.08] dark:bg-[#252C2E]">
           <div className="mb-5">
-            <p className="text-sm font-medium text-primary">ขั้นที่ 1</p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-normal">
+            <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-primary">
+              <span>01</span>
+              <span>ขั้นที่ 1</span>
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">
               เป้าหมายของคุณคืออะไร
             </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               เลือกเพียงข้อเดียวเพื่อให้ระบบจัดลำดับข้อมูลและคำแนะนำที่จำเป็น
             </p>
           </div>
@@ -311,12 +314,12 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
                 <button
                   key={item.value}
                   aria-pressed={selected}
-                  className={`rounded-lg text-left transition focus:outline-none focus:ring-2 focus:ring-ring ${selected ? "ring-2 ring-primary" : ""}`}
+                  className={`rounded-2xl text-left transition focus:outline-none focus:ring-2 focus:ring-ring ${selected ? "ring-2 ring-[#F17837]" : ""}`}
                   onClick={() => chooseGoal(item.value)}
                   type="button"
                 >
                   <Card
-                    className={`h-full transition ${selected ? "border-primary bg-primary/5" : "hover:border-primary"}`}
+                    className={`h-full transition ${selected ? "border-[#F17837] bg-[#F17837]/[0.07] dark:bg-[#F17837]/[0.1]" : "hover:border-primary/60 dark:bg-[#1D2426]"}`}
                   >
                     <CardContent className="flex h-full flex-col gap-3 p-5">
                       <item.icon
@@ -328,13 +331,13 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
                         <p className="mt-2 text-sm leading-6 text-muted-foreground">
                           {copy.description}
                         </p>
-                        <p className="mt-3 border-t border-border/70 pt-3 text-xs leading-5 text-foreground">
+                        <p className="mt-3 border-t border-border/70 pt-3 text-xs leading-5 text-foreground dark:border-white/10">
                           ระบบจะเน้น:{" "}
                           {getAnalysisGoalGuidance(item.value).focus}
                         </p>
                       </div>
                       {selected ? (
-                        <Badge variant="success" className="w-fit">
+                        <Badge variant="default" className="w-fit">
                           เลือกอยู่
                         </Badge>
                       ) : null}
@@ -347,57 +350,65 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 lg:py-10">
-        <div className="mb-5">
-          <p className="text-sm font-medium text-primary">ขั้นที่ 2</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-normal">
-            เลือกประเภทอาคารหรือผู้ใช้
-          </h2>
-        </div>
-        <div className="grid gap-3 md:grid-cols-3">
-          {userTypes.map((item) => {
-            const selected = item.value === audience;
-            return (
-              <button
-                key={item.value}
-                aria-pressed={selected}
-                className={`rounded-lg text-left transition focus:outline-none focus:ring-2 focus:ring-ring ${
-                  selected ? "ring-2 ring-primary" : ""
-                }`}
-                onClick={() => setAudience(item.value)}
-                type="button"
-              >
-                <Card
-                  className={`h-full transition ${selected ? "border-primary bg-primary/5" : "hover:border-primary"}`}
+      <section className="mx-auto mt-4 w-full max-w-[1380px] px-3 sm:px-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 sm:p-8 dark:border-white/[0.08] dark:bg-[#252C2E]">
+          <div className="mb-5">
+            <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-primary">
+              <span>02</span>
+              <span>ขั้นที่ 2</span>
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+              เลือกประเภทอาคารหรือผู้ใช้
+            </h2>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {userTypes.map((item) => {
+              const selected = item.value === audience;
+              return (
+                <button
+                  key={item.value}
+                  aria-pressed={selected}
+                  className={`rounded-2xl text-left transition focus:outline-none focus:ring-2 focus:ring-ring ${
+                    selected ? "ring-2 ring-[#F17837]" : ""
+                  }`}
+                  onClick={() => setAudience(item.value)}
+                  type="button"
                 >
-                  <CardContent className="flex h-full flex-col gap-3 p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
-                        <item.icon aria-hidden="true" className="h-5 w-5" />
+                  <Card
+                    className={`h-full transition ${selected ? "border-[#F17837] bg-[#F17837]/[0.07] dark:bg-[#F17837]/[0.1]" : "hover:border-primary/60 dark:bg-[#1D2426]"}`}
+                  >
+                    <CardContent className="flex h-full flex-col gap-3 p-5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground dark:bg-white/[0.08]">
+                          <item.icon aria-hidden="true" className="h-5 w-5" />
+                        </div>
+                        {selected ? (
+                          <Badge variant="default">เลือกอยู่</Badge>
+                        ) : null}
                       </div>
-                      {selected ? (
-                        <Badge variant="success">เลือกอยู่</Badge>
-                      ) : null}
-                    </div>
-                    <div>
-                      <h3 className="font-semibold">{item.title}</h3>
-                      <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                        {item.description}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </button>
-            );
-          })}
+                      <div>
+                        <h3 className="font-semibold">{item.title}</h3>
+                        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                          {item.description}
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      <section className="border-y border-border bg-card/65">
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 lg:py-10">
+      <section className="mx-auto mt-4 w-full max-w-[1380px] px-3 sm:px-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 sm:p-8 dark:border-white/[0.08] dark:bg-[#252C2E]">
           <div className="mb-5">
-            <p className="text-sm font-medium text-primary">ขั้นที่ 3</p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-normal">
+            <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-primary">
+              <span>03</span>
+              <span>ขั้นที่ 3</span>
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">
               สร้างรูปแบบการใช้ไฟ
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -410,17 +421,17 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
               <a
                 key={item.value}
                 href={buildAnalysisStartHref(item.href, audience, item.value)}
-                className="block rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                className="block rounded-2xl focus:outline-none focus:ring-2 focus:ring-ring"
               >
-                <Card className="h-full transition hover:border-primary">
+                <Card className="h-full transition hover:border-[#F17837] dark:bg-[#1D2426]">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary/10 text-primary">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F17837]/15 text-[#F17837]">
                         <item.icon aria-hidden="true" className="h-5 w-5" />
                       </div>
                       <Badge
                         variant={
-                          item.value === "appliances" ? "success" : "outline"
+                          item.value === "appliances" ? "default" : "outline"
                         }
                       >
                         {item.badge}
@@ -429,12 +440,14 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
                     <CardTitle>{item.title}</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <p className="min-h-16 text-sm leading-6 text-muted-foreground">
+                    <p className="min-h-14 text-sm leading-6 text-muted-foreground">
                       {item.description}
                     </p>
-                    <div className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-primary">
+                    <div className="mt-4 inline-flex items-center gap-2.5 rounded-xl border border-border bg-muted/60 p-1.5 pr-4 text-xs font-semibold text-foreground dark:border-white/12 dark:bg-white/[0.06]">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#F17837] text-white">
+                        <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                      </span>
                       ไปหน้านี้
-                      <ArrowRight aria-hidden="true" className="h-4 w-4" />
                     </div>
                   </CardContent>
                 </Card>
@@ -444,50 +457,60 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
         </div>
       </section>
 
-      <section className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 lg:py-10">
-        <div className="mb-5">
-          <p className="text-sm font-medium text-primary">ขั้นที่ 4 · แนะนำ</p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-normal">
-            เพิ่มบิลเพื่อปรับความแม่นยำ
-          </h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-            บิลไม่ได้ใช้สร้างช่วงเวลาโหลด
-            แต่ช่วยปรับปริมาณพลังงานและค่าใช้จ่ายรายเดือนให้ใกล้ข้อมูลจริง
-            คุณข้ามแล้วกลับมาเพิ่มภายหลังได้
-          </p>
-        </div>
-        <a
-          href={billHref}
-          className="block rounded-2xl focus:outline-none focus:ring-2 focus:ring-ring"
-        >
-          <Card className="transition hover:-translate-y-0.5 hover:border-primary/60">
-            <CardContent className="flex flex-col gap-5 p-6 md:flex-row md:items-center md:justify-between md:p-7">
-              <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                  <ReceiptText aria-hidden="true" className="h-6 w-6" />
-                </span>
-                <div>
-                  <h3 className="font-semibold">เพิ่มข้อมูลบิลค่าไฟ</h3>
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    ใช้บิลย้อนหลังอย่างน้อย 1 เดือน และแนะนำ 6–12
-                    เดือนเพื่อเห็นฤดูกาล
-                  </p>
+      <section className="mx-auto mt-4 w-full max-w-[1380px] px-3 sm:px-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 sm:p-8 dark:border-white/[0.08] dark:bg-[#252C2E]">
+          <div className="mb-5">
+            <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-primary">
+              <span>04</span>
+              <span>ขั้นที่ 4 · แนะนำ</span>
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">
+              เพิ่มบิลเพื่อปรับความแม่นยำ
+            </h2>
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+              บิลไม่ได้ใช้สร้างช่วงเวลาโหลด
+              แต่ช่วยปรับปริมาณพลังงานและค่าใช้จ่ายรายเดือนให้ใกล้ข้อมูลจริง
+              คุณข้ามแล้วกลับมาเพิ่มภายหลังได้
+            </p>
+          </div>
+          <a
+            href={billHref}
+            className="block rounded-2xl focus:outline-none focus:ring-2 focus:ring-ring"
+          >
+            <Card className="transition hover:-translate-y-0.5 hover:border-[#F17837]/70 dark:bg-[#1D2426]">
+              <CardContent className="flex flex-col gap-5 p-6 md:flex-row md:items-center md:justify-between md:p-7">
+                <div className="flex items-start gap-4">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F17837]/15 text-[#F17837]">
+                    <ReceiptText aria-hidden="true" className="h-6 w-6" />
+                  </span>
+                  <div>
+                    <h3 className="font-semibold">เพิ่มข้อมูลบิลค่าไฟ</h3>
+                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                      ใช้บิลย้อนหลังอย่างน้อย 1 เดือน และแนะนำ 6–12
+                      เดือนเพื่อเห็นฤดูกาล
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-primary">
-                เพิ่มบิลหลังมี Load Profile
-                <ArrowRight aria-hidden="true" className="h-4 w-4" />
-              </span>
-            </CardContent>
-          </Card>
-        </a>
+                <span className="inline-flex items-center gap-2.5 rounded-xl border border-border bg-muted/60 p-1.5 pr-4 text-xs font-semibold text-foreground dark:border-white/12 dark:bg-white/[0.06]">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#F17837] text-white">
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </span>
+                  เพิ่มบิลหลังมี Load Profile
+                </span>
+              </CardContent>
+            </Card>
+          </a>
+        </div>
       </section>
 
-      <section className="border-t border-border/70 bg-muted/20">
-        <div className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 lg:py-10">
+      <section className="mx-auto mt-4 w-full max-w-[1380px] px-3 pb-8 sm:px-4">
+        <div className="rounded-[24px] border border-border bg-card p-6 sm:p-8 dark:border-white/[0.08] dark:bg-[#252C2E]">
           <div className="mb-5">
-            <p className="text-sm font-medium text-primary">ขั้นที่ 5</p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-normal">
+            <p className="inline-flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-primary">
+              <span>05</span>
+              <span>ขั้นที่ 5</span>
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight">
               วิเคราะห์ตามเป้าหมายที่เลือก
             </h2>
           </div>
@@ -501,11 +524,11 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
                 <a
                   key={item.href}
                   href={item.href}
-                  className="block rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="block rounded-2xl focus:outline-none focus:ring-2 focus:ring-ring"
                 >
-                  <Card className="h-full transition hover:border-primary">
+                  <Card className="h-full transition hover:border-[#F17837] dark:bg-[#1D2426]">
                     <CardContent className="flex h-full flex-col gap-3 p-5">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-secondary-foreground dark:bg-white/[0.08]">
                         <item.icon aria-hidden="true" className="h-5 w-5" />
                       </div>
                       <div className="flex flex-1 flex-col">
@@ -513,9 +536,9 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
                         <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">
                           {item.description}
                         </p>
-                        <span className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary">
+                        <span className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-primary">
                           เปิดดู
-                          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                          <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                         </span>
                       </div>
                     </CardContent>
@@ -531,9 +554,9 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
 
 function StatusRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-border bg-muted/35 p-4">
-      <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-2 text-sm leading-6 text-foreground">{value}</p>
+    <div className="rounded-xl border border-white/15 bg-white/[0.07] p-3.5">
+      <p className="text-[11px] font-medium text-white/65">{label}</p>
+      <p className="mt-1 text-sm font-medium leading-5 text-white">{value}</p>
     </div>
   );
 }

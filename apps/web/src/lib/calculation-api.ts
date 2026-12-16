@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   calculationEngineVersion,
+  estimateMonthlyKwhFromBill,
   estimateSolarFromMonthlyBill,
   inferThaiAuthorityFromProvince,
   runSolarAnalysis,
@@ -218,6 +219,37 @@ export type SolarAnalyzeApiPayload = {
   warnings: string[];
 };
 
+function buildMonthlyKwhScaleFactors(input: {
+  filledBills: { month: string; billThb: number }[];
+  averageBillThb: number;
+  authority: Authority;
+  customerSegment: Extract<CustomerSegment, "residential" | "small_business">;
+  billDate: string;
+  voltageLevel: z.infer<typeof voltageLevelSchema>;
+}) {
+  const scaleFactors = Array(12).fill(1.0);
+  const billKwhList = input.filledBills.map((bill) => ({
+    monthNum: Number(bill.month.split("-")[1]),
+    kwh: estimateMonthlyKwhFromBill({
+      authority: input.authority,
+      customerSegment: input.customerSegment,
+      billDate: input.billDate,
+      energyKwh: 0,
+      monthlyBillThb: bill.billThb,
+      voltageLevel: input.voltageLevel,
+    }),
+    billThb: bill.billThb,
+  }));
+  const avgKwh =
+    billKwhList.reduce((sum, item) => sum + item.kwh, 0) /
+    (billKwhList.length || 1);
+  for (const item of billKwhList) {
+    scaleFactors[item.monthNum - 1] =
+      avgKwh > 0 ? item.kwh / avgKwh : item.billThb / (input.averageBillThb || 1);
+  }
+  return scaleFactors;
+}
+
 function processMonthlyBills(
   monthlyBills: { month: string; billThb: number }[],
 ) {
@@ -279,11 +311,14 @@ export function runEstimateApiCalculation(
     );
   }
 
-  const scaleFactors = Array(12).fill(1.0);
-  for (const bill of filledBills) {
-    const monthNum = Number(bill.month.split("-")[1]);
-    scaleFactors[monthNum - 1] = bill.billThb / (average || 1);
-  }
+  const scaleFactors = buildMonthlyKwhScaleFactors({
+    filledBills,
+    averageBillThb: average,
+    authority,
+    customerSegment,
+    billDate: request.billDate,
+    voltageLevel: request.voltageLevel,
+  });
 
   const calculation = estimateSolarFromMonthlyBill({
     monthlyBillThb: average,
@@ -368,12 +403,14 @@ export function runSolarAnalyzeApiCalculation(
       const { filledBills, average } = processMonthlyBills(
         request.monthlyBills,
       );
-      const sf = Array(12).fill(1.0);
-      for (const bill of filledBills) {
-        const monthNum = Number(bill.month.split("-")[1]);
-        sf[monthNum - 1] = bill.billThb / (average || 1);
-      }
-      return sf;
+      return buildMonthlyKwhScaleFactors({
+        filledBills,
+        averageBillThb: average,
+        authority,
+        customerSegment,
+        billDate: request.billDate,
+        voltageLevel: request.voltageLevel,
+      });
     }
     return undefined;
   })();

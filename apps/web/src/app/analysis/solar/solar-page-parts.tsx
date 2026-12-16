@@ -40,6 +40,10 @@ import {
   readActiveProject,
   type ActiveProject,
 } from "@/lib/active-project";
+import {
+  localLoadProfileMatchesProject,
+  readLocalLoadProfileSnapshot,
+} from "@/lib/local-load-profile";
 
 type SavedBillContext = {
   audience?: string | undefined;
@@ -47,11 +51,15 @@ type SavedBillContext = {
 };
 
 const tabs = [
-  { key: "overview", href: "/analysis/solar", label: "1. ข้อมูลประเมิน" },
   {
     key: "config",
     href: "/analysis/solar/config",
-    label: "2. สมมติฐาน",
+    label: "1. ตั้งค่าสมมติฐาน",
+  },
+  {
+    key: "overview",
+    href: "/analysis/solar",
+    label: "2. ประเมิน Solar",
   },
 ];
 
@@ -77,15 +85,16 @@ export function SolarPageShell({
           title="จำลองการติดตั้งโซลาร์เซลล์บนหลังคา"
           description="ประเมินสัดส่วนไฟ Solar ที่ใช้เอง ระยะเวลาคืนทุน ขนาดระบบที่เหมาะสม และความไวของผลลัพธ์ โดยไม่ใช่ใบเสนอราคาหรือการรับประกันผลประหยัด"
         />
-        <div className="energy-panel-neutral mt-5 rounded-[1.35rem] border border-border/80 p-4 shadow-panel md:p-5">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="energy-panel-neutral mt-4 rounded-2xl border border-border/80 p-4 shadow-panel dark:border-white/[0.08] dark:bg-[#252C2E] dark:shadow-none">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
                 ขั้นตอนการประเมิน Solar
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                ตรวจข้อมูลและสมมติฐานก่อนเริ่มประเมิน
-                ระบบจะยังไม่แสดงผลลัพธ์จนกว่าคุณจะสั่งคำนวณ
+                {active === "config"
+                  ? "ขั้นที่ 1: กำหนดขนาดระบบ พื้นที่หลังคา งบลงทุน และสมมติฐานเสริม แล้วกดบันทึกเพื่อไปประเมิน Solar ในขั้นที่ 2"
+                  : "ขั้นที่ 2: ตรวจข้อมูลการใช้ไฟ (Load Profile) และกดเริ่มประเมิน Solar · หากต้องการปรับขนาด kWp พื้นที่หลังคา หรืองบลงทุน กลับไปที่ 1. ตั้งค่าสมมติฐาน"}
               </p>
             </div>
             <nav
@@ -139,11 +148,19 @@ export function SolarControls({
   const [activeProject, setActiveProject] = useState<ActiveProject | null>(
     null,
   );
+  const [hasLoadProfile, setHasLoadProfile] = useState(true);
 
   useEffect(() => {
     const restoreProjectSettings = () => {
       const project = readActiveProject(window.localStorage);
       setActiveProject(project);
+      const snapshot = readLocalLoadProfileSnapshot();
+      setHasLoadProfile(
+        Boolean(
+          localLoadProfileMatchesProject(snapshot, project?.id) &&
+            snapshot?.canonicalProfile,
+        ),
+      );
       if (preferInitialSettings) {
         setFormSettings(settings);
         setSettingsSource("explicit");
@@ -211,10 +228,40 @@ export function SolarControls({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Settings aria-hidden="true" className="h-5 w-5 text-primary" />
-          ข้อมูลสำหรับจำลอง
+          ตั้งค่าขนาดระบบและสมมติฐาน Solar
         </CardTitle>
       </CardHeader>
       <CardContent>
+        {isHydrated && !hasLoadProfile ? (
+          <div className="mb-4 rounded-xl border border-warning bg-warning/10 p-4 text-sm leading-6">
+            <p className="flex items-center gap-2 font-semibold text-foreground">
+              <AlertTriangle
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 text-warning"
+              />
+              ยังไม่ได้กรอกข้อมูลการใช้ไฟ (Load Profile)
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              หน้านี้ใช้สำหรับปรับขนาดระบบและสมมติฐาน Solar เท่านั้น
+              คุณยังต้องเพิ่มข้อมูลการใช้ไฟจากเครื่องใช้ไฟฟ้าหรือไฟล์มิเตอร์ก่อน
+              ระบบจึงจะคำนวณผลประเมิน Solar ได้
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <a
+                className="inline-flex h-9 items-center rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                href="/analysis/load-data/appliances"
+              >
+                ไปสร้างจากเครื่องใช้ไฟฟ้า
+              </a>
+              <a
+                className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-muted"
+                href="/analysis/load-data"
+              >
+                ไปหน้าข้อมูลค่าไฟ
+              </a>
+            </div>
+          </div>
+        ) : null}
         <div className="mb-4 rounded-md border border-warning bg-warning/10 p-3 text-sm leading-6 text-warning-foreground">
           {solarReadinessCopy.globalDisclaimer}
         </div>
@@ -290,11 +337,11 @@ export function SolarControls({
               defaultValue={formSettings.baseline}
               className={inputClassName}
             >
-              <option value="normal">Normal</option>
-              <option value="tou">TOU</option>
+              <option value="normal">มิเตอร์ปกติ (Normal)</option>
+              <option value="tou">มิเตอร์ TOU</option>
             </select>
           </Field>
-          <Field label="Model detail">
+          <Field label="ความละเอียดของการจำลอง">
             <select
               name="modelMode"
               defaultValue={formSettings.modelMode}
@@ -311,7 +358,7 @@ export function SolarControls({
             latitude={formSettings.latitude}
             longitude={formSettings.longitude}
           />
-          <Field label="Solar size (kWp)">
+          <Field label="ขนาดระบบ Solar — Solar size (kWp)">
             <input
               name="systemSizeKwp"
               type="number"
@@ -331,61 +378,6 @@ export function SolarControls({
               className={inputClassName}
             />
           </Field>
-          <Field label="ทิศหลังคา (องศา)">
-            <input
-              name="roofAzimuth"
-              type="number"
-              min="0"
-              max="360"
-              step="1"
-              defaultValue={formSettings.roofAzimuth}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="ความเอียงหลังคา (องศา)">
-            <input
-              name="roofTilt"
-              type="number"
-              min="0"
-              max="60"
-              step="1"
-              defaultValue={formSettings.roofTilt}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="System loss (%)">
-            <input
-              name="systemLossPercent"
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              defaultValue={formSettings.systemLossPercent}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="Shading loss (%)">
-            <input
-              name="shadingLossPercent"
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              defaultValue={formSettings.shadingLossPercent}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="การเสื่อมประสิทธิภาพ (%/ปี)">
-            <input
-              name="degradationPercentPerYear"
-              type="number"
-              min="0"
-              max="100"
-              step="0.1"
-              defaultValue={formSettings.degradationPercentPerYear}
-              className={inputClassName}
-            />
-          </Field>
           <Field label="เงินลงทุนเริ่มต้น (บาท)">
             <input
               name="capexThb"
@@ -396,111 +388,184 @@ export function SolarControls({
               className={inputClassName}
             />
           </Field>
-          <Field label="ค่าดูแลรักษา (บาท/ปี)">
-            <input
-              name="oAndMCostPerYear"
-              type="number"
-              min="0"
-              step="100"
-              defaultValue={formSettings.oAndMCostPerYear}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="อายุโครงการ (ปี)">
-            <input
-              name="projectLifeYears"
-              type="number"
-              min="1"
-              step="1"
-              defaultValue={formSettings.projectLifeYears}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="Discount rate (%)">
-            <input
-              name="discountRatePercent"
-              type="number"
-              min="0"
-              step="0.1"
-              defaultValue={formSettings.discountRatePercent}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="Electricity escalation (%)">
-            <input
-              name="electricityEscalationRatePercent"
-              type="number"
-              min="0"
-              step="0.1"
-              defaultValue={formSettings.electricityEscalationRatePercent}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="ค่าเปลี่ยนอินเวอร์เตอร์ (บาท)">
-            <input
-              name="inverterReplacementCostThb"
-              type="number"
-              min="0"
-              step="100"
-              defaultValue={formSettings.inverterReplacementCostThb}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="Inverter year (0 = none)">
-            <input
-              name="inverterReplacementYear"
-              type="number"
-              min="0"
-              step="1"
-              defaultValue={formSettings.inverterReplacementYear}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="เปิดรับไฟฟ้าที่ส่งกลับเข้าสู่ระบบ">
-            <select
-              name="exportEnabled"
-              defaultValue={String(formSettings.exportEnabled)}
-              className={inputClassName}
+          <details className="group col-span-full rounded-xl border border-border bg-muted/20 p-4">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+              <span>
+                ตั้งค่าสมมติฐานทางเทคนิคและการเงินขั้นสูง (ทิศหลังคา,
+                ค่าความสูญเสีย, อายุโครงการ, อัตรารับซื้อไฟคืน)
+              </span>
+              <span className="text-xs font-medium text-primary group-open:hidden">
+                เปิดปรับค่าขั้นสูง
+              </span>
+              <span className="hidden text-xs font-medium text-primary group-open:inline">
+                ซ่อนค่าขั้นสูง
+              </span>
+            </summary>
+            <div className="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-2 xl:grid-cols-4">
+              <Field label="ทิศหลังคา (องศา)">
+                <input
+                  name="roofAzimuth"
+                  type="number"
+                  min="0"
+                  max="360"
+                  step="1"
+                  defaultValue={formSettings.roofAzimuth}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="ความเอียงหลังคา (องศา)">
+                <input
+                  name="roofTilt"
+                  type="number"
+                  min="0"
+                  max="60"
+                  step="1"
+                  defaultValue={formSettings.roofTilt}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="ความสูญเสียในระบบ — System loss (%)">
+                <input
+                  name="systemLossPercent"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  defaultValue={formSettings.systemLossPercent}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="ความสูญเสียจากเงาบัง — Shading loss (%)">
+                <input
+                  name="shadingLossPercent"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  defaultValue={formSettings.shadingLossPercent}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="การเสื่อมประสิทธิภาพ (%/ปี)">
+                <input
+                  name="degradationPercentPerYear"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.1"
+                  defaultValue={formSettings.degradationPercentPerYear}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="ค่าดูแลรักษา (บาท/ปี)">
+                <input
+                  name="oAndMCostPerYear"
+                  type="number"
+                  min="0"
+                  step="100"
+                  defaultValue={formSettings.oAndMCostPerYear}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="อายุโครงการ (ปี)">
+                <input
+                  name="projectLifeYears"
+                  type="number"
+                  min="1"
+                  step="1"
+                  defaultValue={formSettings.projectLifeYears}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="อัตราคิดลด — Discount rate (%)">
+                <input
+                  name="discountRatePercent"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  defaultValue={formSettings.discountRatePercent}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="อัตราค่าไฟเพิ่มขึ้นต่อปี (%)">
+                <input
+                  name="electricityEscalationRatePercent"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  defaultValue={formSettings.electricityEscalationRatePercent}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="ค่าเปลี่ยนอินเวอร์เตอร์ (บาท)">
+                <input
+                  name="inverterReplacementCostThb"
+                  type="number"
+                  min="0"
+                  step="100"
+                  defaultValue={formSettings.inverterReplacementCostThb}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="ปีที่เปลี่ยนอินเวอร์เตอร์ (0 = ไม่เปลี่ยน)">
+                <input
+                  name="inverterReplacementYear"
+                  type="number"
+                  min="0"
+                  step="1"
+                  defaultValue={formSettings.inverterReplacementYear}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="เปิดรับไฟฟ้าที่ส่งกลับเข้าสู่ระบบ">
+                <select
+                  name="exportEnabled"
+                  defaultValue={String(formSettings.exportEnabled)}
+                  className={inputClassName}
+                >
+                  <option value="true">เปิดใช้</option>
+                  <option value="false">ไม่เปิดใช้</option>
+                </select>
+              </Field>
+              <Field label="อัตรารับซื้อไฟฟ้า (บาท/kWh)">
+                <input
+                  name="exportRateThbPerKwh"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  defaultValue={formSettings.exportRateThbPerKwh}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="กำลังส่งกลับสูงสุด (kW)">
+                <input
+                  name="exportLimitKw"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  defaultValue={formSettings.exportLimitKw}
+                  className={inputClassName}
+                />
+              </Field>
+            </div>
+          </details>
+          <div className="col-span-full flex flex-wrap items-center gap-3 pt-1">
+            <Button
+              type="submit"
+              className="w-full sm:w-auto"
+              disabled={!isHydrated}
             >
-              <option value="true">เปิดใช้</option>
-              <option value="false">ไม่เปิดใช้</option>
-            </select>
-          </Field>
-          <Field label="อัตรารับซื้อไฟฟ้า (บาท/kWh)">
-            <input
-              name="exportRateThbPerKwh"
-              type="number"
-              min="0"
-              step="0.01"
-              defaultValue={formSettings.exportRateThbPerKwh}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="กำลังส่งกลับสูงสุด (kW)">
-            <input
-              name="exportLimitKw"
-              type="number"
-              min="0"
-              step="0.1"
-              defaultValue={formSettings.exportLimitKw}
-              className={inputClassName}
-            />
-          </Field>
-          <div className="flex items-end">
-            <Button type="submit" className="w-full" disabled={!isHydrated}>
               {submitLabel}
             </Button>
-          </div>
-          {showSizingLink ? (
-            <div className="flex items-end">
+            {showSizingLink ? (
               <a
                 href={withSavedBillContext("/analysis/solar", savedBillContext)}
-                className="inline-flex h-10 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring"
+                className="inline-flex h-10 w-full items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium transition hover:bg-muted focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto"
               >
                 กลับไปตรวจข้อมูลและคำนวณ
               </a>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
         </form>
       </CardContent>
     </Card>
@@ -1232,12 +1297,12 @@ function Metric({
   value: string;
 }) {
   return (
-    <div className="rounded-md border border-border bg-card p-4">
+    <div className="rounded-lg border border-border bg-card p-4 dark:border-white/10">
       <p className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
         {label}
         {helpText ? <HelpIcon text={helpText} /> : null}
       </p>
-      <p className="mt-2 text-lg font-semibold tracking-normal">{value}</p>
+      <p className="mt-2 text-lg font-semibold tracking-tight tabular-nums text-card-foreground">{value}</p>
     </div>
   );
 }

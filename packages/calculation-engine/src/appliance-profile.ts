@@ -37,6 +37,7 @@ export type ApplianceProfileRangeResult = {
   averageDailyKwh: number;
   peakKw: number;
   daily: Array<{ date: string; kwh: number }>;
+  applianceDailyKwh: number[];
 };
 
 /** Builds a canonical, modeled profile from an appliance schedule without UI concerns. */
@@ -97,6 +98,19 @@ export function simulateApplianceLoadProfileRange(
     (sum, result) => sum + result.kwhPerDay,
     0,
   );
+  const applianceTotals = Array.from(
+    { length: input.appliances.length },
+    () => 0,
+  );
+  for (const result of dailyResults) {
+    result.applianceKwhByIndex.forEach((kwh, index) => {
+      applianceTotals[index] = (applianceTotals[index] ?? 0) + kwh;
+    });
+  }
+  const applianceDailyKwh =
+    dates.length > 0
+      ? applianceTotals.map((total) => total / dates.length)
+      : applianceTotals;
 
   return {
     intervals: dailyResults.flatMap((result) => result.intervals),
@@ -111,6 +125,7 @@ export function simulateApplianceLoadProfileRange(
       date: dates[index]!,
       kwh: result.kwhPerDay,
     })),
+    applianceDailyKwh,
   };
 }
 
@@ -149,6 +164,7 @@ export function createCanonicalLoadProfileFromApplianceRange(
       peakKw: range.peakKw,
       topAppliance: null,
       applianceShares: [],
+      applianceKwhByIndex: range.applianceDailyKwh,
     },
     range,
   };

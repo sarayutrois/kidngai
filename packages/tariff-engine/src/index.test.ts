@@ -78,10 +78,10 @@ describe("official Thai tariff seed", () => {
     });
 
     expect(result.tariffStatus).toBe("published");
-    expect(result.baseEnergyCharge).toBe("909.44");
+    expect(result.baseEnergyCharge).toBe("807.92");
     expect(result.ftCharge).toBe("40.58");
     expect(result.serviceCharge).toBe("24.62");
-    expect(result.grandTotal).toBe("1042.86");
+    expect(result.grandTotal).toBe("934.24");
   });
 
   it("selects the low-use residential normal plan when monthly use is not over 150 kWh", () => {
@@ -103,7 +103,7 @@ describe("official Thai tariff seed", () => {
         authority: "PEA",
         customerSegment: "residential",
         meterMode: "normal",
-        billDate: "2026-09-01",
+        billDate: "2027-01-01",
       }),
     ).toThrow("No official Thai Ft rate is verified");
   });
@@ -120,6 +120,13 @@ describe("official Thai tariff seed", () => {
       expect.objectContaining({
         effectiveFrom: "2026-05-01",
         effectiveTo: "2026-08-31",
+        ftThbPerKwh: "0.1623",
+      }),
+    );
+    expect(tariff.ftPeriods).toContainEqual(
+      expect.objectContaining({
+        effectiveFrom: "2026-09-01",
+        effectiveTo: "2026-12-31",
         ftThbPerKwh: "0.1623",
       }),
     );
@@ -144,6 +151,42 @@ describe("official Thai tariff seed", () => {
     expect(result.offPeakEnergyCharge).toBe("263.69");
     expect(result.ftCharge).toBe("32.46");
     expect(result.grandTotal).toBe("972.91");
+  });
+
+  it("supports the Sep 2026 5-tier (1.1.1) and 3-tier (1.1.2) residential schedules", () => {
+    const lowUse = getOfficialThaiTariff({
+      authority: "PEA",
+      customerSegment: "residential",
+      meterMode: "normal",
+      monthlyEnergyKwh: 100,
+      billDate: "2026-07-01",
+      tariffSchedule: "sep_2026",
+    });
+    const lowRes = calculateNormalBill({
+      tariffVersion: lowUse,
+      billDate: "2026-07-01",
+      energyKwh: "100",
+    });
+    expect(lowUse.energyRateTiers).toHaveLength(5);
+    expect(lowRes.baseEnergyCharge).toBe("290.11");
+    expect(lowRes.serviceCharge).toBe("8.19");
+
+    const standard = getOfficialThaiTariff({
+      authority: "MEA",
+      customerSegment: "residential",
+      meterMode: "normal",
+      monthlyEnergyKwh: 250,
+      billDate: "2026-07-01",
+      tariffSchedule: "sep_2026",
+    });
+    const stdRes = calculateNormalBill({
+      tariffVersion: standard,
+      billDate: "2026-07-01",
+      energyKwh: "250",
+    });
+    expect(standard.energyRateTiers).toHaveLength(3);
+    expect(stdRes.baseEnergyCharge).toBe("807.92");
+    expect(stdRes.serviceCharge).toBe("24.62");
   });
 });
 

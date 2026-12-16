@@ -9,10 +9,6 @@ import {
   readLocalAnalysisReports,
 } from "@/lib/local-analysis-report";
 import {
-  readStoredBillWorkspace,
-  storedBillWorkspaceMatchesProject,
-} from "@/lib/local-bill-workspace";
-import {
   localLoadProfileMatchesProject,
   readLocalLoadProfileSnapshot,
 } from "@/lib/local-load-profile";
@@ -32,19 +28,10 @@ type Step = {
 };
 
 function buildSteps(projectId?: string): Step[] {
-  let hasBills = false;
   let hasProfile = false;
   let hasAnalysis = false;
 
   try {
-    const workspace = readStoredBillWorkspace();
-    hasBills = Boolean(
-      workspace?.mode === "user" &&
-      storedBillWorkspaceMatchesProject(workspace, projectId) &&
-      workspace.rows.some(
-        (row) => Number(row.energyKwh) > 0 && Number(row.totalCostThb) > 0,
-      ),
-    );
     const profile = readLocalLoadProfileSnapshot();
     hasProfile = Boolean(
       localLoadProfileMatchesProject(profile, projectId) &&
@@ -63,8 +50,8 @@ function buildSteps(projectId?: string): Step[] {
   return [
     {
       label: "เริ่มต้น",
-      href: "/analysis/new",
-      activePaths: ["/analysis/new"],
+      href: "/",
+      activePaths: ["/", "/analysis/new"],
       done: true,
       missing: "เลือกเป้าหมาย",
     },
@@ -76,19 +63,11 @@ function buildSteps(projectId?: string): Step[] {
         "/analysis/load-data/appliances",
         "/analysis/load-data/import",
         "/analysis/load-data/upload",
-      ],
-      done: hasProfile,
-      missing: "สร้างจากเครื่องใช้ไฟฟ้าหรือนำเข้าไฟล์",
-    },
-    {
-      label: "บิลค่าไฟ",
-      href: "/analysis/load-data/bills",
-      activePaths: [
         "/analysis/load-data/bills",
         "/analysis/load-data/dashboard",
       ],
-      done: hasBills,
-      missing: "เพิ่มบิลอย่างน้อย 1 เดือน",
+      done: hasProfile,
+      missing: "สร้างจากเครื่องใช้ไฟฟ้าหรือนำเข้าไฟล์",
     },
     {
       label: "วิเคราะห์ทางเลือก",
@@ -148,19 +127,11 @@ export function AnalysisProgress() {
   return (
     <aside
       aria-label="ความคืบหน้าการวิเคราะห์"
-      className="overflow-x-hidden border-b border-border bg-background"
+      className="mx-auto mt-2 w-full max-w-[1380px] overflow-x-hidden px-4 md:px-6 print:hidden"
     >
-      <div className="mx-auto w-full min-w-0 max-w-[90rem] px-4 py-3 md:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-4">
-          <p className="shrink-0 text-xs font-semibold text-foreground">
-            แผนวิเคราะห์ของคุณ
-          </p>
-          <p className="hidden text-xs text-muted-foreground sm:block">
-            ทำทีละขั้น ข้อมูลที่บันทึกไว้จะไม่หาย
-          </p>
-        </div>
+      <div className="flex w-full min-w-0 items-center justify-between gap-4 rounded-2xl border border-border/70 bg-card/70 px-3 py-2 dark:border-white/[0.08] dark:bg-[#252C2E]/65">
         <ol
-          className="mt-3 grid min-w-0 max-w-full grid-flow-col auto-cols-[minmax(9rem,1fr)] gap-2 overflow-x-auto pb-1"
+          className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto"
           aria-label="ขั้นตอนการวิเคราะห์"
         >
           {steps.map((step, index) => {
@@ -170,47 +141,46 @@ export function AnalysisProgress() {
               steps.slice(0, index).some((item) => item.done) ||
               active;
             return (
-              <li key={step.href}>
+              <li key={step.href} className="shrink-0">
                 <Link
                   href={step.href}
                   aria-current={active ? "step" : undefined}
-                  className={`flex min-h-14 min-w-36 items-start gap-2 rounded-lg border px-3 py-2 text-left transition focus:outline-none focus:ring-2 focus:ring-ring ${
+                  title={step.done ? "เสร็จแล้ว" : step.missing}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs transition focus:outline-none focus:ring-2 focus:ring-ring ${
                     active
-                      ? "border-primary bg-primary/8"
+                      ? "border-[#F17837] bg-[#F17837] font-semibold text-white shadow-sm"
                       : step.done
-                        ? "border-success/40 bg-success/5"
-                        : "border-border hover:border-primary/50 hover:bg-muted/50"
+                        ? "border-[#3FB5A5]/35 bg-[#3FB5A5]/10 font-medium text-emerald-700 hover:bg-[#3FB5A5]/15 dark:text-[#7CE5D7]"
+                        : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground dark:hover:bg-white/[0.06]"
                   }`}
                 >
-                  {step.done ? (
+                  {step.done && !active ? (
                     <CheckCircle2
                       aria-hidden="true"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-success"
+                      className="h-3.5 w-3.5 shrink-0 text-[#3FB5A5]"
                     />
                   ) : unlocked ? (
                     <Circle
                       aria-hidden="true"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                      className={`h-3 w-3 shrink-0 ${active ? "text-white/80" : "text-muted-foreground/70"}`}
                     />
                   ) : (
                     <LockKeyhole
                       aria-hidden="true"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground"
+                      className="h-3 w-3 shrink-0 text-muted-foreground/60"
                     />
                   )}
-                  <span>
-                    <span className="block text-xs font-semibold">
-                      {index + 1}. {step.label}
-                    </span>
-                    <span className="mt-0.5 block text-[11px] leading-4 text-muted-foreground">
-                      {step.done ? "เสร็จแล้ว" : step.missing}
-                    </span>
+                  <span className="whitespace-nowrap">
+                    {index + 1}. {step.label}
                   </span>
                 </Link>
               </li>
             );
           })}
         </ol>
+        <p className="hidden shrink-0 text-[11px] text-muted-foreground xl:block">
+          บันทึกอัตโนมัติในเครื่อง
+        </p>
       </div>
     </aside>
   );

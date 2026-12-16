@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { calculateMonthlyNormalBill } from "@thai-energy-planner/calculation-engine";
 import {
   estimateRequestSchema,
   runEstimateApiCalculation,
@@ -117,5 +118,48 @@ describe("calculation API helpers", () => {
       "Solar yield is using the screening profile. Add latitude and longitude to use PVGIS site data.",
     );
     expect(payload.analysis.selfConsumption.totalLoadKwh).toBeCloseTo(1752, 6);
+  });
+
+  it("reproduces 10-month historical PEA residential kWh within >97% accuracy and aligns seasonal scaling", () => {
+    const months = [
+      "2025-11",
+      "2025-12",
+      "2026-01",
+      "2026-02",
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08",
+    ];
+    const monthlyKwh = [365, 385, 390, 410, 465, 520, 495, 440, 420, 410];
+    const monthlyBills = months.map((month, idx) => {
+      const bill = calculateMonthlyNormalBill({
+        authority: "PEA",
+        customerSegment: "residential",
+        billDate: `${month}-01`,
+        energyKwh: monthlyKwh[idx]!,
+      });
+      return { month, billThb: Number(bill.grandTotal) };
+    });
+
+    const parsed = estimateRequestSchema.parse({
+      province: "chonburi",
+      propertyType: "home",
+      usageShape: "both",
+      billDate: "2026-07-01",
+      monthlyBills,
+    });
+    const payload = runEstimateApiCalculation(parsed);
+
+    const trueMeanKwh =
+      monthlyKwh.reduce((sum, k) => sum + k, 0) / monthlyKwh.length; // 430
+    const relativeAccuracy =
+      1 -
+      Math.abs(payload.result.estimatedMonthlyKwh - trueMeanKwh) / trueMeanKwh;
+
+    expect(payload.trace.processedMonths).toHaveLength(12);
+    expect(relativeAccuracy).toBeGreaterThanOrEqual(0.97);
   });
 });

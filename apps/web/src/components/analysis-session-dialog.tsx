@@ -17,7 +17,7 @@ function resetCurrentAnalysis() {
   clearPersistedAnalysisData(window.localStorage);
   window.sessionStorage.setItem(analysisResumeSessionStorageKey, "new");
   announceAnalysisStorageChanged();
-  window.location.assign("/analysis/new?fresh=1");
+  window.location.assign("/?fresh=1");
 }
 
 export function AnalysisSessionDialog() {

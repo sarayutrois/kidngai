@@ -25,9 +25,9 @@ export type OfficialTariffDemo = {
   warnings: string[];
 };
 
-const defaultBillDate = "2026-07-01";
+const defaultBillDate = "2026-10-01";
 const officialSeedEffectiveFrom = "2026-05-01";
-const officialSeedEffectiveTo = "2026-08-31";
+const officialSeedEffectiveTo = "2026-12-31";
 
 export function getOfficialTariffDemo(
   params: TariffDemoSearchParams,

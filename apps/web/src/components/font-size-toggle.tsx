@@ -38,10 +38,10 @@ export function FontSizeToggle({ className }: { className?: string }) {
       className={cn("flex items-center gap-1.5", className)}
       role="radiogroup"
     >
-      <span className="hidden text-xs font-medium text-muted-foreground sm:inline">
-        ขนาดตัวอักษร
+      <span className="hidden text-[11px] font-medium text-muted-foreground xl:inline">
+        ขนาดอักษร
       </span>
-      <div className="flex items-center rounded-lg border border-border/80 bg-background/80 p-0.5 shadow-sm backdrop-blur-sm">
+      <div className="flex items-center rounded-lg border border-border bg-card p-0.5">
         {sizes.map((s) => {
           const isActive = fontSize === s.key;
           return (
@@ -50,11 +50,11 @@ export function FontSizeToggle({ className }: { className?: string }) {
               aria-checked={isActive}
               role="radio"
               className={cn(
-                "flex h-7 w-7 items-center justify-center rounded-md transition focus:outline-none focus:ring-2 focus:ring-ring",
+                "flex h-6 w-6 items-center justify-center rounded-md transition focus:outline-none focus:ring-2 focus:ring-ring",
                 s.sizeClass,
                 isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted/80 hover:text-foreground",
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
               key={s.key}
               onClick={() => setFontSize(s.key)}

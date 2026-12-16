@@ -5,8 +5,8 @@ import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
+  Compass,
   FileText,
-  Sparkles,
   Zap,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -55,11 +55,11 @@ export function LoadDataStatusBanner() {
 
   if (!hasAnyData) {
     return (
-      <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 md:p-5 shadow-panel">
+      <div className="rounded-xl border border-border bg-card p-4 md:p-5 shadow-panel">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Sparkles className="h-5 w-5" />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Compass className="h-4 w-4" />
             </span>
             <div>
               <p className="font-semibold text-foreground">
@@ -76,7 +76,7 @@ export function LoadDataStatusBanner() {
           </div>
           <Link
             href="/analysis/load-data/bills"
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-medium text-primary-foreground transition hover:bg-primary/90"
           >
             เริ่มกรอกบิลค่าไฟ <ArrowRight className="h-3.5 w-3.5" />
           </Link>
@@ -86,31 +86,21 @@ export function LoadDataStatusBanner() {
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-4 md:p-5 shadow-panel">
+    <div className="rounded-xl border border-border bg-card p-4 shadow-panel dark:border-white/10 md:p-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4 text-success" />
               สถานะข้อมูลในอุปกรณ์ของคุณ
             </span>
             {isSample ? (
-              <Badge
-                variant="outline"
-                className="text-amber-600 border-amber-300"
-              >
-                ข้อมูลตัวอย่าง
-              </Badge>
+              <Badge variant="warning">ข้อมูลตัวอย่าง</Badge>
             ) : (
-              <Badge
-                variant="outline"
-                className="text-emerald-600 border-emerald-300"
-              >
-                บันทึกในอุปกรณ์แล้ว
-              </Badge>
+              <Badge variant="success">บันทึกในอุปกรณ์แล้ว</Badge>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-foreground">
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm tabular-nums text-card-foreground">
             {billCount > 0 ? (
               <span className="flex items-center gap-1.5 font-medium">
                 <FileText className="h-4 w-4 text-primary" />
@@ -123,7 +113,7 @@ export function LoadDataStatusBanner() {
             )}
             {hasProfile ? (
               <span className="flex items-center gap-1.5 font-medium">
-                <Zap className="h-4 w-4 text-amber-500" />
+                <Zap className="h-4 w-4 text-warning" />
                 มี Load Profile {peakKw ? `(Peak ${peakKw.toFixed(1)} kW)` : ""}
               </span>
             ) : (

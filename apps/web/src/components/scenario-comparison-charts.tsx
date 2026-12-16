@@ -29,6 +29,18 @@ export type LoadShiftChartDatum = {
   offPeakKwh: number;
 };
 
+const bioforgeTooltipStyle = {
+  backgroundColor: "hsl(var(--popover))",
+  border: "1px solid hsl(var(--border))",
+  borderRadius: "0.5rem",
+  color: "hsl(var(--popover-foreground))",
+};
+
+const bioforgeTickStyle = {
+  fontSize: 11,
+  fill: "hsl(var(--muted-foreground))",
+};
+
 export function ScenarioComparisonCharts({
   scenarios,
   loadShift,
@@ -41,14 +53,18 @@ export function ScenarioComparisonCharts({
       <ChartPanel title="ค่าไฟรายเดือน">
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={scenarios}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-            <YAxis width={72} />
-            <Tooltip formatter={(value) => formatNumber(Number(value))} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="name" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={72} />
+            <Tooltip
+              contentStyle={bioforgeTooltipStyle}
+              formatter={(value) => formatNumber(Number(value))}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
+            />
             <Bar
               dataKey="monthlyBill"
               name="บาท/เดือน"
-              fill="#2563eb"
+              fill="#F17837"
               radius={[4, 4, 0, 0]}
             />
           </BarChart>
@@ -58,25 +74,27 @@ export function ScenarioComparisonCharts({
       <ChartPanel title="Peak vs Off-Peak">
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={scenarios}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-            <YAxis width={72} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="name" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={72} />
             <Tooltip
+              contentStyle={bioforgeTooltipStyle}
               formatter={(value) => `${formatNumber(Number(value))} kWh`}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
             />
             <Legend />
             <Bar
               dataKey="peakKwh"
               name="Peak"
               stackId="energy"
-              fill="#dc2626"
+              fill="#F17837"
               radius={[4, 4, 0, 0]}
             />
             <Bar
               dataKey="offPeakKwh"
               name="Off-Peak"
               stackId="energy"
-              fill="#16a34a"
+              fill="#3FB5A5"
               radius={[4, 4, 0, 0]}
             />
           </BarChart>
@@ -86,16 +104,18 @@ export function ScenarioComparisonCharts({
       <ChartPanel title="เงินประหยัดต่อปี">
         <ResponsiveContainer width="100%" height={240}>
           <BarChart data={scenarios}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-            <YAxis width={72} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="name" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={72} />
             <Tooltip
+              contentStyle={bioforgeTooltipStyle}
               formatter={(value) => `${formatNumber(Number(value))} บาท`}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
             />
             <Bar
               dataKey="annualSavings"
               name="บาท/ปี"
-              fill="#0f766e"
+              fill="#3FB5A5"
               radius={[4, 4, 0, 0]}
             />
           </BarChart>
@@ -105,25 +125,27 @@ export function ScenarioComparisonCharts({
       <ChartPanel title="ก่อน/หลัง Load Shift">
         <ResponsiveContainer width="100%" height={240}>
           <LineChart data={loadShift}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-            <YAxis width={72} />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="label" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} width={72} />
             <Tooltip
+              contentStyle={bioforgeTooltipStyle}
               formatter={(value) => `${formatNumber(Number(value))} kWh`}
+              labelStyle={{ color: "hsl(var(--foreground))" }}
             />
             <Legend />
             <Line
               type="monotone"
               dataKey="peakKwh"
               name="Peak"
-              stroke="#dc2626"
+              stroke="#F17837"
               strokeWidth={2}
             />
             <Line
               type="monotone"
               dataKey="offPeakKwh"
               name="Off-Peak"
-              stroke="#16a34a"
+              stroke="#3FB5A5"
               strokeWidth={2}
             />
           </LineChart>
@@ -141,8 +163,8 @@ function ChartPanel({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-md border border-border bg-card p-4">
-      <h3 className="text-sm font-semibold">{title}</h3>
+    <div className="rounded-xl border border-border bg-card p-4 dark:border-white/10">
+      <h3 className="text-sm font-semibold text-card-foreground">{title}</h3>
       <div className="mt-3">{children}</div>
     </div>
   );

@@ -14,6 +14,18 @@ import {
 } from "recharts";
 import type { LoadSummaryMetrics } from "@thai-energy-planner/calculation-engine";
 
+const bioforgeTooltipStyle = {
+  backgroundColor: "hsl(var(--popover))",
+  border: "1px solid hsl(var(--border))",
+  borderRadius: "0.5rem",
+  color: "hsl(var(--popover-foreground))",
+};
+
+const bioforgeTickStyle = {
+  fontSize: 11,
+  fill: "hsl(var(--muted-foreground))",
+};
+
 export function LoadDashboardCharts({
   summary,
 }: {
@@ -43,22 +55,22 @@ export function LoadDashboardCharts({
       <ChartFrame title="Load profile 24 ชั่วโมง">
         <ResponsiveContainer height={260} width="100%">
           <LineChart data={hourly}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="hour" />
-            <YAxis />
-            <Tooltip />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="hour" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} />
+            <Tooltip contentStyle={bioforgeTooltipStyle} labelStyle={{ color: "hsl(var(--foreground))" }} />
             <Legend />
             <Line
               dataKey="energy"
               name="kWh"
-              stroke="#0369a1"
+              stroke="#F17837"
               strokeWidth={2}
               type="monotone"
             />
             <Line
               dataKey="averageKw"
               name="Average kW"
-              stroke="#16a34a"
+              stroke="#3FB5A5"
               strokeWidth={2}
               type="monotone"
             />
@@ -69,11 +81,11 @@ export function LoadDashboardCharts({
       <ChartFrame title="Energy by month">
         <ResponsiveContainer height={260} width="100%">
           <BarChart data={summary.energyByMonth}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="month" />
-            <YAxis />
-            <Tooltip />
-            <Bar dataKey="energyKwh" fill="#0f766e" name="kWh" />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="month" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} />
+            <Tooltip contentStyle={bioforgeTooltipStyle} labelStyle={{ color: "hsl(var(--foreground))" }} />
+            <Bar dataKey="energyKwh" fill="#F17837" name="kWh" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartFrame>
@@ -81,11 +93,11 @@ export function LoadDashboardCharts({
       <ChartFrame title="Energy by day of week">
         <ResponsiveContainer height={260} width="100%">
           <BarChart data={dayOfWeek}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="day" />
-            <YAxis />
-            <Tooltip />
-            <Bar dataKey="energy" fill="#ca8a04" name="kWh" />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="day" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} />
+            <Tooltip contentStyle={bioforgeTooltipStyle} labelStyle={{ color: "hsl(var(--foreground))" }} />
+            <Bar dataKey="energy" fill="#3FB5A5" name="kWh" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartFrame>
@@ -93,11 +105,11 @@ export function LoadDashboardCharts({
       <ChartFrame title="Peak vs Off-Peak">
         <ResponsiveContainer height={260} width="100%">
           <BarChart data={peakOffPeak}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="label" />
-            <YAxis />
-            <Tooltip />
-            <Bar dataKey="energy" fill="#2563eb" name="kWh" />
+            <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+            <XAxis axisLine={false} dataKey="label" tick={bioforgeTickStyle} tickLine={false} />
+            <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} />
+            <Tooltip contentStyle={bioforgeTooltipStyle} labelStyle={{ color: "hsl(var(--foreground))" }} />
+            <Bar dataKey="energy" fill="#F17837" name="kWh" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartFrame>
@@ -106,14 +118,14 @@ export function LoadDashboardCharts({
         <ChartFrame title="Load duration curve">
           <ResponsiveContainer height={260} width="100%">
             <LineChart data={duration}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis dataKey="rank" />
-              <YAxis />
-              <Tooltip />
+              <CartesianGrid stroke="hsl(var(--chart-grid))" strokeDasharray="3 3" vertical={false} />
+              <XAxis axisLine={false} dataKey="rank" tick={bioforgeTickStyle} tickLine={false} />
+              <YAxis axisLine={false} tick={bioforgeTickStyle} tickLine={false} />
+              <Tooltip contentStyle={bioforgeTooltipStyle} labelStyle={{ color: "hsl(var(--foreground))" }} />
               <Line
                 dataKey="powerKw"
                 name="kW"
-                stroke="#dc2626"
+                stroke="#EE9B36"
                 strokeWidth={2}
                 type="monotone"
               />
@@ -133,8 +145,8 @@ function ChartFrame({
   title: string;
 }) {
   return (
-    <section className="rounded-lg border border-border bg-card p-4">
-      <h3 className="mb-3 font-semibold">{title}</h3>
+    <section className="rounded-xl border border-border bg-card p-4 dark:border-white/10">
+      <h3 className="mb-3 font-semibold text-card-foreground">{title}</h3>
       {children}
     </section>
   );

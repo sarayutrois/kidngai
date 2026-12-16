@@ -14,7 +14,7 @@ export default function AppliancesPage() {
           <ApplianceLoadBuilder
             initialAppliances={[]}
             startDate="2026-07-01"
-            endDate="2026-07-07"
+            endDate="2026-07-31"
           />
         </div>
       </section>

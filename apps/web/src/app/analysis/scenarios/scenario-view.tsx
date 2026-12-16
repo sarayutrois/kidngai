@@ -1,15 +1,18 @@
+"use client";
+
+import { useState } from "react";
 import type {
   ScenarioComparisonResult,
   ScenarioResult,
 } from "@thai-energy-planner/calculation-engine";
 import type { Authority } from "@thai-energy-planner/shared-types";
-import Image from "next/image";
 import Link from "next/link";
 import {
   AlertTriangle,
   BadgeCheck,
   Clock,
   Info,
+  Lightbulb,
   Moon,
   ReceiptText,
   Scale,
@@ -20,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScenarioComparisonCharts } from "@/components/scenario-comparison-charts";
 import { DecisionStory } from "@/components/decision-story";
+import { ResultInsightModal } from "@/components/result-insight-modal";
 import type { AnalysisDataTrust } from "@/lib/analysis-data-trust";
 import { cn } from "@/lib/utils";
 
@@ -36,6 +40,7 @@ export function ScenarioView({
   authority?: Authority;
   customerSegment?: "residential" | "small_business";
 }) {
+  const [showInsightModal, setShowInsightModal] = useState(false);
   const allScenarios = [comparison.baseline, ...comparison.scenarios];
   const baseline = comparison.baseline;
 
@@ -80,11 +85,45 @@ export function ScenarioView({
   const isShiftCheaper = shiftedSavings > 0;
   const currentTouLossMonthly =
     currentTouSavings < 0 ? Math.abs(currentTouSavings) : 0;
+  const card3SavingsMonthly =
+    shifted?.savingsMonthly ?? bestScenario.savingsMonthly;
+  const card3SavingsAnnual =
+    shifted?.savingsAnnual ?? bestScenario.savingsAnnual;
 
   const currentRatio = comparison.breakEven.currentOffPeakRatio;
   const requiredRatio = comparison.breakEven.requiredOffPeakRatio;
   const ratioDiff = Math.max(0, requiredRatio - currentRatio);
   const shiftKwh = comparison.breakEven.requiredShiftKwhPerMonth;
+  const actualShiftKwh = loadShift
+    ? Math.max(
+        0,
+        loadShift.sourcePeakKwhBefore - loadShift.sourcePeakKwhAfter,
+      )
+    : 0;
+  const displayShiftKwh = shiftKwh > 0 ? shiftKwh : actualShiftKwh;
+
+  const card1Bill = baseline.monthlyEstimatedBill;
+  const card2Bill = currentTou?.monthlyEstimatedBill ?? 0;
+  const card3Bill =
+    shifted?.monthlyEstimatedBill ?? bestScenario.monthlyEstimatedBill;
+  const maxMonthlyBill = Math.max(card1Bill, card2Bill, card3Bill, 1);
+  const card1BarPercent = Math.min(
+    100,
+    Math.max(15, (card1Bill / maxMonthlyBill) * 100),
+  );
+  const card2BarPercent = Math.min(
+    100,
+    Math.max(15, (card2Bill / maxMonthlyBill) * 100),
+  );
+  const card3BarPercent = Math.min(
+    100,
+    Math.max(15, (card3Bill / maxMonthlyBill) * 100),
+  );
+  const shiftedTotalKwh = (shifted?.peakKwh ?? 0) + (shifted?.offPeakKwh ?? 0);
+  const shiftedOffPeakPercent =
+    shiftedTotalKwh > 0
+      ? ((shifted?.offPeakKwh ?? 0) / shiftedTotalKwh) * 100
+      : offPeakPercent;
 
   // Verdict determination:
   // 1. RECOMMENDED: Current unshifted habits already save money with TOU
@@ -114,22 +153,22 @@ export function ScenarioView({
 
   const verdictBadge =
     verdict === "RECOMMENDED" ? (
-      <Badge className="border-emerald-500/30 bg-emerald-600/15 font-semibold text-emerald-700">
+      <Badge variant="success">
         🟢 แนะนำเปลี่ยนเป็น TOU
       </Badge>
     ) : verdict === "CONDITIONAL_SHIFT" ? (
-      <Badge className="border-amber-500/30 bg-amber-500/15 font-semibold text-amber-700">
+      <Badge variant="warning">
         🛑 ยังไม่แนะนำในตอนนี้
       </Badge>
     ) : (
-      <Badge className="border-border bg-muted font-semibold text-foreground">
+      <Badge variant="outline">
         ⚪ แนะนำใช้มิเตอร์ปกติ
       </Badge>
     );
 
   const decisionReason =
     verdict === "RECOMMENDED"
-      ? `พฤติกรรมการใช้ไฟปัจจุบันของคุณมีสัดส่วนช่วง Off-Peak อยู่ที่ ${formatNumber(currentRatio)}% (สูงกว่าเกณฑ์คุ้มทุน ${formatNumber(requiredRatio)}%) หากเปลี่ยนเป็น TOU จะช่วยประหยัดค่าไฟได้ทันทีประมาณ ${formatNumber(currentTouSavings)} บาท/เดือน (${formatNumber(currentTou?.savingsAnnual ?? 0)} บาท/ปี) โดยไม่ต้องเปลี่ยนพฤติกรรม และคุ้มทุนค่าเปลี่ยนมิเตอร์ 2,500 บาทในเวลาประมาณ ${comparison.breakEven.paybackMonths ?? "-"} เดือน`
+      ? `พฤติกรรมการใช้ไฟปัจจุบันของคุณมีสัดส่วนช่วง Off-Peak อยู่ที่ ${formatNumber(currentRatio)}% (${currentRatio > requiredRatio ? `สูงกว่าเกณฑ์คุ้มทุน ${formatNumber(requiredRatio)}%` : "ผ่านเกณฑ์คุ้มทุนเรียบร้อยแล้ว"}) หากเปลี่ยนเป็น TOU จะช่วยประหยัดค่าไฟได้ทันทีประมาณ ${formatNumber(currentTouSavings)} บาท/เดือน (${formatNumber(currentTou?.savingsAnnual ?? 0)} บาท/ปี) โดยไม่ต้องเปลี่ยนพฤติกรรม และคุ้มทุนค่าเปลี่ยนมิเตอร์ 2,500 บาทในเวลาประมาณ ${comparison.breakEven.paybackMonths ?? "-"} เดือน`
       : verdict === "CONDITIONAL_SHIFT"
         ? `หากเปลี่ยนเป็นมิเตอร์ TOU ตอนนี้แต่ยังใช้ชีวิตตามปกติ ค่าไฟจะแพงขึ้นประมาณ ${formatNumber(currentTouLossMonthly)} บาท/เดือน (และต้องจ่ายค่าเปลี่ยนมิเตอร์ 2,500 บาท) จะเริ่มคุ้มค่าก็ต่อเมื่อคุณพร้อมปรับเวลาย้ายเครื่องใช้ไฟฟ้าหนักไปใช้ช่วง Off-Peak (หลัง 22:00 น. หรือวันหยุด) ให้ได้เกิน ${formatNumber(requiredRatio)}% ซึ่งจะช่วยประหยัดได้สูงสุดถึง ${formatNumber(shiftedSavings)} บาท/เดือน`
         : `รูปแบบการใช้ไฟของคุณในปัจจุบัน อัตรามิเตอร์ปกติแบบขั้นบันไดให้ค่าไฟที่ประหยัดที่สุด (${formatNumber(baseline.monthlyEstimatedBill)} บาท/เดือน) การเปลี่ยนเป็น TOU ทั้งแบบเดิมและแบบย้ายเวลายังไม่คุ้มค่า`;
@@ -147,7 +186,10 @@ export function ScenarioView({
           },
           {
             label: "สัดส่วน Off-Peak ปัจจุบัน",
-            value: `${formatNumber(currentRatio)}% (เกณฑ์คุ้มทุน ${formatNumber(requiredRatio)}%)`,
+            value:
+              currentRatio > requiredRatio
+                ? `${formatNumber(currentRatio)}% (เกณฑ์คุ้มทุน ${formatNumber(requiredRatio)}%)`
+                : `${formatNumber(currentRatio)}% (ผ่านเกณฑ์คุ้มทุนแล้ว)`,
           },
           {
             label: "ระยะคืนทุนค่าเปลี่ยนมิเตอร์",
@@ -203,30 +245,10 @@ export function ScenarioView({
           ? "แนะนำใช้มิเตอร์ปกติต่อไปก่อน หรือเริ่มทดลองย้ายเครื่องใช้ไฟฟ้ากินไฟสูง (เช่น ซักผ้า, อบผ้า, ชาร์จ EV) ไปใช้หลัง 22:00 น."
           : "คงการใช้มิเตอร์ปกติตามเดิม หากต้องการลดค่าไฟเพิ่มเติม แนะนำให้พิจารณาติดตั้งระบบ Solar";
 
-  const heroBanner = (
-    <div className="relative h-48 w-full overflow-hidden sm:h-56 md:h-64 lg:h-72">
-      <Image
-        src="/images/tou-hero.jpg"
-        alt="ภาพประกอบการวิเคราะห์มิเตอร์ TOU KIDNGAI"
-        fill
-        priority
-        className="object-cover object-center transition-transform duration-700 hover:scale-105"
-      />
-      <div className="absolute inset-0 bg-gradient-to-t from-card via-card/25 to-transparent" />
-      <div className="absolute bottom-4 left-6 right-6 flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 rounded-full bg-background/90 px-3.5 py-1 text-xs font-semibold text-foreground shadow-sm backdrop-blur-md">
-          <span className="flex h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
-          วิเคราะห์เปรียบเทียบจากอัตราประกาศจริงของการไฟฟ้า {authority}
-        </span>
-      </div>
-    </div>
-  );
-
   return (
     <div className="grid w-full min-w-0 max-w-full gap-5 overflow-hidden">
       {/* Hero Decision Story Card */}
       <DecisionStory
-        banner={heroBanner}
         badge={verdictBadge}
         title={decisionTitle}
         reason={decisionReason}
@@ -247,12 +269,26 @@ export function ScenarioView({
         tone={decisionTone}
         actions={
           <>
+            <button
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-orange-500 to-amber-500 px-4 text-sm font-semibold text-slate-950 shadow-sm transition hover:brightness-105"
+              onClick={() => setShowInsightModal(true)}
+              type="button"
+            >
+              <Lightbulb aria-hidden="true" className="h-4 w-4" />
+              สรุปผลแบบเข้าใจง่าย
+            </button>
             <Link
               className="inline-flex h-10 items-center justify-center rounded-lg bg-card px-4 text-sm font-semibold text-primary shadow-sm transition hover:-translate-y-0.5 hover:bg-card/90"
-              href="/analysis/solar"
+              href="/analysis/solar/config"
             >
               ประเมิน Solar ต่อ
             </Link>
+            <a
+              className="inline-flex h-10 items-center justify-center rounded-lg border border-primary-foreground/35 px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary-foreground/10"
+              href="#save-analysis-report"
+            >
+              บันทึกผลเปรียบเทียบ
+            </a>
             <Link
               className="inline-flex h-10 items-center justify-center rounded-lg border border-primary-foreground/35 px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary-foreground/10"
               href="/analysis/reports"
@@ -261,6 +297,94 @@ export function ScenarioView({
             </Link>
           </>
         }
+      />
+
+      <ResultInsightModal
+        open={showInsightModal}
+        onClose={() => setShowInsightModal(false)}
+        title={
+          verdict === "RECOMMENDED"
+            ? "ทำไมบ้านคุณจึงเหมาะกับมิเตอร์ TOU?"
+            : verdict === "CONDITIONAL_SHIFT"
+              ? "ทำไมตอนนี้ยังไม่ควรเปลี่ยน TOU หากใช้ไฟแบบเดิม?"
+              : "ทำไมมิเตอร์ปกติจึงคุ้มค่ากว่า TOU สำหรับบ้านคุณ?"
+        }
+        subtitle="สรุปเหตุผลหลัก 3 ข้อ พร้อมแนวทางปรับพฤติกรรมให้ค่าไฟถูกลง"
+        card1={{
+          variant: "tou",
+          title:
+            verdict === "RECOMMENDED"
+              ? `ใช้ไฟ Off-Peak สูง (${formatNumber(currentRatio)}%)`
+              : `ใช้ไฟ Off-Peak เพียง ${formatNumber(currentRatio)}%`,
+          donutPrimaryLabel: "Off-Peak",
+          donutPrimaryPct: currentRatio,
+          donutSecondaryLabel: "On-Peak",
+          donutSecondaryPct: Math.max(0, 100 - currentRatio),
+          donutPrimaryTone: verdict === "RECOMMENDED" ? "emerald" : "amber",
+          description:
+            verdict === "RECOMMENDED"
+              ? `คุณใช้ไฟช่วง Off-Peak (กลางคืน/เสาร์-อาทิตย์) ${formatNumber(currentRatio)}% สูงกว่าเกณฑ์คุ้มทุน (${formatNumber(requiredRatio)}%) จึงประหยัดทันทีเมื่อเปลี่ยนมิเตอร์`
+              : `เกณฑ์คุ้มทุน TOU อยู่ที่ ${formatNumber(requiredRatio)}% ของการใช้ไฟรวม แต่ปัจจุบันคุณใช้ช่วง Off-Peak ${formatNumber(currentRatio)}% จึงยังไม่ถึงจุดคุ้ม`,
+        }}
+        card2={{
+          title:
+            verdict === "RECOMMENDED"
+              ? "ประหยัดค่าไฟและระยะคืนทุน"
+              : "ผลต่างค่าไฟเมื่อเทียบมิเตอร์ปกติ",
+          highlight:
+            verdict === "RECOMMENDED"
+              ? `ประหยัด ${formatNumber(currentTouSavings)} บ./ด.`
+              : currentTouLossMonthly > 0
+                ? `แพงขึ้น ${formatNumber(currentTouLossMonthly)} บ./ด.`
+                : "ยังไม่ประหยัดเพิ่ม",
+          sublabel:
+            verdict === "RECOMMENDED"
+              ? `คืนทุนค่าเปลี่ยนมิเตอร์ 2,500 บ. ใน ${comparison.breakEven.paybackMonths ?? "-"} เดือน`
+              : `ค่าเปลี่ยนมิเตอร์ 2,500 บาท (${authority})`,
+          barLeftLabel: `ปกติ ${formatNumber(card1Bill)} บ./ด.`,
+          barRightLabel: `TOU ${formatNumber(card2Bill)} บ./ด.`,
+          barTopPct: card1BarPercent,
+          barBottomPct: card2BarPercent,
+          description:
+            verdict === "RECOMMENDED"
+              ? `ค่าไฟมิเตอร์ปกติ ${formatNumber(card1Bill)} บ./ด. ลดเหลือ ${formatNumber(card2Bill)} บ./ด. ช่วยประหยัดราว ${formatNumber(currentTou?.savingsAnnual ?? 0)} บาท/ปี`
+              : `หากย้ายโหลดหนักไปหลัง 22:00 น. ให้ Off-Peak เกิน ${formatNumber(requiredRatio)}% จะช่วยประหยัดได้สูงสุด ${formatNumber(shiftedSavings)} บ./ด.`,
+        }}
+        card3={{
+          title:
+            verdict === "RECOMMENDED"
+              ? "วิธีใช้มิเตอร์ TOU ให้ประหยัดยิ่งขึ้น"
+              : "วิธีปรับพฤติกรรมให้คุ้มกับ TOU",
+          tips:
+            verdict === "RECOMMENDED"
+              ? [
+                  "ตั้งเวลาซักผ้า/อบผ้า/ล้างจาน หรือชาร์จรถ EV หลัง 22:00 น.",
+                  "ใช้เครื่องใช้ไฟฟ้าหนักในวันเสาร์–อาทิตย์ ซึ่งเป็น Off-Peak ทั้งวัน",
+                  `ยื่นคำขอเปลี่ยนมิเตอร์ TOU กับ ${authority} (ค่าบริการ ~2,500 บาท)`,
+                ]
+              : [
+                  "ตั้งเวลาเครื่องซักผ้า อบผ้า หรือชาร์จ EV ให้เริ่มทำงานหลัง 22:00 น.",
+                  "ย้ายงานที่ใช้ไฟสูงมาทำในวันเสาร์–อาทิตย์ ซึ่งคิดเรตถูกทั้งวัน",
+                  "หากเน้นใช้ไฟกลางวันเป็นหลัก แนะนำลองประเมินติด Solar เทียบดู",
+                ],
+        }}
+        nextSteps={
+          verdict === "RECOMMENDED"
+            ? [
+                { icon: "file", label: `1. ยื่นขอเปลี่ยนมิเตอร์ TOU ที่ ${authority}` },
+                { icon: "clock", label: "2. ย้ายงานไฟหนักไปหลัง 22:00 น." },
+                { icon: "sun", label: "3. ประเมิน Solar เสริมเพื่อลด Peak" },
+              ]
+            : [
+                { icon: "clock", label: "1. ทดลองย้ายโหลดไปหลัง 22:00 น." },
+                { icon: "scale", label: "2. เทียบผลกับขนาด Solar ที่เหมาะ" },
+                { icon: "file", label: "3. บันทึกรายงานไว้เปรียบเทียบ" },
+              ]
+        }
+        primaryCta={{
+          label: "วิเคราะห์ Solar ต่อ",
+          href: "/analysis/solar/config",
+        }}
       />
 
       {comparison.dataQuality.metrics.intervalDays < 30 ||
@@ -293,9 +417,21 @@ export function ScenarioView({
         className="grid gap-4 md:grid-cols-3"
       >
         {/* Card 1: Normal Meter (Baseline) */}
-        <div className="relative flex flex-col justify-between rounded-2xl border border-border/80 bg-card p-5 shadow-panel transition-all hover:border-border">
+        <div
+          className={cn(
+            "relative flex flex-col justify-between overflow-hidden rounded-[24px] border bg-card p-5 shadow-panel transition-all dark:bg-[#252C2E] dark:shadow-none",
+            !isTouNaturallyCheaper
+              ? "border-[#F17837]/60 ring-2 ring-[#F17837]/30"
+              : "border-border/80 hover:border-border dark:border-white/[0.08]",
+          )}
+        >
+          {!isTouNaturallyCheaper ? (
+            <div className="-mx-5 -mt-5 mb-4 bg-primary px-4 py-2 text-center text-xs font-bold text-primary-foreground">
+              ⭐ แนะนำสำหรับบ้านคุณในปัจจุบัน · ประหยัดและไม่ต้องเสียค่าเปลี่ยนมิเตอร์
+            </div>
+          ) : null}
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
                 ทางเลือกที่ 1 · ฐานอ้างอิง
               </span>
@@ -307,20 +443,39 @@ export function ScenarioView({
             <p className="mt-1 text-xs text-muted-foreground">
               คิดอัตราขั้นบันได ไม่จำกัดช่วงเวลาเปิดใช้งาน
             </p>
-            <div className="mt-4 rounded-xl bg-muted/40 p-3.5">
-              <span className="text-xs text-muted-foreground">
-                ค่าไฟที่คาดว่าจะจ่าย
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold tabular-nums text-foreground">
-                  {formatNumber(baseline.monthlyEstimatedBill)}
+            <div className="mt-4 rounded-xl border border-border/70 bg-muted/35 p-4">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>ค่าไฟที่คาดว่าจะจ่าย</span>
+                <span className="font-medium tabular-nums">
+                  เฉลี่ย {formatRate(baseline.effectiveRatePerKwh)} บ./หน่วย
                 </span>
-                <span className="text-xs text-muted-foreground">บาท/เดือน</span>
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5">
+                <span className="text-3xl font-bold tracking-tight tabular-nums text-foreground">
+                  {formatNumber(card1Bill)}
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  บาท/เดือน
+                </span>
               </div>
               <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                ~{formatNumber(baseline.annualEstimatedBill)} บาท/ปี · เฉลี่ย{" "}
-                {formatRate(baseline.effectiveRatePerKwh)} บ./หน่วย
+                รวมประมาณ {formatNumber(baseline.annualEstimatedBill)} บาท/ปี
               </p>
+              <div className="mt-3">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>ระดับค่าไฟต่อเดือน</span>
+                  <span>ฐานอ้างอิง 100%</span>
+                </div>
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-foreground/65"
+                    style={{ width: `${card1BarPercent}%` }}
+                  />
+                </div>
+              </div>
+              <div className="mt-3 rounded-lg bg-background/80 px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
+                ไม่ต้องจ่ายค่าเปลี่ยนมิเตอร์ 2,500 บาท
+              </div>
             </div>
             <ul className="mt-4 grid gap-2 text-xs leading-5 text-muted-foreground">
               <li className="flex items-start gap-2">
@@ -338,7 +493,14 @@ export function ScenarioView({
             </ul>
           </div>
           <div className="mt-4 border-t border-border/60 pt-3">
-            <span className="inline-flex w-full items-center justify-center rounded-lg bg-muted/60 py-2 text-xs font-semibold text-muted-foreground">
+            <span
+              className={cn(
+                "inline-flex w-full items-center justify-center rounded-lg py-2 text-xs font-semibold",
+                !isTouNaturallyCheaper
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "bg-muted/60 text-muted-foreground",
+              )}
+            >
               {verdict === "CONDITIONAL_SHIFT" || verdict === "NOT_RECOMMENDED"
                 ? "⭐ ทางเลือกที่แนะนำในปัจจุบัน"
                 : "สถานะปัจจุบันของคุณ"}
@@ -349,20 +511,25 @@ export function ScenarioView({
         {/* Card 2: TOU (Current Habits) */}
         <div
           className={cn(
-            "relative flex flex-col justify-between rounded-2xl border p-5 shadow-panel transition-all",
+            "relative flex flex-col justify-between overflow-hidden rounded-[24px] border bg-card p-5 shadow-panel transition-all dark:bg-[#252C2E] dark:shadow-none",
             isTouNaturallyCheaper
-              ? "border-emerald-500/40 bg-emerald-500/[0.02]"
-              : "border-amber-500/40 bg-amber-500/[0.02]",
+              ? "border-[#3FB5A5]/60 bg-[#3FB5A5]/[0.05] ring-2 ring-[#3FB5A5]/30"
+              : "border-[#F17837]/40 bg-[#F17837]/[0.04]",
           )}
         >
+          {isTouNaturallyCheaper ? (
+            <div className="-mx-5 -mt-5 mb-4 bg-[#3FB5A5] px-4 py-2 text-center text-xs font-bold text-[#141A1C]">
+              🏆 แนะนำสำหรับบ้านคุณ · เปลี่ยนเป็น TOU ประหยัดได้ทันทีโดยไม่ต้องเปลี่ยนเวลาใช้ไฟ
+            </div>
+          ) : null}
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span
                 className={cn(
                   "rounded-full px-2.5 py-0.5 text-xs font-semibold",
                   isTouNaturallyCheaper
-                    ? "bg-emerald-500/15 text-emerald-700"
-                    : "bg-amber-500/15 text-amber-700",
+                    ? "bg-[#3FB5A5]/15 text-emerald-700 dark:text-[#7CE5D7]"
+                    : "bg-[#F17837]/15 text-amber-800 dark:text-[#FF9E66]",
                 )}
               >
                 ทางเลือกที่ 2 · พฤติกรรมเดิม
@@ -375,36 +542,64 @@ export function ScenarioView({
             <p className="mt-1 text-xs text-muted-foreground">
               เปลี่ยนเป็นมิเตอร์ TOU แต่ยังเปิดแอร์และใช้ไฟเวลาเดิม
             </p>
-            <div className="mt-4 rounded-xl bg-muted/40 p-3.5">
-              <span className="text-xs text-muted-foreground">
-                ค่าไฟที่คาดว่าจะจ่าย
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span
-                  className={cn(
-                    "text-2xl font-bold tabular-nums",
-                    isTouNaturallyCheaper
-                      ? "text-emerald-600"
-                      : "text-amber-600",
-                  )}
-                >
-                  {formatNumber(currentTou?.monthlyEstimatedBill ?? 0)}
-                </span>
-                <span className="text-xs text-muted-foreground">บาท/เดือน</span>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                {currentTouSavings > 0 ? (
-                  <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-xs font-semibold text-emerald-700">
-                    ประหยัด {formatNumber(currentTouSavings)} บ./ด.
-                  </span>
-                ) : (
-                  <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-xs font-semibold text-rose-700">
-                    แพงขึ้น {formatNumber(currentTouLossMonthly)} บ./ด.
-                  </span>
-                )}
-                <span className="text-xs tabular-nums text-muted-foreground">
+            <div className="mt-4 rounded-2xl border border-border/70 bg-muted/35 p-4 dark:border-white/[0.08] dark:bg-[#192022]">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>ค่าไฟที่คาดว่าจะจ่าย</span>
+                <span className="font-medium tabular-nums">
                   เฉลี่ย {formatRate(currentTou?.effectiveRatePerKwh)} บ./หน่วย
                 </span>
+              </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5">
+                <span
+                  className={cn(
+                    "text-3xl font-bold tracking-tight tabular-nums",
+                    isTouNaturallyCheaper
+                      ? "text-[#3FB5A5]"
+                      : "text-[#F17837]",
+                  )}
+                >
+                  {formatNumber(card2Bill)}
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  บาท/เดือน
+                </span>
+              </div>
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                รวมประมาณ {formatNumber(currentTou?.annualEstimatedBill ?? 0)}{" "}
+                บาท/ปี
+              </p>
+              <div className="mt-3">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>ระดับค่าไฟต่อเดือน</span>
+                  <span>ไฟช่วงถูก Off-Peak {formatNumber(offPeakPercent)}%</span>
+                </div>
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={cn(
+                      "h-full rounded-full",
+                      isTouNaturallyCheaper ? "bg-emerald-500" : "bg-amber-500",
+                    )}
+                    style={{ width: `${card2BarPercent}%` }}
+                  />
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5">
+                {currentTouSavings > 0 ? (
+                  <span className="inline-flex items-center rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                    ↓ ประหยัด {formatNumber(currentTouSavings)} บ./ด. (~
+                    {formatNumber(currentTou?.savingsAnnual ?? 0)} บ./ปี)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-lg bg-rose-500/15 px-2.5 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">
+                    ↑ แพงขึ้น {formatNumber(currentTouLossMonthly)} บ./ด.
+                  </span>
+                )}
+                {isTouNaturallyCheaper && comparison.breakEven.paybackMonths ? (
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    คืนทุนค่ามิเตอร์ ~
+                    {formatNumber(comparison.breakEven.paybackMonths)} เดือน
+                  </span>
+                ) : null}
               </div>
             </div>
             <ul className="mt-4 grid gap-2 text-xs leading-5 text-muted-foreground">
@@ -451,9 +646,9 @@ export function ScenarioView({
         </div>
 
         {/* Card 3: TOU (With Load Shift) */}
-        <div className="relative flex flex-col justify-between rounded-2xl border border-primary/40 bg-primary/[0.03] p-5 shadow-panel transition-all hover:border-primary">
+        <div className="relative flex flex-col justify-between overflow-hidden rounded-[24px] border border-[#3FB5A5]/40 bg-[#3FB5A5]/[0.04] p-5 shadow-panel transition-all hover:border-[#3FB5A5] dark:bg-[#252C2E] dark:shadow-none">
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
                 ทางเลือกที่ 3 · โอกาสประหยัดสูงสุด
               </span>
@@ -465,28 +660,10 @@ export function ScenarioView({
             <p className="mt-1 text-xs text-muted-foreground">
               ย้ายการใช้ไฟหนัก (ซักผ้า, อบผ้า, ชาร์จ EV) ไปช่วง Off-Peak
             </p>
-            <div className="mt-4 rounded-xl bg-muted/40 p-3.5">
-              <span className="text-xs text-muted-foreground">
-                ค่าไฟที่คาดว่าจะจ่าย
-              </span>
-              <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-2xl font-bold tabular-nums text-primary">
-                  {formatNumber(
-                    shifted?.monthlyEstimatedBill ??
-                      bestScenario.monthlyEstimatedBill,
-                  )}
-                </span>
-                <span className="text-xs text-muted-foreground">บาท/เดือน</span>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <span className="rounded bg-primary/15 px-1.5 py-0.5 text-xs font-semibold text-primary">
-                  ประหยัดสูงสุด{" "}
-                  {formatNumber(
-                    shifted?.savingsMonthly ?? bestScenario.savingsMonthly,
-                  )}{" "}
-                  บ./ด.
-                </span>
-                <span className="text-xs tabular-nums text-muted-foreground">
+            <div className="mt-4 rounded-xl border border-border/70 bg-muted/35 p-4">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>ค่าไฟที่คาดว่าจะจ่าย</span>
+                <span className="font-medium tabular-nums">
                   เฉลี่ย{" "}
                   {formatRate(
                     shifted?.effectiveRatePerKwh ??
@@ -495,23 +672,76 @@ export function ScenarioView({
                   บ./หน่วย
                 </span>
               </div>
+              <div className="mt-1.5 flex items-baseline gap-1.5">
+                <span className="text-3xl font-bold tracking-tight tabular-nums text-primary">
+                  {formatNumber(card3Bill)}
+                </span>
+                <span className="text-xs font-medium text-muted-foreground">
+                  บาท/เดือน
+                </span>
+              </div>
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                รวมประมาณ{" "}
+                {formatNumber(
+                  shifted?.annualEstimatedBill ??
+                    bestScenario.annualEstimatedBill,
+                )}{" "}
+                บาท/ปี
+              </p>
+              <div className="mt-3">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>ระดับค่าไฟต่อเดือน</span>
+                  <span>
+                    ไฟช่วงถูก Off-Peak {formatNumber(shiftedOffPeakPercent)}%
+                  </span>
+                </div>
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${card3BarPercent}%` }}
+                  />
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {card3SavingsMonthly > 0 ? (
+                  <span className="inline-flex items-center rounded-lg bg-primary/15 px-2.5 py-1 text-xs font-bold text-primary">
+                    ↓ ประหยัดสูงสุด {formatNumber(card3SavingsMonthly)} บ./ด. (~
+                    {formatNumber(card3SavingsAnnual)} บ./ปี)
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-700">
+                    แพงกว่าปกติ {formatNumber(Math.abs(card3SavingsMonthly))}{" "}
+                    บ./ด.
+                  </span>
+                )}
+              </div>
             </div>
             <ul className="mt-4 grid gap-2 text-xs leading-5 text-muted-foreground">
               <li className="flex items-start gap-2">
-                <span className="font-bold text-emerald-500">✓</span>
-                <span>
-                  ประหยัดได้สูงสุดถึง{" "}
-                  {formatNumber(
-                    shifted?.savingsAnnual ?? bestScenario.savingsAnnual,
-                  )}{" "}
-                  บาทต่อปี
-                </span>
+                {card3SavingsAnnual > 0 ? (
+                  <>
+                    <span className="font-bold text-emerald-500">✓</span>
+                    <span>
+                      ประหยัดได้สูงสุดถึง {formatNumber(card3SavingsAnnual)}{" "}
+                      บาทต่อปี
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-bold text-amber-500">!</span>
+                    <span>
+                      แม้ย้ายเวลาใช้ไฟแล้ว มิเตอร์ปกติยังประหยัดกว่าประมาณ{" "}
+                      {formatNumber(Math.abs(card3SavingsAnnual))} บาทต่อปี
+                    </span>
+                  </>
+                )}
               </li>
               <li className="flex items-start gap-2">
                 <span className="font-bold text-primary">💡</span>
                 <span>
-                  เงื่อนไข: ย้ายการใช้ไฟประมาณ {formatNumber(shiftKwh)}{" "}
-                  kWh/เดือน ไปหลัง 22:00 หรือวันหยุด
+                  {displayShiftKwh > 0
+                    ? `เงื่อนไข: ย้ายการใช้ไฟช่วงกลางวันประมาณ ${formatNumber(displayShiftKwh)} kWh/เดือน ไปหลัง 22:00 น. หรือวันหยุด`
+                    : "เงื่อนไข: ย้ายเครื่องใช้ไฟฟ้าหนักช่วงกลางวันไปเปิดหลัง 22:00 น. หรือวันหยุด"}
                 </span>
               </li>
             </ul>
@@ -524,10 +754,10 @@ export function ScenarioView({
         </div>
       </section>
 
-      {/* Break-even Visual Gauge Section */}
+        {/* Break-even Visual Gauge Section */}
       <section
         aria-label="การวิเคราะห์จุดคุ้มทุนมิเตอร์ TOU"
-        className="rounded-2xl border border-border/90 bg-card p-5 shadow-panel md:p-6"
+        className="rounded-xl border border-border/90 bg-card p-5 shadow-panel dark:border-white/10 dark:shadow-none md:p-6"
       >
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
@@ -648,7 +878,7 @@ export function ScenarioView({
       {/* On-Peak vs Off-Peak Time Windows Section */}
       <section
         aria-label="ช่วงเวลา TOU และพฤติกรรมการใช้ไฟของคุณ"
-        className="rounded-2xl border border-border/90 bg-card p-5 shadow-panel md:p-6"
+        className="rounded-xl border border-border/90 bg-card p-5 shadow-panel dark:border-white/10 dark:shadow-none md:p-6"
       >
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
@@ -682,10 +912,10 @@ export function ScenarioView({
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {/* On-Peak Card */}
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.04] p-4">
+          <div className="rounded-2xl border border-[#F17837]/35 bg-[#F17837]/[0.06] p-4 dark:bg-[#192022]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F17837]/15 text-[#F17837]">
                   <Sun aria-hidden="true" className="h-4 w-4" />
                 </span>
                 <div>
@@ -698,12 +928,12 @@ export function ScenarioView({
                 </div>
               </div>
               {peakRate ? (
-                <span className="rounded bg-amber-500/10 px-2 py-1 text-xs font-semibold text-amber-700">
+                <span className="rounded-lg bg-[#F17837]/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-800 dark:text-[#FF9E66]">
                   ~{formatRate(peakRate)} บ./หน่วย
                 </span>
               ) : null}
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-amber-500/20 pt-3 text-sm">
+            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#F17837]/20 pt-3 text-sm">
               <div>
                 <span className="text-xs text-muted-foreground">
                   การใช้ไฟของคุณ
@@ -716,7 +946,7 @@ export function ScenarioView({
                 <span className="text-xs text-muted-foreground">
                   คิดเป็นสัดส่วน
                 </span>
-                <p className="text-base font-semibold tabular-nums text-amber-600">
+                <p className="text-base font-semibold tabular-nums text-[#F17837]">
                   {formatNumber(peakPercent)}%
                 </p>
               </div>
@@ -729,10 +959,10 @@ export function ScenarioView({
           </div>
 
           {/* Off-Peak Card */}
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-4">
+          <div className="rounded-2xl border border-[#3FB5A5]/35 bg-[#3FB5A5]/[0.06] p-4 dark:bg-[#192022]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#3FB5A5]/15 text-[#3FB5A5]">
                   <Moon aria-hidden="true" className="h-4 w-4" />
                 </span>
                 <div>
@@ -746,12 +976,12 @@ export function ScenarioView({
                 </div>
               </div>
               {offPeakRate ? (
-                <span className="rounded bg-emerald-500/10 px-2 py-1 text-xs font-semibold text-emerald-700">
+                <span className="rounded-lg bg-[#3FB5A5]/15 px-2.5 py-1 text-xs font-semibold tabular-nums text-emerald-700 dark:text-[#7CE5D7]">
                   ~{formatRate(offPeakRate)} บ./หน่วย
                 </span>
               ) : null}
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-emerald-500/20 pt-3 text-sm">
+            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[#3FB5A5]/20 pt-3 text-sm">
               <div>
                 <span className="text-xs text-muted-foreground">
                   การใช้ไฟของคุณ
@@ -764,7 +994,7 @@ export function ScenarioView({
                 <span className="text-xs text-muted-foreground">
                   คิดเป็นสัดส่วน
                 </span>
-                <p className="text-base font-semibold tabular-nums text-emerald-600">
+                <p className="text-base font-semibold tabular-nums text-[#3FB5A5]">
                   {formatNumber(offPeakPercent)}%
                 </p>
               </div>
@@ -873,7 +1103,7 @@ export function ScenarioView({
       </div>
 
       {/* Collapsible Details: Full Comparison Table and Charts */}
-      <details className="group min-w-0 max-w-full rounded-2xl border border-border/90 bg-card/80 shadow-panel">
+      <details className="group min-w-0 max-w-full rounded-xl border border-border/90 bg-card/90 shadow-panel dark:border-white/10 dark:shadow-none">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5 font-semibold md:p-6">
           <span className="flex items-center gap-2">
             <TrendingDown aria-hidden="true" className="h-5 w-5 text-primary" />
@@ -986,7 +1216,7 @@ export function ScenarioView({
       </details>
 
       {/* Collapsible Details: Formulas and Line Items */}
-      <details className="group min-w-0 max-w-full rounded-2xl border border-border/90 bg-card/80 shadow-panel">
+      <details className="group min-w-0 max-w-full rounded-xl border border-border/90 bg-card/90 shadow-panel dark:border-white/10 dark:shadow-none">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5 font-semibold md:p-6">
           <span className="flex items-center gap-2">
             <ReceiptText aria-hidden="true" className="h-5 w-5 text-primary" />

@@ -11,8 +11,15 @@ export function WebVitalsReporter() {
     const payload = JSON.stringify({
       path: SOLAR_PATH,
       name: metric.name,
-      value: metric.value,
-      startTime: metric.startTime,
+      value:
+        typeof metric.value === "number" && Number.isFinite(metric.value)
+          ? Math.max(0, metric.value)
+          : 0,
+      startTime:
+        typeof metric.startTime === "number" &&
+        Number.isFinite(metric.startTime)
+          ? Math.max(0, metric.startTime)
+          : 0,
     });
 
     if (navigator.sendBeacon) {

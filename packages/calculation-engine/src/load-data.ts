@@ -90,6 +90,7 @@ export type ApplianceSimulationResult = {
     energyKwh: number;
     sharePercent: number;
   }>;
+  applianceKwhByIndex: number[];
 };
 
 export type LoadSummaryMetrics = {
@@ -513,6 +514,122 @@ export function detectIntervalMinutes(
   return positive.length === 0 ? null : mode(positive);
 }
 
+/**
+ * Computes air conditioner power draw (W) and duty cycle from BTU and efficiency ratio.
+ * Inverter units use SEER (already includes part-load behavior, so dutyCycle = 1);
+ * fixed-speed units use EER with a 0.7 compressor run-time factor.
+ */
+export function calculateAcParametersFromEfficiency(input: {
+  coolingCapacityBtu: number;
+  efficiencyRatio: number;
+  compressorType: "inverter" | "fixed_speed";
+}): { powerW: number; dutyCycle: number } {
+  return {
+    powerW: input.coolingCapacityBtu / input.efficiencyRatio,
+    dutyCycle: input.compressorType === "inverter" ? 1 : 0.7,
+  };
+}
+
+/**
+ * Computes daily refrigerator energy consumption (kWh/day) using either
+ * EGAT Label No.5 annual kWh (Mode 1) or capacity in cu.ft. (Mode 2).
+ */
+export function calculateRefrigeratorDailyKwh(input: {
+  mode: "refrigerator_label" | "refrigerator_capacity";
+  annualEnergyKwh?: number | undefined;
+  capacityCuFt?: number | undefined;
+}): number {
+  if (input.mode === "refrigerator_label") {
+    return (input.annualEnergyKwh ?? 0) / 365;
+  }
+  return ((input.capacityCuFt ?? 0) * 3.417) / 30;
+}
+
+/** Computes daily rice cooker energy consumption (kWh/day) across cook and keep-warm modes. */
+export function calculateRiceCookerDailyKwh(input: {
+  cookPowerW: number;
+  cookHoursPerDay: number;
+  warmPowerW: number;
+  warmHoursPerDay: number;
+}): number {
+  return (
+    (input.cookPowerW / 1000) * input.cookHoursPerDay +
+    (input.warmPowerW / 1000) * input.warmHoursPerDay
+  );
+}
+
+function computeApplianceIntervalEnergy(
+  parsed: ApplianceInput,
+  activeIntervalCount: number,
+  intervalHours: number,
+): Decimal {
+  const distributeDailyKwh = (dailyKwhPerUnit: number) =>
+    activeIntervalCount > 0
+      ? new Decimal(dailyKwhPerUnit).mul(parsed.quantity).div(activeIntervalCount)
+      : new Decimal(0);
+
+  if (
+    parsed.calculationMethod === "ac_efficiency" &&
+    parsed.coolingCapacityBtu &&
+    parsed.efficiencyRatio
+  ) {
+    const acParams = calculateAcParametersFromEfficiency({
+      coolingCapacityBtu: parsed.coolingCapacityBtu,
+      efficiencyRatio: parsed.efficiencyRatio,
+      compressorType: parsed.compressorType ?? "inverter",
+    });
+    return new Decimal(acParams.powerW)
+      .div(1000)
+      .mul(parsed.quantity)
+      .mul(acParams.dutyCycle)
+      .mul(intervalHours);
+  }
+  if (
+    parsed.calculationMethod === "refrigerator_label" &&
+    parsed.annualEnergyKwh
+  ) {
+    return distributeDailyKwh(
+      calculateRefrigeratorDailyKwh({
+        mode: "refrigerator_label",
+        annualEnergyKwh: parsed.annualEnergyKwh,
+      }),
+    );
+  }
+  if (
+    parsed.calculationMethod === "refrigerator_capacity" &&
+    parsed.capacityCuFt
+  ) {
+    return distributeDailyKwh(
+      calculateRefrigeratorDailyKwh({
+        mode: "refrigerator_capacity",
+        capacityCuFt: parsed.capacityCuFt,
+      }),
+    );
+  }
+  if (
+    parsed.calculationMethod === "rice_cooker_dual" &&
+    parsed.cookPowerW !== undefined
+  ) {
+    return distributeDailyKwh(
+      calculateRiceCookerDailyKwh({
+        cookPowerW: parsed.cookPowerW,
+        cookHoursPerDay: parsed.cookHoursPerDay ?? 0.5,
+        warmPowerW: parsed.warmPowerW ?? 0,
+        warmHoursPerDay: parsed.warmHoursPerDay ?? 0,
+      }),
+    );
+  }
+
+  const powerKw =
+    parsed.powerUnit === "W"
+      ? new Decimal(parsed.power).div(1000)
+      : new Decimal(parsed.power);
+  return powerKw
+    .mul(parsed.quantity)
+    .mul(parsed.dutyCycle)
+    .mul(intervalHours);
+}
+
 export function simulateApplianceLoadProfile(
   input: ApplianceSimulationInput,
 ): ApplianceSimulationResult {
@@ -521,6 +638,7 @@ export function simulateApplianceLoadProfile(
   const intervalHours = intervalMinutes / 60;
   const intervalsByTimestamp = new Map<string, Decimal>();
   const applianceEnergy = new Map<string, Decimal>();
+  const applianceKwhByIndex: number[] = [];
 
   for (let minute = 0; minute < 24 * 60; minute += intervalMinutes) {
     intervalsByTimestamp.set(
@@ -531,19 +649,21 @@ export function simulateApplianceLoadProfile(
 
   for (const applianceInput of input.appliances) {
     const parsed = ApplianceInputSchema.parse(applianceInput);
-    const powerKw =
-      parsed.powerUnit === "W"
-        ? new Decimal(parsed.power).div(1000)
-        : new Decimal(parsed.power);
-    const intervalEnergy = powerKw
-      .mul(parsed.quantity)
-      .mul(parsed.dutyCycle)
-      .mul(intervalHours);
-    let totalApplianceEnergy = new Decimal(0);
-
+    const activeMinutes: number[] = [];
     for (let minute = 0; minute < 24 * 60; minute += intervalMinutes) {
-      if (!isApplianceActive(parsed, input.date, minute, holidays)) continue;
+      if (isApplianceActive(parsed, input.date, minute, holidays)) {
+        activeMinutes.push(minute);
+      }
+    }
 
+    const intervalEnergy = computeApplianceIntervalEnergy(
+      parsed,
+      activeMinutes.length,
+      intervalHours,
+    );
+
+    let totalApplianceEnergy = new Decimal(0);
+    for (const minute of activeMinutes) {
       const timestamp = localDateMinuteToBangkokIso(input.date, minute);
       intervalsByTimestamp.set(
         timestamp,
@@ -554,6 +674,9 @@ export function simulateApplianceLoadProfile(
       totalApplianceEnergy = totalApplianceEnergy.plus(intervalEnergy);
     }
 
+    applianceKwhByIndex.push(
+      totalApplianceEnergy.toDecimalPlaces(6).toNumber(),
+    );
     applianceEnergy.set(
       parsed.name,
       (applianceEnergy.get(parsed.name) ?? new Decimal(0)).plus(
@@ -602,6 +725,7 @@ export function simulateApplianceLoadProfile(
         }
       : null,
     applianceShares,
+    applianceKwhByIndex,
   };
 }
 
@@ -983,30 +1107,48 @@ function localPartsToUtcIso(
   ).toISOString();
 }
 
+const bangkokPartsFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Bangkok",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  weekday: "short",
+});
+
+const weekdayNumberByShort: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
 function getBangkokParts(timestamp: string) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Bangkok",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      weekday: "short",
-    })
-      .formatToParts(new Date(timestamp))
-      .map((part) => [part.type, part.value]),
-  );
-  const dayOfWeek =
-    { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[
-      parts.weekday ?? ""
-    ] ?? 0;
-  const hour = Number(parts.hour ?? 0);
-  const minute = Number(parts.minute ?? 0);
+  let year = "";
+  let month = "";
+  let day = "";
+  let hourStr = "0";
+  let minuteStr = "0";
+  let weekday = "";
+  for (const part of bangkokPartsFormatter.formatToParts(new Date(timestamp))) {
+    if (part.type === "year") year = part.value;
+    else if (part.type === "month") month = part.value;
+    else if (part.type === "day") day = part.value;
+    else if (part.type === "hour") hourStr = part.value;
+    else if (part.type === "minute") minuteStr = part.value;
+    else if (part.type === "weekday") weekday = part.value;
+  }
+  const dayOfWeek = weekdayNumberByShort[weekday] ?? 0;
+  const hour = Number(hourStr);
+  const minute = Number(minuteStr);
 
   return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
+    date: `${year}-${month}-${day}`,
     hour,
     minute,
     dayOfWeek,
@@ -1081,12 +1223,11 @@ function isScheduleActive(
   const crossesMidnight = start > end;
   const scheduleDate =
     crossesMidnight && minuteOfDay < end ? previousDate(date) : date;
-  const local = getBangkokParts(localDateMinuteToBangkokIso(scheduleDate, 0));
+  const dayOfWeek = new Date(`${scheduleDate}T00:00:00.000Z`).getUTCDay();
   const isHoliday = holidays.has(scheduleDate);
-  const isWorkingDay =
-    local.dayOfWeek >= 1 && local.dayOfWeek <= 5 && !isHoliday;
+  const isWorkingDay = dayOfWeek >= 1 && dayOfWeek <= 5 && !isHoliday;
 
-  if (!schedule.daysOfWeek.includes(local.dayOfWeek)) return false;
+  if (!schedule.daysOfWeek.includes(dayOfWeek)) return false;
   if (schedule.workingDayOnly && !isWorkingDay) return false;
   if (schedule.holidayOnly && !isHoliday) return false;
 

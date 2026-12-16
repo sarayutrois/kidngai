@@ -47,7 +47,7 @@ export function ConfirmationDialog({
         aria-describedby="analysis-confirm-description"
         aria-labelledby="analysis-confirm-title"
         aria-modal="true"
-        className="w-full max-w-md rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-float"
+        className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-float dark:border-white/15"
         role="alertdialog"
       >
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">

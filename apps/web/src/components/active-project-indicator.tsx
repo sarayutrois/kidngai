@@ -27,7 +27,7 @@ export function ActiveProjectIndicator() {
   return (
     <Link
       aria-label={`โปรเจกต์ที่เลือก ${project.name}`}
-      className="hidden h-9 max-w-44 items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 text-sm font-medium text-primary transition hover:bg-primary/10 md:inline-flex"
+      className="hidden h-9 max-w-44 items-center gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 text-sm font-medium text-primary transition hover:bg-primary/10 dark:border-[#4F68A1]/40 dark:bg-[#283A52]/40 dark:text-[#E2E7F0] md:inline-flex"
       href="/analysis/projects"
       title={project.name}
     >

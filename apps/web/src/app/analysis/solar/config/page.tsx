@@ -4,7 +4,6 @@ import {
   type SolarSearchParams,
 } from "@/lib/solar-assumptions";
 import { SolarControls, SolarPageShell } from "../solar-page-parts";
-import { GoalDrivenCopilot } from "../goal-driven-copilot";
 
 export default async function SolarConfigPage({
   searchParams,
@@ -16,13 +15,12 @@ export default async function SolarConfigPage({
 
   return (
     <SolarPageShell active="config">
-      <GoalDrivenCopilot currentSettings={settings} />
       <SolarControls
         settings={settings}
         action="/analysis/solar"
         preferInitialSettings={hasExplicitSolarAssumptions(params)}
         savedBillContext={savedBillContext}
-        submitLabel="บันทึกสมมติฐานและกลับไปตรวจข้อมูล"
+        submitLabel="บันทึกตั้งค่าและไปประเมิน Solar"
         showSizingLink={false}
       />
     </SolarPageShell>

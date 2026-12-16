@@ -63,8 +63,9 @@ export function HeroBackgroundVideo() {
         playsInline
         poster="/solarcell-poster.jpg"
         preload="metadata"
+        suppressHydrationWarning
         tabIndex={-1}
-        className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
+        className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover object-center"
       >
         <source src="/solarcell.mp4" type="video/mp4" />
       </video>

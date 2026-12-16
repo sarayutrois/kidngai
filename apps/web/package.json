@@ -12,13 +12,13 @@
     "test": "vitest run src --testTimeout=30000"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.24.1",
     "@hookform/resolvers": "^3.10.0",
     "@supabase/supabase-js": "^2.57.4",
     "@thai-energy-planner/calculation-engine": "0.1.0",
     "@thai-energy-planner/report-engine": "0.1.0",
     "@thai-energy-planner/shared-types": "0.1.0",
     "@thai-energy-planner/tariff-engine": "0.1.0",
+    "@types/three": "^0.187.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "framer-motion": "^12.42.2",
@@ -31,6 +31,7 @@
     "react-to-pdf": "^3.2.2",
     "recharts": "^2.15.0",
     "tailwind-merge": "^2.6.0",
+    "three": "^0.187.0",
     "zod": "^3.24.1"
   },
   "devDependencies": {

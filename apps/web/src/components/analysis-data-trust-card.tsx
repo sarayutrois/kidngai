@@ -19,28 +19,8 @@ export function AnalysisDataTrustCard({
         ? "energy-panel-load border-primary/30"
         : "energy-panel-solar border-warning/45";
 
-  return (
-    <section
-      aria-label="ความน่าเชื่อถือของข้อมูล"
-      id="data-trust"
-      className={`min-w-0 scroll-mt-24 rounded-[1.35rem] border p-4 shadow-panel md:p-5 ${tone}`}
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-semibold">
-            <ShieldCheck aria-hidden="true" className="h-5 w-5 text-primary" />
-            ความน่าเชื่อถือของข้อมูลที่ใช้ตัดสินใจ
-          </p>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            {trust.summary}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
-          <Badge variant={trustVariant(trust.level)}>{trust.label}</Badge>
-          <Badge variant="outline">{trust.score}/100</Badge>
-        </div>
-      </div>
-
+  const detailsBody = (
+    <>
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <TrustMetric
           label="บิลที่ใช้"
@@ -115,6 +95,79 @@ export function AnalysisDataTrustCard({
       <p className="mt-4 rounded-md bg-background/70 p-3 text-sm font-medium leading-6">
         ขั้นต่อไป: {trust.nextAction}
       </p>
+    </>
+  );
+
+  if (compact) {
+    return (
+      <section
+        aria-label="ความน่าเชื่อถือของข้อมูล"
+        id="data-trust"
+        className={`min-w-0 scroll-mt-24 rounded-xl border px-4 py-3 shadow-panel ${tone}`}
+      >
+        <details className="group">
+          <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <ShieldCheck
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 text-primary"
+                />
+                <span>ความน่าเชื่อถือของข้อมูลที่ใช้ตัดสินใจ</span>
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                บิล {trust.billMonthCount} เดือน · โหลด {trust.profileDayCount}{" "}
+                วัน ·{" "}
+                {trust.reconciliation.isCalibrated
+                  ? "ใช้บิลปรับแล้ว"
+                  : "ยังไม่ยืนยันปรับ"}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Badge variant={trustVariant(trust.level)}>{trust.label}</Badge>
+              <Badge variant="outline">{trust.score}/100</Badge>
+              <span className="text-xs font-medium text-primary group-open:hidden">
+                ดูรายละเอียด
+              </span>
+              <span className="hidden text-xs font-medium text-primary group-open:inline">
+                ซ่อนรายละเอียด
+              </span>
+            </div>
+          </summary>
+          <div className="mt-3 border-t border-border/60 pt-3">
+            <p className="text-sm leading-6 text-muted-foreground">
+              {trust.summary}
+            </p>
+            {detailsBody}
+          </div>
+        </details>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      aria-label="ความน่าเชื่อถือของข้อมูล"
+      id="data-trust"
+      className={`min-w-0 scroll-mt-24 rounded-[1.35rem] border p-4 shadow-panel md:p-5 ${tone}`}
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <ShieldCheck aria-hidden="true" className="h-5 w-5 text-primary" />
+            ความน่าเชื่อถือของข้อมูลที่ใช้ตัดสินใจ
+          </p>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            {trust.summary}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Badge variant={trustVariant(trust.level)}>{trust.label}</Badge>
+          <Badge variant="outline">{trust.score}/100</Badge>
+        </div>
+      </div>
+
+      {detailsBody}
     </section>
   );
 }
