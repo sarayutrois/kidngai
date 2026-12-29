@@ -9,6 +9,26 @@ import type { SolarAssumptionSettings } from "@/lib/solar-assumptions";
 import type { StoredBillWorkspace } from "@/lib/local-analysis-snapshot";
 
 export type SmartHomeRoomId = "bedroom" | "living" | "kitchen" | "garage";
+export type SmartBuildingType = "home" | "shop" | "business";
+export type CompareScenarioMode = "no_solar" | "solar" | "solar_bess";
+
+export const DEFAULT_BATTERY_CAPACITY_KWH: Record<SmartBuildingType, number> = {
+  home: 10,
+  shop: 15,
+  business: 30,
+};
+
+export const DEFAULT_BATTERY_MAX_KW: Record<SmartBuildingType, number> = {
+  home: 5,
+  shop: 7,
+  business: 15,
+};
+
+export const BUILDING_SOLAR_DEFAULT_KWP: Record<SmartBuildingType, number> = {
+  home: 3.6,
+  shop: 5.5,
+  business: 10.0,
+};
 
 export type SmartHomeDataSourceKind =
   | "demo"
@@ -73,7 +93,131 @@ function createHourlyArray(fn: (hour: number) => number): number[] {
   return Array.from({ length: 24 }, (_, hour) => Math.max(0, Math.round(fn(hour))));
 }
 
-export function buildDemoSmartHome3DData(): SmartHome3DDataModel {
+export function buildDemoSmartHome3DData(
+  buildingType: SmartBuildingType = "home",
+): SmartHome3DDataModel {
+  if (buildingType === "shop") {
+    const rooms: SmartHomeRoomModel[] = [
+      {
+        id: "bedroom",
+        name: "โซนพักผ่อนชั้น 2",
+        applianceSummary: "แอร์ Inverter 12,000 BTU + ไฟตกแต่ง",
+        applianceCount: 2,
+        scheduleLabel: "10:00–20:00 น.",
+        ratedWatts: 920,
+        weekdayHourlyWatts: createHourlyArray((h) => (h >= 10 && h < 20 ? 920 : 0)),
+        weekendHourlyWatts: createHourlyArray((h) => (h >= 9 && h < 21 ? 1050 : 0)),
+      },
+      {
+        id: "living",
+        name: "โซนโคเวิร์กกิ้ง & จอเมนู",
+        applianceSummary: "แอร์ 18,000 BTU + จอทีวี + คอมพิวเตอร์",
+        applianceCount: 3,
+        scheduleLabel: "09:00–21:00 น.",
+        ratedWatts: 1620,
+        weekdayHourlyWatts: createHourlyArray((h) => (h >= 9 && h < 21 ? 1620 : 0)),
+        weekendHourlyWatts: createHourlyArray((h) => (h >= 9 && h < 22 ? 1780 : 0)),
+      },
+      {
+        id: "kitchen",
+        name: "บาร์กาแฟ & ตู้แช่เครื่องดื่ม",
+        applianceSummary: "เครื่องชงกาแฟ + ตู้แช่เค้ก + ตู้แช่เย็น",
+        applianceCount: 3,
+        scheduleLabel: "07:00–19:00 น. (ตู้แช่ 24 ชม.)",
+        ratedWatts: 2450,
+        weekdayHourlyWatts: createHourlyArray((h) => (h >= 7 && h < 19 ? 2450 : 480)),
+        weekendHourlyWatts: createHourlyArray((h) => (h >= 7 && h < 20 ? 2750 : 520)),
+      },
+      {
+        id: "garage",
+        name: "จุดชาร์จรถ & ส่งของ",
+        applianceSummary: "EV Wallbox 3.7 kW / ป้ายไฟหน้าร้าน",
+        applianceCount: 2,
+        scheduleLabel: "18:00–23:00 น.",
+        ratedWatts: 2200,
+        weekdayHourlyWatts: createHourlyArray((h) => (h >= 18 && h < 23 ? 2200 : 120)),
+        weekendHourlyWatts: createHourlyArray((h) => (h >= 17 && h < 23 ? 2400 : 120)),
+      },
+    ];
+    const sizeKwp = BUILDING_SOLAR_DEFAULT_KWP.shop;
+    const estimatedDailyKwh = computeWeightedDailyKwh(rooms);
+    return {
+      sourceKind: "demo",
+      sourceLabel: "ข้อมูลร้านค้า/คาเฟ่ตัวอย่าง",
+      hasUserData: false,
+      applianceCount: 10,
+      rooms,
+      solarSizeKwp: sizeKwp,
+      solarPeakDcKw: Number((sizeKwp * SOLAR_DC_DERATE_FACTOR).toFixed(2)),
+      solarSourceLabel: `Solar ร้านค้า ${sizeKwp.toFixed(1)} kWp`,
+      hasUserSolar: false,
+      estimatedDailyKwh,
+      estimatedMonthlyKwh: Number((estimatedDailyKwh * 30.44).toFixed(1)),
+      billBenchmark: null,
+    };
+  }
+
+  if (buildingType === "business") {
+    const rooms: SmartHomeRoomModel[] = [
+      {
+        id: "bedroom",
+        name: "ห้องประชุม & ทีมงาน",
+        applianceSummary: "แอร์สำนักงาน 24,000 BTU + โปรเจกเตอร์",
+        applianceCount: 2,
+        scheduleLabel: "08:30–18:00 น.",
+        ratedWatts: 2150,
+        weekdayHourlyWatts: createHourlyArray((h) => (h >= 8 && h < 18 ? 2150 : 0)),
+        weekendHourlyWatts: createHourlyArray((h) => (h >= 10 && h < 15 ? 850 : 0)),
+      },
+      {
+        id: "living",
+        name: "ห้องผู้บริหาร & KPI Wall",
+        applianceSummary: "แอร์ 18,000 BTU + จอ KPI + คอมพิวเตอร์",
+        applianceCount: 3,
+        scheduleLabel: "08:00–19:00 น.",
+        ratedWatts: 1850,
+        weekdayHourlyWatts: createHourlyArray((h) => (h >= 8 && h < 19 ? 1850 : 0)),
+        weekendHourlyWatts: createHourlyArray((h) => (h >= 9 && h < 16 ? 700 : 0)),
+      },
+      {
+        id: "kitchen",
+        name: "เซิร์ฟเวอร์ & ห้องเย็นสินค้า",
+        applianceSummary: "ตู้ Server Rack 24 ชม. + Chiller",
+        applianceCount: 3,
+        scheduleLabel: "ตลอด 24 ชม.",
+        ratedWatts: 2680,
+        weekdayHourlyWatts: createHourlyArray((h) => (h >= 8 && h < 18 ? 2680 : 1450)),
+        weekendHourlyWatts: createHourlyArray(() => 1450),
+      },
+      {
+        id: "garage",
+        name: "โกดัง & รถส่งของ EV",
+        applianceSummary: "ตู้ชาร์จรถส่งของ EV + ไฟคลังสินค้า",
+        applianceCount: 2,
+        scheduleLabel: "19:00–02:00 น.",
+        ratedWatts: 4200,
+        weekdayHourlyWatts: createHourlyArray((h) => (h >= 19 || h < 2 ? 4200 : 320)),
+        weekendHourlyWatts: createHourlyArray((h) => (h >= 20 || h < 1 ? 3000 : 250)),
+      },
+    ];
+    const sizeKwp = BUILDING_SOLAR_DEFAULT_KWP.business;
+    const estimatedDailyKwh = computeWeightedDailyKwh(rooms);
+    return {
+      sourceKind: "demo",
+      sourceLabel: "ข้อมูลธุรกิจ/ออฟฟิศตัวอย่าง",
+      hasUserData: false,
+      applianceCount: 10,
+      rooms,
+      solarSizeKwp: sizeKwp,
+      solarPeakDcKw: Number((sizeKwp * SOLAR_DC_DERATE_FACTOR).toFixed(2)),
+      solarSourceLabel: `Solar ธุรกิจ ${sizeKwp.toFixed(1)} kWp`,
+      hasUserSolar: false,
+      estimatedDailyKwh,
+      estimatedMonthlyKwh: Number((estimatedDailyKwh * 30.44).toFixed(1)),
+      billBenchmark: null,
+    };
+  }
+
   const rooms: SmartHomeRoomModel[] = [
     {
       id: "bedroom",
@@ -586,4 +730,160 @@ export function estimateSolarDcKwForPeak(
   if (hour < 6 || hour >= 18 || peakDcKw <= 0) return 0;
   const phase = (hour - 6) / 12;
   return Number((Math.sin(phase * Math.PI) * peakDcKw).toFixed(2));
+}
+
+/**
+ * Maps configured Solar system size (kWp) to visible 3D panel count.
+ */
+export function resolveVisibleSolarPanelCount(
+  solarSizeKwp: number,
+  maxPanels: number,
+  solarEnabled: boolean,
+): number {
+  if (!solarEnabled || maxPanels <= 0 || solarSizeKwp <= 0) return 0;
+  if (maxPanels >= 12) {
+    // Business roof: up to 12 panels (~0.9 kWp/panel visual scaling)
+    return Math.max(4, Math.min(maxPanels, Math.round((solarSizeKwp / 10) * maxPanels)));
+  }
+  // Home / Shop roof: up to 8 panels
+  if (solarSizeKwp <= 2.2) return Math.min(maxPanels, 4);
+  if (solarSizeKwp <= 4.0) return Math.min(maxPanels, 6);
+  return maxPanels;
+}
+
+export type HourlyBatteryFlowStep = {
+  hour: number;
+  socPct: number;
+  chargeKw: number;
+  dischargeKw: number;
+  gridImportKw: number;
+  gridExportKw: number;
+};
+
+/**
+ * Runs a deterministic 2-pass steady-state 24-hour battery (BESS) dispatch loop.
+ * Charges on solar surplus and discharges when load exceeds solar AC.
+ */
+export function simulate24HourBatteryFlow(input: {
+  hourlyLoadKw: number[];
+  hourlySolarAcKw: number[];
+  batteryCapacityKwh: number;
+  maxPowerKw: number;
+  enabled: boolean;
+}): HourlyBatteryFlowStep[] {
+  const cap = Math.max(0, input.batteryCapacityKwh);
+  const maxP = Math.max(0, input.maxPowerKw);
+  const minSoc = 0.15;
+  const maxSoc = 0.95;
+  const chargeEff = Math.sqrt(0.92);
+  const dischargeEff = Math.sqrt(0.92);
+
+  if (!input.enabled || cap <= 0 || maxP <= 0) {
+    return Array.from({ length: 24 }, (_, hour) => {
+      const load = Math.max(0, input.hourlyLoadKw[hour] ?? 0);
+      const solar = Math.max(0, input.hourlySolarAcKw[hour] ?? 0);
+      return {
+        hour,
+        socPct: 0,
+        chargeKw: 0,
+        dischargeKw: 0,
+        gridImportKw: Number(Math.max(0, load - solar).toFixed(2)),
+        gridExportKw: Number(Math.max(0, solar - load).toFixed(2)),
+      };
+    });
+  }
+
+  let soc = 0.4;
+  let lastPass: HourlyBatteryFlowStep[] = [];
+
+  for (let pass = 0; pass < 2; pass += 1) {
+    const steps: HourlyBatteryFlowStep[] = [];
+    for (let hour = 0; hour < 24; hour += 1) {
+      const load = Math.max(0, input.hourlyLoadKw[hour] ?? 0);
+      const solar = Math.max(0, input.hourlySolarAcKw[hour] ?? 0);
+      const net = solar - load; // + surplus, - deficit
+      let chargeKw = 0;
+      let dischargeKw = 0;
+      let gridImportKw = 0;
+      let gridExportKw = 0;
+
+      if (net >= 0) {
+        const headroomKwh = Math.max(0, (maxSoc - soc) * cap);
+        chargeKw = Math.min(net, maxP, headroomKwh / chargeEff);
+        soc = Math.min(maxSoc, soc + (chargeKw * chargeEff) / cap);
+        gridExportKw = Math.max(0, net - chargeKw);
+      } else {
+        const deficit = -net;
+        const availableKwh = Math.max(0, (soc - minSoc) * cap);
+        dischargeKw = Math.min(deficit, maxP, availableKwh * dischargeEff);
+        soc = Math.max(minSoc, soc - dischargeKw / (dischargeEff * cap));
+        gridImportKw = Math.max(0, deficit - dischargeKw);
+      }
+
+      steps.push({
+        hour,
+        socPct: Math.round(soc * 100),
+        chargeKw: Number(chargeKw.toFixed(2)),
+        dischargeKw: Number(dischargeKw.toFixed(2)),
+        gridImportKw: Number(gridImportKw.toFixed(2)),
+        gridExportKw: Number(gridExportKw.toFixed(2)),
+      });
+    }
+    lastPass = steps;
+  }
+
+  return lastPass;
+}
+
+export type CostComparisonSummary = {
+  noSolarMonthlyThb: number;
+  solarMonthlyThb: number;
+  solarBessMonthlyThb: number;
+  solarSavingsMonthlyThb: number;
+  solarBessSavingsMonthlyThb: number;
+};
+
+export function computeDailyAndMonthlyCostComparison(input: {
+  hourlyLoadKw: number[];
+  hourlySolarAcKw: number[];
+  isWeekend: boolean;
+  batteryCapacityKwh: number;
+  batteryMaxPowerKw: number;
+  onPeakRate: number;
+  offPeakRate: number;
+}): CostComparisonSummary {
+  const rateForHour = (h: number) =>
+    !input.isWeekend && h >= 9 && h < 22 ? input.onPeakRate : input.offPeakRate;
+
+  const noSolarDaily = input.hourlyLoadKw.reduce(
+    (sum, kw, h) => sum + Math.max(0, kw) * rateForHour(h),
+    0,
+  );
+  const solarDaily = input.hourlyLoadKw.reduce((sum, kw, h) => {
+    const solar = Math.max(0, input.hourlySolarAcKw[h] ?? 0);
+    return sum + Math.max(0, kw - solar) * rateForHour(h);
+  }, 0);
+  const bessSteps = simulate24HourBatteryFlow({
+    hourlyLoadKw: input.hourlyLoadKw,
+    hourlySolarAcKw: input.hourlySolarAcKw,
+    batteryCapacityKwh: input.batteryCapacityKwh,
+    maxPowerKw: input.batteryMaxPowerKw,
+    enabled: true,
+  });
+  const solarBessDaily = bessSteps.reduce(
+    (sum, step) => sum + step.gridImportKw * rateForHour(step.hour),
+    0,
+  );
+
+  const days = 30.44;
+  const noSolarMonthlyThb = Math.round(noSolarDaily * days);
+  const solarMonthlyThb = Math.round(solarDaily * days);
+  const solarBessMonthlyThb = Math.round(solarBessDaily * days);
+  return {
+    noSolarMonthlyThb,
+    solarMonthlyThb,
+    solarBessMonthlyThb,
+    solarSavingsMonthlyThb: Math.max(0, noSolarMonthlyThb - solarMonthlyThb),
+    solarBessSavingsMonthlyThb: Math.max(0, noSolarMonthlyThb - solarBessMonthlyThb),
+  };
 }

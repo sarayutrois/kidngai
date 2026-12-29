@@ -5,8 +5,11 @@ import {
   buildUserSmartHome3DData,
   classifyApplianceToRoom,
   computeApplianceWattsAtHour,
+  computeDailyAndMonthlyCostComparison,
   estimateSolarDcKwForPeak,
+  resolveVisibleSolarPanelCount,
   scheduleOverlapFractionInHour,
+  simulate24HourBatteryFlow,
 } from "./smart-home-3d-data";
 import type { StoredApplianceWorkspace } from "./local-appliance-workspace";
 import type { SolarAssumptionSettings } from "./solar-assumptions";
@@ -201,5 +204,66 @@ describe("smart-home-3d-data", () => {
       2,
     );
     expect(estimateSolarDcKwForPeak(22, demo.solarPeakDcKw)).toBe(0);
+  });
+
+  it("provides distinct shop and business demo profiles", () => {
+    const shop = buildDemoSmartHome3DData("shop");
+    const business = buildDemoSmartHome3DData("business");
+    expect(shop.solarSizeKwp).toBeGreaterThan(3.6);
+    expect(business.solarSizeKwp).toBeGreaterThan(shop.solarSizeKwp);
+    expect(shop.rooms).toHaveLength(4);
+    expect(business.rooms).toHaveLength(4);
+  });
+
+  it("scales visible solar panels dynamically by kWp and solar toggle", () => {
+    expect(resolveVisibleSolarPanelCount(5, 8, false)).toBe(0);
+    expect(resolveVisibleSolarPanelCount(2, 8, true)).toBe(4);
+    expect(resolveVisibleSolarPanelCount(3.6, 8, true)).toBe(6);
+    expect(resolveVisibleSolarPanelCount(6, 8, true)).toBe(8);
+    expect(resolveVisibleSolarPanelCount(10, 12, true)).toBe(12);
+    expect(resolveVisibleSolarPanelCount(5, 12, true)).toBe(6);
+  });
+
+  it("simulates steady-state 24h battery SoC bounded between 15% and 95%", () => {
+    const load = Array.from({ length: 24 }, (_, h) => (h >= 18 && h <= 22 ? 2.5 : 0.6));
+    const solar = Array.from({ length: 24 }, (_, h) =>
+      h >= 6 && h < 18 ? Math.sin(((h - 6) / 12) * Math.PI) * 4.5 : 0,
+    );
+    const steps = simulate24HourBatteryFlow({
+      hourlyLoadKw: load,
+      hourlySolarAcKw: solar,
+      batteryCapacityKwh: 10,
+      maxPowerKw: 5,
+      enabled: true,
+    });
+    expect(steps).toHaveLength(24);
+    for (const s of steps) {
+      expect(s.socPct).toBeGreaterThanOrEqual(15);
+      expect(s.socPct).toBeLessThanOrEqual(95);
+    }
+    expect(steps.some((s) => s.chargeKw > 0)).toBe(true);
+    expect(steps[12]!.socPct).toBe(95);
+    expect(steps[19]!.dischargeKw).toBeGreaterThan(0);
+  });
+
+  it("computes monotonic cost savings across no-solar, solar, and solar+BESS", () => {
+    const load = Array.from({ length: 24 }, (_, h) => (h >= 18 && h <= 22 ? 2.2 : 0.9));
+    const solar = Array.from({ length: 24 }, (_, h) =>
+      h >= 6 && h < 18 ? Math.sin(((h - 6) / 12) * Math.PI) * 4.2 : 0,
+    );
+    const cmp = computeDailyAndMonthlyCostComparison({
+      hourlyLoadKw: load,
+      hourlySolarAcKw: solar,
+      isWeekend: false,
+      batteryCapacityKwh: 10,
+      batteryMaxPowerKw: 5,
+      onPeakRate: 5.79,
+      offPeakRate: 2.63,
+    });
+    expect(cmp.solarMonthlyThb).toBeLessThan(cmp.noSolarMonthlyThb);
+    expect(cmp.solarBessMonthlyThb).toBeLessThanOrEqual(cmp.solarMonthlyThb);
+    expect(cmp.solarBessSavingsMonthlyThb).toBeGreaterThanOrEqual(
+      cmp.solarSavingsMonthlyThb,
+    );
   });
 });

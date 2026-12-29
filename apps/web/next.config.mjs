@@ -41,7 +41,7 @@ const nextConfig = {
               "font-src 'self' data: https://fonts.gstatic.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""}`,
-              "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+              "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co",
             ].join("; "),
           },
         ],

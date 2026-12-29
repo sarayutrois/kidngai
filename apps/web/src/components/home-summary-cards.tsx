@@ -3,7 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { readActiveProject } from "@/lib/active-project";
+import {
+  activeProjectChangedEvent,
+  readActiveProject,
+} from "@/lib/active-project";
+import { analysisStorageChangedEvent } from "@/lib/analysis-storage";
 import {
   readStoredBillWorkspace,
   storedBillWorkspaceMatchesProject,
@@ -65,76 +69,94 @@ export function HomeSummaryCards() {
   });
 
   useEffect(() => {
-    try {
-      const projectId = readActiveProject(window.localStorage)?.id;
-      const bills = readStoredBillWorkspace();
-      const solar = readStoredSolarAnalysis(window.localStorage, projectId);
+    const syncSummary = () => {
+      try {
+        const projectId = readActiveProject(window.localStorage)?.id;
+        const bills = readStoredBillWorkspace();
+        const solar = readStoredSolarAnalysis(window.localStorage, projectId);
 
-      const matchingBills = storedBillWorkspaceMatchesProject(bills, projectId)
-        ? bills
-        : null;
-      const validBillRows =
-        matchingBills && matchingBills.mode === "user"
-          ? matchingBills.rows
-              .map((row) => ({
-                month: row.month,
-                cost: Number(String(row.totalCostThb).replace(/,/g, "").trim()),
-              }))
-              .filter((row) => row.month && Number.isFinite(row.cost) && row.cost > 0)
-              .sort((a, b) => a.month.localeCompare(b.month))
-          : [];
-      const hasValidBills = validBillRows.length > 0;
-      const hasValidSolar = solar !== null && solar.result?.ok === true;
+        const matchingBills = storedBillWorkspaceMatchesProject(bills, projectId)
+          ? bills
+          : null;
+        const validBillRows =
+          matchingBills && matchingBills.mode === "user"
+            ? matchingBills.rows
+                .map((row) => ({
+                  month: row.month,
+                  cost: Number(
+                    String(row.totalCostThb).replace(/,/g, "").trim(),
+                  ),
+                }))
+                .filter(
+                  (row) => row.month && Number.isFinite(row.cost) && row.cost > 0,
+                )
+                .sort((a, b) => a.month.localeCompare(b.month))
+            : [];
+        const hasValidBills = validBillRows.length > 0;
+        const hasValidSolar = solar !== null && solar.result?.ok === true;
 
-      if (hasValidBills || hasValidSolar) {
-        setHasUserData(true);
-        const avgCost = hasValidBills
-          ? Math.round(
-              validBillRows.reduce((acc, row) => acc + row.cost, 0) /
-                validBillRows.length,
-            )
-          : 0;
-        const monthlyBars = validBillRows.slice(-12).map((row) => ({
-          month: shortMonthLabel(row.month),
-          cost: row.cost,
-        }));
+        if (hasValidBills || hasValidSolar) {
+          setHasUserData(true);
+          const avgCost = hasValidBills
+            ? Math.round(
+                validBillRows.reduce((acc, row) => acc + row.cost, 0) /
+                  validBillRows.length,
+              )
+            : 0;
+          const monthlyBars = validBillRows.slice(-12).map((row) => ({
+            month: shortMonthLabel(row.month),
+            cost: row.cost,
+          }));
 
-        const solarAnalysis = solar?.result?.ok ? solar.result.analysis : null;
+          const solarAnalysis = solar?.result?.ok ? solar.result.analysis : null;
 
-        setUserData({
-          monthlyBill: avgCost,
-          monthlyBars,
-          hasBills: hasValidBills,
-          hasSolar: hasValidSolar,
-          solarSizeKwp:
-            solarAnalysis?.sizing?.recommended?.systemSizeKwp ??
-            solarAnalysis?.solarProfile?.assumptionsSnapshot?.systemSizeKwp,
-          solarSavings:
-            solarAnalysis?.billComparison?.netAnnualBenefit ??
-            solarAnalysis?.financial?.annualNetBenefitYear1,
-          solarPayback:
-            solarAnalysis?.sizing?.recommended?.simplePaybackYears ??
-            solarAnalysis?.financial?.simplePaybackYears ??
-            undefined,
-        });
-      } else {
+          setUserData({
+            monthlyBill: avgCost,
+            monthlyBars,
+            hasBills: hasValidBills,
+            hasSolar: hasValidSolar,
+            solarSizeKwp:
+              solarAnalysis?.sizing?.recommended?.systemSizeKwp ??
+              solarAnalysis?.solarProfile?.assumptionsSnapshot?.systemSizeKwp,
+            solarSavings:
+              solarAnalysis?.billComparison?.netAnnualBenefit ??
+              solarAnalysis?.financial?.annualNetBenefitYear1,
+            solarPayback:
+              solarAnalysis?.sizing?.recommended?.simplePaybackYears ??
+              solarAnalysis?.financial?.simplePaybackYears ??
+              undefined,
+          });
+        } else {
+          setHasUserData(false);
+        }
+      } catch {
         setHasUserData(false);
       }
-    } catch {
-      setHasUserData(false);
-    }
+    };
+
+    syncSummary();
+    window.addEventListener("storage", syncSummary);
+    window.addEventListener("focus", syncSummary);
+    window.addEventListener(analysisStorageChangedEvent, syncSummary);
+    window.addEventListener(activeProjectChangedEvent, syncSummary);
+    return () => {
+      window.removeEventListener("storage", syncSummary);
+      window.removeEventListener("focus", syncSummary);
+      window.removeEventListener(analysisStorageChangedEvent, syncSummary);
+      window.removeEventListener(activeProjectChangedEvent, syncSummary);
+    };
   }, []);
 
+  if (!hasUserData) return null;
+
   const chartBars =
-    hasUserData && userData.monthlyBars.length > 0
-      ? userData.monthlyBars
-      : sampleMonthlyBills;
+    userData.monthlyBars.length > 0 ? userData.monthlyBars : sampleMonthlyBills;
   const maxBarCost = Math.max(1, ...chartBars.map((b) => b.cost));
 
   return (
     <section
       aria-labelledby="summary-heading"
-      className="mt-20 border-t border-border pt-14"
+      className="mt-14 border-t border-border pt-10"
     >
       {/* Summary Header */}
       <div className="mb-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">

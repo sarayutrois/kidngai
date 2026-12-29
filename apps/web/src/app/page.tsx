@@ -1,7 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import { BioForgeHomeHero } from "@/components/bioforge-home-hero";
 import { SmartHome3DVisualizer } from "@/components/smart-home-3d-visualizer";
-import { HomeBentoShowcase } from "@/components/home-bento-showcase";
 import { HomeSummaryCards } from "@/components/home-summary-cards";
 import { PageContainer } from "@/components/app-shell";
 
@@ -14,7 +13,7 @@ export default async function Home({
 
   return (
     <main className="overflow-x-clip pb-16">
-      {/* 1. Unified Split Hero + Start Flow (Left Goal/Audience Picker | Right Solar Energy HUD) */}
+      {/* 1. Unified 3D Hero (Single CTA) */}
       <BioForgeHomeHero fresh={fresh} />
 
       {/* 2. Interactive 3D Smart Home Energy Flow Model */}
@@ -23,10 +22,7 @@ export default async function Home({
       </section>
 
       <PageContainer>
-        {/* 3. Focused Interactive Scenario Tabs + Step-by-Step Optimization Curve */}
-        <HomeBentoShowcase />
-
-        {/* 4. Personal Energy Summary Cards */}
+        {/* 3. Personal Energy Summary Cards (shown only when user has saved data) */}
         <HomeSummaryCards />
 
         {/* Quiet Editorial Privacy Footer */}
