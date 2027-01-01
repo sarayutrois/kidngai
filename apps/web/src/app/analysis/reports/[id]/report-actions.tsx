@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Download, FileJson, FileSpreadsheet, Printer } from "lucide-react";
-import { exportToCsv, exportToJson } from "@thai-energy-planner/report-engine";
+import { Download, FileSpreadsheet, Printer } from "lucide-react";
+import { exportToCsv } from "@thai-energy-planner/report-engine";
 import { Button } from "@/components/ui/button";
 
 type CsvRow = Record<string, string | number | null | undefined>;
@@ -22,7 +22,6 @@ export function ReportActions({
 }) {
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [pdfError, setPdfError] = useState("");
-  const canExportJson = jsonData !== undefined;
   const canExportCsv = Boolean(csvRows?.length);
   const canExportPdf = jsonData !== undefined && Boolean(pdfTargetId);
 
@@ -95,23 +94,6 @@ export function ReportActions({
         >
           <Download aria-hidden="true" className="h-3.5 w-3.5" />
           {isGeneratingPdf ? "กำลังสร้าง PDF..." : pdfLabel}
-        </Button>
-        <Button
-          disabled={!canExportJson}
-          onClick={() => {
-            if (!canExportJson) return;
-            downloadTextFile(
-              `${safeFileName(fileBaseName)}.json`,
-              exportToJson(jsonData),
-              "application/json;charset=utf-8",
-            );
-          }}
-          size="sm"
-          type="button"
-          variant="outline"
-        >
-          <FileJson aria-hidden="true" className="h-3.5 w-3.5" />
-          ดาวน์โหลด JSON
         </Button>
         <Button
           disabled={!canExportCsv}

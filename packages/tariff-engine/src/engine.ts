@@ -241,53 +241,74 @@ export function calculateTouBill(
     input.tariffVersion.roundingPolicy,
   );
 
-  let peakEnergyKwh = zero;
-  let offPeakEnergyKwh = zero;
-  let peakEnergyChargeExact = zero;
-  let offPeakEnergyChargeExact = zero;
-  let ftChargeExact = zero;
+  const includeTraces = input.includeIntervalTraces !== false;
+  const holidayDateSet = new Set(input.tariffVersion.holidays.map((h) => h.date));
+  const fixedFtPeriod = input.ftBillDate
+    ? selectFtPeriod(input.tariffVersion.ftPeriods, input.ftBillDate)
+    : null;
+  const fixedFtRateNum = fixedFtPeriod ? Number(fixedFtPeriod.ftThbPerKwh) : 0;
+  const fixedFtRateStr = fixedFtPeriod ? fixedFtRateNum.toFixed(6) : "";
+
+  let peakEnergyKwhNum = 0;
+  let offPeakEnergyKwhNum = 0;
+  let peakEnergyChargeNum = 0;
+  let offPeakEnergyChargeNum = 0;
+  let ftChargeNum = 0;
   const traces: IntervalTrace[] = [];
 
   for (const interval of input.intervals) {
-    const energyKwh = toDecimal(interval.energyKwh);
+    const energyKwhNum = Number(interval.energyKwh);
     const local = getBangkokParts(interval.timestamp);
-    const holiday = findHoliday(input.tariffVersion.holidays, local.date);
+    const isHoliday = holidayDateSet.has(local.date);
     const period = selectTouPeriod(
       input.tariffVersion.touPeriods,
       interval.timestamp,
-      Boolean(holiday),
+      isHoliday,
     );
-    const intervalCharge = energyKwh.mul(period.rateThbPerKwh);
-    const ftPeriod = selectFtPeriod(
-      input.tariffVersion.ftPeriods,
-      input.ftBillDate ?? interval.timestamp,
-    );
-    const intervalFtCharge = energyKwh.mul(ftPeriod.ftThbPerKwh);
+    const rateNum = Number(period.rateThbPerKwh);
+    const intervalChargeNum = energyKwhNum * rateNum;
+    const ftPeriod =
+      fixedFtPeriod ??
+      selectFtPeriod(input.tariffVersion.ftPeriods, interval.timestamp);
+    const ftRateNum = fixedFtPeriod
+      ? fixedFtRateNum
+      : Number(ftPeriod.ftThbPerKwh);
+    const intervalFtChargeNum = energyKwhNum * ftRateNum;
 
     if (period.periodType === "peak") {
-      peakEnergyKwh = peakEnergyKwh.plus(energyKwh);
-      peakEnergyChargeExact = peakEnergyChargeExact.plus(intervalCharge);
+      peakEnergyKwhNum += energyKwhNum;
+      peakEnergyChargeNum += intervalChargeNum;
     } else {
-      offPeakEnergyKwh = offPeakEnergyKwh.plus(energyKwh);
-      offPeakEnergyChargeExact = offPeakEnergyChargeExact.plus(intervalCharge);
+      offPeakEnergyKwhNum += energyKwhNum;
+      offPeakEnergyChargeNum += intervalChargeNum;
     }
 
-    ftChargeExact = ftChargeExact.plus(intervalFtCharge);
-    traces.push({
-      timestamp: interval.timestamp,
-      localDate: local.date,
-      localTime: local.time,
-      dayOfWeek: local.dayOfWeek,
-      isHoliday: Boolean(holiday),
-      periodLabel: period.label,
-      periodType: period.periodType,
-      energyKwh: decimalToFixed(energyKwh, roundingPolicy.energyDecimalPlaces),
-      rateThbPerKwh: decimalToFixed(toDecimal(period.rateThbPerKwh), 6),
-      energyChargeThb: decimalToFixed(intervalCharge, 6),
-      ftRateThbPerKwh: decimalToFixed(toDecimal(ftPeriod.ftThbPerKwh), 6),
-      ftChargeThb: decimalToFixed(intervalFtCharge, 6),
-    });
+    ftChargeNum += intervalFtChargeNum;
+    if (includeTraces) {
+      traces.push({
+        timestamp: interval.timestamp,
+        localDate: local.date,
+        localTime: local.time,
+        dayOfWeek: local.dayOfWeek,
+        isHoliday,
+        periodLabel: period.label,
+        periodType: period.periodType,
+        energyKwh: energyKwhNum.toFixed(roundingPolicy.energyDecimalPlaces),
+        rateThbPerKwh: rateNum.toFixed(6),
+        energyChargeThb: intervalChargeNum.toFixed(6),
+        ftRateThbPerKwh: fixedFtPeriod
+          ? fixedFtRateStr
+          : ftRateNum.toFixed(6),
+        ftChargeThb: intervalFtChargeNum.toFixed(6),
+      });
+    }
   }
+
+  const peakEnergyKwh = new Decimal(peakEnergyKwhNum);
+  const offPeakEnergyKwh = new Decimal(offPeakEnergyKwhNum);
+  const peakEnergyChargeExact = new Decimal(peakEnergyChargeNum);
+  const offPeakEnergyChargeExact = new Decimal(offPeakEnergyChargeNum);
+  const ftChargeExact = new Decimal(ftChargeNum);
 
   const totalEnergyKwh = peakEnergyKwh.plus(offPeakEnergyKwh);
   const demandChargeExact = calculateDemandCharge(

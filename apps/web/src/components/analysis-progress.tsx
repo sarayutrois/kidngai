@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckCircle2, Circle, LockKeyhole } from "lucide-react";
+import { CheckCircle2, Circle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import {
   localAnalysisReportMatchesProject,
@@ -48,13 +48,6 @@ function buildSteps(projectId?: string): Step[] {
   }
 
   return [
-    {
-      label: "เริ่มต้น",
-      href: "/",
-      activePaths: ["/", "/analysis/new"],
-      done: true,
-      missing: "เลือกเป้าหมาย",
-    },
     {
       label: "รูปแบบการใช้ไฟ",
       href: "/analysis/load-data/appliances",
@@ -136,10 +129,6 @@ export function AnalysisProgress() {
         >
           {steps.map((step, index) => {
             const active = index === currentIndex;
-            const unlocked =
-              index === 0 ||
-              steps.slice(0, index).some((item) => item.done) ||
-              active;
             return (
               <li key={step.href} className="shrink-0">
                 <Link
@@ -159,15 +148,10 @@ export function AnalysisProgress() {
                       aria-hidden="true"
                       className="h-3.5 w-3.5 shrink-0 text-[#3FB5A5]"
                     />
-                  ) : unlocked ? (
+                  ) : (
                     <Circle
                       aria-hidden="true"
                       className={`h-3 w-3 shrink-0 ${active ? "text-white/80" : "text-muted-foreground/70"}`}
-                    />
-                  ) : (
-                    <LockKeyhole
-                      aria-hidden="true"
-                      className="h-3 w-3 shrink-0 text-muted-foreground/60"
                     />
                   )}
                   <span className="whitespace-nowrap">
@@ -178,9 +162,6 @@ export function AnalysisProgress() {
             );
           })}
         </ol>
-        <p className="hidden shrink-0 text-[11px] text-muted-foreground xl:block">
-          บันทึกอัตโนมัติในเครื่อง
-        </p>
       </div>
     </aside>
   );

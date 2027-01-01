@@ -173,4 +173,36 @@ describe("analysis dataset fingerprints", () => {
       }).profileFingerprint,
     );
   });
+
+  it("supports profile-only fingerprints when no bills are saved", () => {
+    const saved = createAnalysisDatasetFingerprint({
+      billSnapshot: null,
+      profileSnapshot,
+    });
+    const [firstInterval, secondInterval] = profileSnapshot.rows;
+    const changedProfile = {
+      ...profileSnapshot,
+      rows: [{ ...firstInterval!, energyKwh: 8 }, secondInterval!],
+    };
+
+    expect(saved.billFingerprint).toBe("no-bills");
+    expect(
+      isCurrentAnalysisDataset(
+        saved,
+        createAnalysisDatasetFingerprint({
+          billSnapshot: null,
+          profileSnapshot,
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isCurrentAnalysisDataset(
+        saved,
+        createAnalysisDatasetFingerprint({
+          billSnapshot: null,
+          profileSnapshot: changedProfile,
+        }),
+      ),
+    ).toBe(false);
+  });
 });

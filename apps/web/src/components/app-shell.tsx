@@ -18,11 +18,7 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { FontSizeToggle } from "@/components/font-size-toggle";
 import { AnalysisProgress } from "@/components/analysis-progress";
-import {
-  AnalysisSessionDialog,
-  StartNewAnalysisButton,
-} from "@/components/analysis-session-dialog";
-import { SampleBillNotice } from "@/components/sample-bill-notice";
+import { AnalysisSessionDialog, StartNewAnalysisButton } from "@/components/analysis-session-dialog";
 import {
   SmartHomeHeaderTrigger,
   SmartHomeLivePanel,
@@ -40,7 +36,12 @@ type NavItem = {
 
 const navigationItems: NavItem[] = [
   { label: "หน้าแรก", href: "/", icon: Home, exact: true },
-  { label: "ข้อมูลค่าไฟ", href: "/analysis/load-data", icon: ReceiptText },
+  {
+    label: "ข้อมูลค่าไฟ",
+    href: "/analysis/load-data/appliances",
+    matchPrefix: "/analysis/load-data",
+    icon: ReceiptText,
+  },
   { label: "เปรียบเทียบ TOU", href: "/analysis/scenarios", icon: BarChart3 },
   {
     label: "ประเมิน Solar",
@@ -56,7 +57,6 @@ const breadcrumbLabels: Array<{ href: string; label: string }> = [
   { href: "/analysis/load-data/dashboard", label: "ตรวจสอบข้อมูล" },
   { href: "/analysis/load-data/bills", label: "บิลค่าไฟ" },
   { href: "/analysis/load-data/import", label: "นำเข้าข้อมูลมิเตอร์" },
-  { href: "/analysis/load-data", label: "ข้อมูลค่าไฟ" },
   { href: "/analysis/scenarios", label: "เปรียบเทียบ TOU" },
   { href: "/analysis/solar/config", label: "ตั้งค่าสมมติฐาน" },
   { href: "/analysis/solar", label: "ประเมิน Solar" },
@@ -380,15 +380,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <AnalysisProgress />
         <AnalysisSessionDialog />
 
-        {pathname.startsWith("/analysis") ? (
-          <div className="mx-auto w-full max-w-[1380px] px-4 pt-3 md:px-6">
-            <SampleBillNotice />
-          </div>
-        ) : null}
-
         {/* Main Content Canvas */}
         <div
-          className="content-enter flex-1 pb-16"
+          className={cn(
+            "content-enter flex-1",
+            pathname === "/" ? "pb-6" : "pb-16",
+          )}
           id="main-content"
           tabIndex={-1}
         >

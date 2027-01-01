@@ -26,14 +26,10 @@ import {
   readActiveProject,
 } from "@/lib/active-project";
 import {
-  canExportCurrentReport,
   getReportReadinessStatus,
   type ReportReadinessInput,
 } from "./report-readiness-state";
-import {
-  analysisGoalCopy,
-  getAnalysisGoalGuidance,
-} from "@/lib/analysis-preferences";
+import { getAnalysisGoalGuidance } from "@/lib/analysis-preferences";
 import { useAnalysisGoal } from "@/lib/use-analysis-goal";
 
 const emptyReadiness: ReportReadinessInput = {
@@ -49,7 +45,7 @@ const emptyReadiness: ReportReadinessInput = {
 const labels = {
   no_data: "ยังไม่มีข้อมูล",
   incomplete: "ข้อมูลไม่ครบ",
-  low_confidence: "รายงานอาจมีความน่าเชื่อถือต่ำ",
+  low_confidence: "พร้อมสร้างรายงาน",
   ready: "พร้อมสร้างรายงาน",
 } as const;
 
@@ -142,15 +138,19 @@ export function ReportReadinessPanel() {
     [readiness],
   );
   const dataChecks = [
+    ...(readiness.hasBills
+      ? [
+          {
+            label: "ข้อมูลค่าไฟ",
+            done: readiness.hasBills,
+            missing: "เพิ่มข้อมูลค่าไฟอย่างน้อย 1 เดือน",
+          },
+        ]
+      : []),
     {
-      label: "ข้อมูลค่าไฟ",
-      done: readiness.hasBills,
-      missing: "เพิ่มข้อมูลค่าไฟอย่างน้อย 1 เดือน",
-    },
-    {
-      label: "Load Profile",
+      label: "รูปแบบการใช้ไฟ (Load Profile)",
       done: readiness.hasLoadProfile,
-      missing: "สร้างหรือนำเข้า Load Profile",
+      missing: "สร้างรูปแบบการใช้ไฟจากเครื่องใช้ไฟฟ้า",
     },
   ];
   const analysisChecks = [
@@ -174,19 +174,17 @@ export function ReportReadinessPanel() {
       Number(right.module === preferred) - Number(left.module === preferred)
     );
   });
-  const checks = [
-    ...dataChecks,
-    ...orderedAnalysisChecks,
-    {
-      label: "Tariff version และผลที่ตรวจสอบได้",
-      done: readiness.hasTariffTrace && readiness.hasVerifiedResult,
-      missing: "บันทึกผล Scenario หรือ Solar ที่มี tariff trace",
-    },
-  ];
+  const checks = [...dataChecks, ...orderedAnalysisChecks];
   const missing = checks
     .filter((item) => !item.done)
     .map((item) => item.missing);
-  const canExport = canExportCurrentReport(status);
+  const hasAnyExportableReport = exportReports.length > 0;
+  const displayStatus = hasAnyExportableReport
+    ? "ready"
+    : !readiness.hasLoadProfile && !readiness.hasBills
+      ? "no_data"
+      : "incomplete";
+  const canExport = hasAnyExportableReport;
   const exportReason = canExport
     ? "เลือกเปิดรายงานที่บันทึกไว้เพื่อ export"
     : (missing[0] ?? "ยังไม่มีรายงานที่บันทึกไว้");
@@ -204,23 +202,15 @@ export function ReportReadinessPanel() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge
               variant={
-                status === "ready"
+                displayStatus === "ready"
                   ? "success"
-                  : status === "no_data"
+                  : displayStatus === "no_data"
                     ? "outline"
                     : "warning"
               }
             >
-              {labels[status]}
+              {labels[displayStatus]}
             </Badge>
-            <Badge variant="outline">
-              เป้าหมาย: {analysisGoalCopy[goal].label}
-            </Badge>
-            {status === "low_confidence" ? (
-              <span className="text-sm text-muted-foreground">
-                มีบิลน้อยกว่า 6 เดือน
-              </span>
-            ) : null}
           </div>
           <div className="grid gap-2">
             {checks.map((item) => (
@@ -235,16 +225,16 @@ export function ReportReadinessPanel() {
               </div>
             ))}
           </div>
-          {status === "no_data" ? (
+          {displayStatus === "no_data" ? (
             <p className="rounded-md border border-dashed border-border p-3 text-sm text-muted-foreground">
-              ยังไม่มีข้อมูลสำหรับสร้างรายงาน เพิ่มบิลหรือ Load Profile
-              ก่อนเริ่มวิเคราะห์
+              ยังไม่มีข้อมูลสำหรับสร้างรายงาน
+              สร้างรูปแบบการใช้ไฟแล้ววิเคราะห์ TOU หรือ Solar ก่อน
             </p>
           ) : null}
-          {status === "incomplete" ? (
+          {displayStatus === "incomplete" ? (
             <div className="rounded-md border border-warning bg-warning/10 p-3 text-sm">
               <p className="font-medium">
-                รายงานที่สร้างตอนนี้จะมีเฉพาะข้อมูลที่บันทึกไว้
+                กดบันทึกรายงานได้จากหน้าเปรียบเทียบ TOU หรือหน้าประเมิน Solar
               </p>
               <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
                 {missing.map((item) => (
@@ -266,8 +256,7 @@ export function ReportReadinessPanel() {
             {canExport && selectedReportId ? (
               <div className="grid gap-2">
                 <p className="text-xs text-muted-foreground">
-                  เลือกผลวิเคราะห์ที่ใช้ข้อมูลชุดปัจจุบัน แล้วส่งออก CSV, JSON,
-                  PDF หรือพิมพ์จากหน้ารายงานนั้น
+                  เลือกผลวิเคราะห์ที่ใช้ข้อมูลชุดปัจจุบัน แล้วส่งออก PDF, CSV หรือพิมพ์จากหน้ารายงานนั้น
                 </p>
                 {exportReports.length > 1 ? (
                   <label className="grid gap-1 text-sm font-medium">

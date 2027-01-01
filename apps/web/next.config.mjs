@@ -27,7 +27,7 @@ const nextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value: "camera=(), microphone=(), geolocation=(self)",
           },
           {
             key: "Content-Security-Policy",
@@ -37,11 +37,11 @@ const nextConfig = {
               "object-src 'none'",
               "frame-ancestors 'none'",
               "form-action 'self'",
-              "img-src 'self' data: blob:",
+              "img-src 'self' data: blob: https://server.arcgisonline.com https://*.tile.openstreetmap.org",
               "font-src 'self' data: https://fonts.gstatic.com",
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""}`,
-              "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co",
+              "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://nominatim.openstreetmap.org",
             ].join("; "),
           },
         ],

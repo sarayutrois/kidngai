@@ -11,21 +11,23 @@ export function createAnalysisDatasetFingerprint({
   billSnapshot,
   profileSnapshot,
 }: {
-  billSnapshot: LocalBillReportSnapshot;
+  billSnapshot: LocalBillReportSnapshot | null;
   profileSnapshot: LocalLoadProfileSnapshot | null;
 }): AnalysisDatasetFingerprint {
-  const billFingerprint = fingerprint({
-    audience: billSnapshot.audience,
-    rows: [...billSnapshot.rows]
-      .sort((left, right) => left.month.localeCompare(right.month))
-      .map((row) => ({
-        authority: row.authority,
-        energyKwh: row.energyKwh,
-        meterMode: row.meterMode,
-        month: row.month,
-        totalCostThb: row.totalCostThb,
-      })),
-  });
+  const billFingerprint = billSnapshot
+    ? fingerprint({
+        audience: billSnapshot.audience,
+        rows: [...billSnapshot.rows]
+          .sort((left, right) => left.month.localeCompare(right.month))
+          .map((row) => ({
+            authority: row.authority,
+            energyKwh: row.energyKwh,
+            meterMode: row.meterMode,
+            month: row.month,
+            totalCostThb: row.totalCostThb,
+          })),
+      })
+    : "no-bills";
   const profileFingerprint = profileSnapshot
     ? createProfileFingerprint(profileSnapshot)
     : null;

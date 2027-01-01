@@ -14,6 +14,11 @@ import {
   parseCsvLoadProfile,
   type LoadProfilePreview,
 } from "./load-data.js";
+import {
+  computePlaneOfArrayWeight,
+  dateToDayOfYear,
+  getThaiProvinceCoordinates,
+} from "./solar-geometry.js";
 import { calculateIRR } from "./financial.js";
 
 export const solarEngineVersion = "0.6.0-solar-xhigh";
@@ -36,6 +41,8 @@ export type SolarAssumptions = {
   roofAreaSqm?: number | undefined;
   roofAzimuth?: number | undefined;
   roofTilt?: number | undefined;
+  latitude?: number | undefined;
+  longitude?: number | undefined;
   monthlySpecificYieldKwhPerKwp: number[];
   systemLossPercent: number;
   shadingLossPercent: number;
@@ -514,7 +521,19 @@ export function generateApproxSolarProfile(input: {
       .mul(input.assumptions.systemSizeKwp)
       .mul(performanceFactor)
       .div(daysInMonth(date));
-    const dailyShape = buildDaylightShape(input.assumptions.intervalMinutes);
+    const coords =
+      input.assumptions.latitude !== undefined &&
+      input.assumptions.longitude !== undefined
+        ? { lat: input.assumptions.latitude, lon: input.assumptions.longitude }
+        : getThaiProvinceCoordinates(input.assumptions.province);
+    const dailyShape = buildAstronomicalDaylightShape({
+      intervalMinutes: input.assumptions.intervalMinutes,
+      date,
+      latitude: coords.lat,
+      longitude: coords.lon,
+      roofAzimuth: input.assumptions.roofAzimuth ?? 180,
+      roofTilt: input.assumptions.roofTilt ?? 12,
+    });
     const totalWeight = dailyShape.reduce(
       (sum, item) => sum.plus(item.weight),
       zero,
@@ -627,71 +646,104 @@ export function simulateSolarSelfConsumption(input: {
     }
   >();
 
-  let totalLoad = zero;
-  let totalSolar = zero;
-  let selfConsumed = zero;
-  let gridImport = zero;
-  let gridExport = zero;
-  let daytimeLoad = zero;
-  let daytimeSelfConsumed = zero;
-  let peakBefore = zero;
-  let peakAfter = zero;
+  let totalLoadNum = 0;
+  let totalSolarNum = 0;
+  let selfConsumedNum = 0;
+  let gridImportNum = 0;
+  let gridExportNum = 0;
+  let daytimeLoadNum = 0;
+  let daytimeSelfConsumedNum = 0;
+  let peakBeforeNum = 0;
+  let peakAfterNum = 0;
   const intervalResults: SolarSelfConsumptionInterval[] = [];
+  const monthlyNum = new Map<
+    string,
+    {
+      month: string;
+      totalLoad: number;
+      totalSolar: number;
+      selfConsumed: number;
+      gridImport: number;
+      gridExport: number;
+    }
+  >();
 
   for (const timestamp of timestamps) {
     const load = loadByTimestamp.get(timestamp);
     const solar = solarByTimestamp.get(timestamp);
-    const loadKwh = new Decimal(load?.energyKwh ?? 0);
-    const solarKwh = new Decimal(solar?.generationKwh ?? 0);
-    const consumed = Decimal.min(loadKwh, solarKwh);
-    const imported = Decimal.max(loadKwh.minus(solarKwh), zero);
-    const exported = Decimal.max(solarKwh.minus(loadKwh), zero);
-    const loadPowerKw = new Decimal(
-      load?.powerKw ?? loadKwh.div(intervalHours),
-    );
-    const importPowerKw = imported.div(intervalHours);
+    const loadKwh = load?.energyKwh ?? 0;
+    const solarKwh = solar?.generationKwh ?? 0;
+    const consumed = loadKwh < solarKwh ? loadKwh : solarKwh;
+    const imported = loadKwh > solarKwh ? loadKwh - solarKwh : 0;
+    const exported = solarKwh > loadKwh ? solarKwh - loadKwh : 0;
+    const loadPowerKw = load?.powerKw ?? loadKwh / intervalHours;
+    const importPowerKw = imported / intervalHours;
     const local = getBangkokParts(timestamp);
 
-    totalLoad = totalLoad.plus(loadKwh);
-    totalSolar = totalSolar.plus(solarKwh);
-    selfConsumed = selfConsumed.plus(consumed);
-    gridImport = gridImport.plus(imported);
-    gridExport = gridExport.plus(exported);
-    peakBefore = Decimal.max(peakBefore, loadPowerKw);
-    peakAfter = Decimal.max(peakAfter, importPowerKw);
+    totalLoadNum += loadKwh;
+    totalSolarNum += solarKwh;
+    selfConsumedNum += consumed;
+    gridImportNum += imported;
+    gridExportNum += exported;
+    if (loadPowerKw > peakBeforeNum) peakBeforeNum = loadPowerKw;
+    if (importPowerKw > peakAfterNum) peakAfterNum = importPowerKw;
 
     if (local.hour >= 6 && local.hour < 18) {
-      daytimeLoad = daytimeLoad.plus(loadKwh);
-      daytimeSelfConsumed = daytimeSelfConsumed.plus(consumed);
+      daytimeLoadNum += loadKwh;
+      daytimeSelfConsumedNum += consumed;
     }
 
     const month = local.date.slice(0, 7);
-    const monthAcc = monthly.get(month) ?? {
-      month,
-      totalLoad: zero,
-      totalSolar: zero,
-      selfConsumed: zero,
-      gridImport: zero,
-      gridExport: zero,
-    };
-    monthAcc.totalLoad = monthAcc.totalLoad.plus(loadKwh);
-    monthAcc.totalSolar = monthAcc.totalSolar.plus(solarKwh);
-    monthAcc.selfConsumed = monthAcc.selfConsumed.plus(consumed);
-    monthAcc.gridImport = monthAcc.gridImport.plus(imported);
-    monthAcc.gridExport = monthAcc.gridExport.plus(exported);
-    monthly.set(month, monthAcc);
+    let monthAcc = monthlyNum.get(month);
+    if (!monthAcc) {
+      monthAcc = {
+        month,
+        totalLoad: 0,
+        totalSolar: 0,
+        selfConsumed: 0,
+        gridImport: 0,
+        gridExport: 0,
+      };
+      monthlyNum.set(month, monthAcc);
+    }
+    monthAcc.totalLoad += loadKwh;
+    monthAcc.totalSolar += solarKwh;
+    monthAcc.selfConsumed += consumed;
+    monthAcc.gridImport += imported;
+    monthAcc.gridExport += exported;
 
     intervalResults.push({
       timestamp,
-      loadKwh: loadKwh.toDecimalPlaces(6).toNumber(),
-      solarKwh: solarKwh.toDecimalPlaces(6).toNumber(),
-      selfConsumedKwh: consumed.toDecimalPlaces(6).toNumber(),
-      gridImportKwh: imported.toDecimalPlaces(6).toNumber(),
-      gridExportKwh: exported.toDecimalPlaces(6).toNumber(),
-      loadPowerKw: loadPowerKw.toDecimalPlaces(6).toNumber(),
-      gridImportPowerKw: importPowerKw.toDecimalPlaces(6).toNumber(),
+      loadKwh: Math.round(loadKwh * 1e6) / 1e6,
+      solarKwh: Math.round(solarKwh * 1e6) / 1e6,
+      selfConsumedKwh: Math.round(consumed * 1e6) / 1e6,
+      gridImportKwh: Math.round(imported * 1e6) / 1e6,
+      gridExportKwh: Math.round(exported * 1e6) / 1e6,
+      loadPowerKw: Math.round(loadPowerKw * 1e6) / 1e6,
+      gridImportPowerKw: Math.round(importPowerKw * 1e6) / 1e6,
     });
   }
+
+  for (const [key, acc] of monthlyNum.entries()) {
+    monthly.set(key, {
+      month: acc.month,
+      totalLoad: new Decimal(acc.totalLoad),
+      totalSolar: new Decimal(acc.totalSolar),
+      selfConsumed: new Decimal(acc.selfConsumed),
+      gridImport: new Decimal(acc.gridImport),
+      gridExport: new Decimal(acc.gridExport),
+    });
+  }
+
+  const totalLoad = new Decimal(totalLoadNum);
+  const totalSolar = new Decimal(totalSolarNum);
+  const selfConsumed = new Decimal(selfConsumedNum);
+  const gridImport = new Decimal(gridImportNum);
+  const gridExport = new Decimal(gridExportNum);
+  const daytimeLoad = new Decimal(daytimeLoadNum);
+  const daytimeSelfConsumed = new Decimal(daytimeSelfConsumedNum);
+  const peakBefore = new Decimal(peakBeforeNum);
+  const peakAfter = new Decimal(peakAfterNum);
 
   return {
     intervalMinutes,
@@ -992,12 +1044,10 @@ export function calculateBillAfterSolar(input: {
 
         monthlySolar = input.solarIntervals.map((interval) => ({
           ...interval,
-          generationKwh: new Decimal(interval.generationKwh)
-            .mul(solarScaleRatio)
-            .toNumber(),
+          generationKwh: interval.generationKwh * solarScaleRatio,
           powerKw:
             interval.powerKw !== undefined
-              ? new Decimal(interval.powerKw).mul(solarScaleRatio).toNumber()
+              ? interval.powerKw * solarScaleRatio
               : undefined,
         }));
       }
@@ -1078,6 +1128,7 @@ export function calculateBillAfterSolar(input: {
         intervals: billingLoad.map(toTariffInterval),
         ftBillDate: billDate,
         demandKw: peakLoadKw,
+        includeIntervalTraces: false,
       }),
     );
     monthlyBillsNormalWithSolar.push(
@@ -1094,6 +1145,7 @@ export function calculateBillAfterSolar(input: {
         intervals: billingImport.map(toTariffInterval),
         ftBillDate: billDate,
         demandKw: peakImportKw,
+        includeIntervalTraces: false,
       }),
     );
   }
@@ -1199,25 +1251,14 @@ export function calculateBillAfterSolar(input: {
     for (const interval of sc.intervalResults) {
       aggregatedIntervalResults.push({
         timestamp: interval.timestamp,
-        loadKwh: round(new Decimal(interval.loadKwh).mul(baseSf).toNumber(), 6),
-        solarKwh: round(
-          new Decimal(interval.solarKwh).mul(baseSf).toNumber(),
-          6,
-        ),
-        selfConsumedKwh: round(
-          new Decimal(interval.selfConsumedKwh).mul(baseSf).toNumber(),
-          6,
-        ),
-        gridImportKwh: round(
-          new Decimal(interval.gridImportKwh).mul(baseSf).toNumber(),
-          6,
-        ),
-        gridExportKwh: round(
-          new Decimal(interval.gridExportKwh).mul(baseSf).toNumber(),
-          6,
-        ),
-        loadPowerKw: round(interval.loadPowerKw, 6),
-        gridImportPowerKw: round(interval.gridImportPowerKw, 6),
+        loadKwh: Math.round(interval.loadKwh * baseSf * 1e6) / 1e6,
+        solarKwh: Math.round(interval.solarKwh * baseSf * 1e6) / 1e6,
+        selfConsumedKwh:
+          Math.round(interval.selfConsumedKwh * baseSf * 1e6) / 1e6,
+        gridImportKwh: Math.round(interval.gridImportKwh * baseSf * 1e6) / 1e6,
+        gridExportKwh: Math.round(interval.gridExportKwh * baseSf * 1e6) / 1e6,
+        loadPowerKw: Math.round(interval.loadPowerKw * 1e6) / 1e6,
+        gridImportPowerKw: Math.round(interval.gridImportPowerKw * 1e6) / 1e6,
       });
     }
 
@@ -2407,6 +2448,31 @@ function buildBillScenario(input: {
 function normalizeLoadIntervals(intervals: LoadIntervalInput[]) {
   return intervals
     .map((interval) => {
+      if (
+        typeof interval.timestamp === "string" &&
+        typeof interval.energyKwh === "number" &&
+        Number.isFinite(interval.energyKwh) &&
+        interval.energyKwh >= 0 &&
+        (interval.powerKw === undefined ||
+          (typeof interval.powerKw === "number" &&
+            Number.isFinite(interval.powerKw) &&
+            interval.powerKw >= 0))
+      ) {
+        const ms = Date.parse(interval.timestamp);
+        if (Number.isFinite(ms)) {
+          const iso =
+            interval.timestamp.endsWith("Z") && interval.timestamp.length === 24
+              ? interval.timestamp
+              : new Date(ms).toISOString();
+          return {
+            timestamp: iso,
+            energyKwh: interval.energyKwh,
+            ...(interval.powerKw === undefined
+              ? {}
+              : { powerKw: interval.powerKw }),
+          };
+        }
+      }
       const parsed = LoadIntervalSchema.parse(interval);
       return { ...parsed, timestamp: normalizeTimestamp(parsed.timestamp) };
     })
@@ -2470,21 +2536,16 @@ function scaleLoadIntervals(
   energyFactor: number,
   powerFactor: number,
 ): LoadIntervalInput[] {
-  return intervals.map((interval) => {
-    const energy = new Decimal(interval.energyKwh).mul(energyFactor);
-    return {
-      timestamp: interval.timestamp,
-      energyKwh: energy.toDecimalPlaces(6).toNumber(),
-      ...(interval.powerKw === undefined
-        ? {}
-        : {
-            powerKw: new Decimal(interval.powerKw)
-              .mul(powerFactor)
-              .toDecimalPlaces(6)
-              .toNumber(),
-          }),
-    };
-  });
+  if (energyFactor === 1 && powerFactor === 1) return intervals;
+  return intervals.map((interval) => ({
+    timestamp: interval.timestamp,
+    energyKwh: Math.round(interval.energyKwh * energyFactor * 1e6) / 1e6,
+    ...(interval.powerKw === undefined
+      ? {}
+      : {
+          powerKw: Math.round(interval.powerKw * powerFactor * 1e6) / 1e6,
+        }),
+  }));
 }
 
 function scaleGridImportIntervals(
@@ -2492,15 +2553,11 @@ function scaleGridImportIntervals(
   energyFactor: number,
   powerFactor: number,
 ): LoadIntervalInput[] {
-  return result.intervalResults.map((interval) => {
-    const energy = new Decimal(interval.gridImportKwh).mul(energyFactor);
-    const power = new Decimal(interval.gridImportPowerKw).mul(powerFactor);
-    return {
-      timestamp: interval.timestamp,
-      energyKwh: energy.toDecimalPlaces(6).toNumber(),
-      powerKw: power.toDecimalPlaces(6).toNumber(),
-    };
-  });
+  return result.intervalResults.map((interval) => ({
+    timestamp: interval.timestamp,
+    energyKwh: Math.round(interval.gridImportKwh * energyFactor * 1e6) / 1e6,
+    powerKw: Math.round(interval.gridImportPowerKw * powerFactor * 1e6) / 1e6,
+  }));
 }
 
 function toTariffInterval(interval: LoadIntervalInput) {
@@ -2520,10 +2577,11 @@ function countUniqueBangkokDates(intervals: LoadIntervalInput[]) {
 }
 
 function sumLoadEnergy(intervals: LoadIntervalInput[]) {
-  return intervals.reduce(
-    (sum, interval) => sum.plus(interval.energyKwh),
-    zero,
-  );
+  let total = 0;
+  for (let i = 0; i < intervals.length; i += 1) {
+    total += intervals[i]!.energyKwh;
+  }
+  return new Decimal(total);
 }
 
 function sumBillableGridExport(
@@ -2534,18 +2592,17 @@ function sumBillableGridExport(
   const exportLimitKwh =
     exportPolicy.exportLimitKw === undefined
       ? null
-      : new Decimal(exportPolicy.exportLimitKw)
-          .mul(result.intervalMinutes)
-          .div(60);
+      : (exportPolicy.exportLimitKw * result.intervalMinutes) / 60;
 
-  return result.intervalResults.reduce((sum, interval) => {
-    const exported = new Decimal(interval.gridExportKwh);
-    return sum.plus(
+  let total = 0;
+  for (let i = 0; i < result.intervalResults.length; i += 1) {
+    const exported = result.intervalResults[i]!.gridExportKwh;
+    total +=
       exportLimitKwh === null
         ? exported
-        : Decimal.min(exported, exportLimitKwh),
-    );
-  }, zero);
+        : Math.min(exported, exportLimitKwh);
+  }
+  return new Decimal(total);
 }
 
 function normalizeTimestamp(timestamp: string) {
@@ -2766,6 +2823,48 @@ function assessSolarModelQuality(input: {
   };
 }
 
+const astronomicalShapeCache = new Map<
+  string,
+  Array<{ minuteOfDay: number; weight: Decimal }>
+>();
+
+function buildAstronomicalDaylightShape(input: {
+  intervalMinutes: 15 | 30 | 60;
+  date: string;
+  latitude: number;
+  longitude: number;
+  roofAzimuth: number;
+  roofTilt: number;
+}) {
+  const dayOfYear = dateToDayOfYear(input.date);
+  const key = `${input.intervalMinutes}|${dayOfYear}|${input.latitude.toFixed(2)}|${input.longitude.toFixed(2)}|${Math.round(input.roofAzimuth)}|${Math.round(input.roofTilt)}`;
+  const cached = astronomicalShapeCache.get(key);
+  if (cached) return cached;
+
+  const points: Array<{ minuteOfDay: number; weight: Decimal }> = [];
+  let sum = zero;
+
+  for (let minute = 0; minute < 24 * 60; minute += input.intervalMinutes) {
+    const localHours = (minute + input.intervalMinutes / 2) / 60;
+    const raw = computePlaneOfArrayWeight({
+      latitude: input.latitude,
+      longitude: input.longitude,
+      dayOfYear,
+      localHours,
+      roofAzimuthDeg: input.roofAzimuth,
+      roofTiltDeg: input.roofTilt,
+    });
+    const weight = raw > 0 ? new Decimal(raw).toDecimalPlaces(9) : zero;
+    sum = sum.plus(weight);
+    points.push({ minuteOfDay: minute, weight });
+  }
+
+  const result = sum.gt(0) ? points : buildDaylightShape(input.intervalMinutes);
+  if (astronomicalShapeCache.size > 2000) astronomicalShapeCache.clear();
+  astronomicalShapeCache.set(key, result);
+  return result;
+}
+
 function buildDaylightShape(intervalMinutes: 15 | 30 | 60) {
   const points: Array<{ minuteOfDay: number; weight: Decimal }> = [];
   for (let minute = 0; minute < 24 * 60; minute += intervalMinutes) {
@@ -2815,22 +2914,53 @@ function getBangkokDate(timestamp: string) {
   return getBangkokParts(timestamp).date;
 }
 
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+const bangkokPartsCache = new Map<
+  string,
+  { date: string; hour: number; minute: number; dayOfWeek: number; minuteOfDay: number }
+>();
+
 export function getBangkokParts(timestamp: string) {
-  const parts = Object.fromEntries(
-    bangkokFormatter
-      .formatToParts(new Date(timestamp))
-      .map((part) => [part.type, part.value]),
-  );
-  const dayOfWeek = dayOfWeekByName[parts.weekday ?? ""] ?? 0;
-  const hour = Number(parts.hour ?? 0);
-  const minute = Number(parts.minute ?? 0);
-  return {
-    date: `${parts.year}-${parts.month}-${parts.day}`,
+  const cached = bangkokPartsCache.get(timestamp);
+  if (cached) return cached;
+
+  const ms = Date.parse(timestamp);
+  if (!Number.isFinite(ms)) {
+    const parts = Object.fromEntries(
+      bangkokFormatter
+        .formatToParts(new Date(timestamp))
+        .map((part) => [part.type, part.value]),
+    );
+    const dayOfWeek = dayOfWeekByName[parts.weekday ?? ""] ?? 0;
+    const hour = Number(parts.hour ?? 0);
+    const minute = Number(parts.minute ?? 0);
+    return {
+      date: `${parts.year}-${parts.month}-${parts.day}`,
+      hour,
+      minute,
+      dayOfWeek,
+      minuteOfDay: hour * 60 + minute,
+    };
+  }
+
+  // Asia/Bangkok is fixed UTC+7 with no DST
+  const d = new Date(ms + BANGKOK_OFFSET_MS);
+  const year = d.getUTCFullYear();
+  const month = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  const hour = d.getUTCHours();
+  const minute = d.getUTCMinutes();
+  const dayOfWeek = d.getUTCDay();
+  const result = {
+    date: `${year}-${month < 10 ? "0" : ""}${month}-${day < 10 ? "0" : ""}${day}`,
     hour,
     minute,
     dayOfWeek,
     minuteOfDay: hour * 60 + minute,
   };
+  if (bangkokPartsCache.size > 50_000) bangkokPartsCache.clear();
+  bangkokPartsCache.set(timestamp, result);
+  return result;
 }
 
 function scaleFinancialAssumptions(

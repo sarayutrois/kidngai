@@ -18,8 +18,7 @@ export default async function AnalysisReportDetailPage({
       <main className="energy-workspace-bg min-h-screen">
         <section className="mx-auto w-full min-w-0 max-w-[90rem] overflow-hidden px-4 py-8 md:px-6 lg:px-8 lg:py-10">
           <div className="mb-5 flex flex-wrap gap-2 print:hidden">
-            <Badge>ตัวอย่างรายงาน</Badge>
-            <Badge variant="outline">ข้อมูลบิลที่บันทึกในอุปกรณ์นี้</Badge>
+            <Badge>ข้อมูลบิลที่บันทึกในอุปกรณ์นี้</Badge>
           </div>
           <LocalBillReport />
         </section>
@@ -32,8 +31,7 @@ export default async function AnalysisReportDetailPage({
       <main className="energy-workspace-bg min-h-screen">
         <section className="mx-auto w-full min-w-0 max-w-[90rem] overflow-hidden px-4 py-8 md:px-6 lg:px-8 lg:py-10">
           <div className="mb-5 flex flex-wrap gap-2 print:hidden">
-            <Badge>ตัวอย่างรายงาน</Badge>
-            <Badge variant="outline">รายงานผลวิเคราะห์ที่บันทึกไว้</Badge>
+            <Badge>รายงานผลวิเคราะห์ที่บันทึกไว้</Badge>
           </div>
           <LocalAnalysisReport id={id} />
         </section>

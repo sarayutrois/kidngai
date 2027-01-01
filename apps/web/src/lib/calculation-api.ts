@@ -3,6 +3,7 @@ import {
   calculationEngineVersion,
   estimateMonthlyKwhFromBill,
   estimateSolarFromMonthlyBill,
+  estimateThaiRegionalMonthlyYieldKwhPerKwp,
   inferThaiAuthorityFromProvince,
   runSolarAnalysis,
   type SolarAnalysisInput,
@@ -415,10 +416,22 @@ export function runSolarAnalyzeApiCalculation(
     return undefined;
   })();
 
+  const alignedLoadIntervals: LoadIntervalInput[] = request.solarProfile
+    ? request.loadIntervals.map((interval) => ({ ...interval }))
+    : alignSubHourlyLoadIntervalsToHourly(
+        request.loadIntervals as LoadIntervalInput[],
+      );
+
+  const regionalYield = solarResource
+    ? null
+    : estimateThaiRegionalMonthlyYieldKwhPerKwp({
+        latitude: request.latitude,
+        longitude: request.longitude,
+        province: request.province,
+      });
+
   const input: SolarAnalysisInput = {
-    loadIntervals: request.loadIntervals.map((interval) => ({
-      ...interval,
-    })) as LoadIntervalInput[],
+    loadIntervals: alignedLoadIntervals,
     normalTariff: tariffs.normalTariff,
     touTariff: tariffs.touTariff,
     billDate: request.billDate,
@@ -439,9 +452,11 @@ export function runSolarAnalyzeApiCalculation(
       roofAreaSqm: request.roofAreaSqm ?? systemSizeKwp * 6,
       roofAzimuth: request.roofAzimuth ?? 180,
       roofTilt: request.roofTilt ?? 12,
+      ...(request.latitude === undefined ? {} : { latitude: request.latitude }),
+      ...(request.longitude === undefined ? {} : { longitude: request.longitude }),
       monthlySpecificYieldKwhPerKwp:
         solarResource?.monthlySpecificYieldKwhPerKwp ??
-        defaultMonthlySpecificYieldKwhPerKwp,
+        regionalYield!.monthlySpecificYieldKwhPerKwp,
       systemLossPercent: request.systemLossPercent ?? 12,
       shadingLossPercent:
         request.shadingLossPercent ??
@@ -451,9 +466,9 @@ export function runSolarAnalyzeApiCalculation(
       yieldSource: solarResource?.source ?? {
         status: "draft",
         sourceUrl: null,
-        authority: "KIDNGAI system assumptions",
+        authority: `ฐานข้อมูลรังสีแสงอาทิตย์รายภูมิภาค (${regionalYield!.regionLabelTh})`,
         notes:
-          "ค่าเริ่มต้นผลผลิต Solar สำหรับคัดกรองเบื้องต้น ผู้ใช้ควรระบุตำแหน่งเพื่อใช้ข้อมูล PVGIS ก่อนตัดสินใจลงทุน",
+          "ค่าเริ่มต้นผลผลิต Solar รายภูมิภาคสำหรับคัดกรองเบื้องต้น ผู้ใช้ควรระบุตำแหน่งเพื่อใช้ข้อมูล PVGIS ก่อนตัดสินใจลงทุน",
       },
     },
     exportPolicy: {
@@ -515,7 +530,7 @@ export function runSolarAnalyzeApiCalculation(
       authority,
       customerSegment,
       billDate: request.billDate,
-      inputIntervalCount: input.loadIntervals.length,
+      inputIntervalCount: request.loadIntervals.length,
       uploadedSolarIntervalCount: request.solarProfile?.length ?? 0,
       tariffVersionIds:
         analysis.billComparison.calculationTrace.tariffVersionIds,
@@ -580,6 +595,61 @@ function compactComparison(
 
 function sumEnergy(intervals: Array<{ energyKwh: number }>) {
   return intervals.reduce((sum, interval) => sum + interval.energyKwh, 0);
+}
+
+function alignSubHourlyLoadIntervalsToHourly(
+  intervals: LoadIntervalInput[],
+): LoadIntervalInput[] {
+  let hasSubHourly = false;
+  for (let i = 0; i < intervals.length; i += 1) {
+    const ms = Date.parse(intervals[i]!.timestamp);
+    if (Number.isFinite(ms) && ms % 3_600_000 !== 0) {
+      hasSubHourly = true;
+      break;
+    }
+  }
+  if (!hasSubHourly) {
+    return intervals.map((interval) => ({ ...interval }));
+  }
+
+  const buckets = new Map<
+    string,
+    { timestamp: string; energyKwh: number; powerKw: number | undefined }
+  >();
+
+  for (let i = 0; i < intervals.length; i += 1) {
+    const interval = intervals[i]!;
+    const ms = Date.parse(interval.timestamp);
+    if (!Number.isFinite(ms)) continue;
+    const hourMs = Math.floor(ms / 3_600_000) * 3_600_000;
+    const bucketKey = new Date(hourMs).toISOString();
+    const existing = buckets.get(bucketKey);
+    if (!existing) {
+      buckets.set(bucketKey, {
+        timestamp: bucketKey,
+        energyKwh: interval.energyKwh,
+        powerKw: interval.powerKw,
+      });
+    } else {
+      existing.energyKwh += interval.energyKwh;
+      if (interval.powerKw !== undefined) {
+        existing.powerKw =
+          existing.powerKw === undefined
+            ? interval.powerKw
+            : Math.max(existing.powerKw, interval.powerKw);
+      }
+    }
+  }
+
+  return Array.from(buckets.values())
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+    .map((bucket) => ({
+      timestamp: bucket.timestamp,
+      energyKwh: Math.round(bucket.energyKwh * 1e6) / 1e6,
+      ...(bucket.powerKw === undefined
+        ? {}
+        : { powerKw: Math.round(bucket.powerKw * 1e6) / 1e6 }),
+    }));
 }
 
 const defaultMonthlySpecificYieldKwhPerKwp = [

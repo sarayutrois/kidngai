@@ -75,19 +75,57 @@ export function LocalBillResultContext({
 
   if (!snapshot) {
     return (
-      <Card className="mt-6 border-dashed">
+      <Card
+        className="mt-6 scroll-mt-24 border-primary/40 bg-primary/5"
+        id="save-analysis-report"
+      >
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ReceiptText aria-hidden="true" className="h-5 w-5 text-primary" />
-            ยังไม่พบบิลที่บันทึกไว้ในอุปกรณ์นี้
+            บันทึกรายงานผลวิเคราะห์ {moduleName}
           </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-3">
-          <p className="text-sm leading-6 text-muted-foreground">
-            หน้านี้ถูกตั้งให้เริ่มจากบิล
-            แต่ยังไม่มีข้อมูลบิลที่ใช้ยืนยันบริบทของผล {moduleName}
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            บันทึกผลคำนวณจากรูปแบบการใช้ไฟปัจจุบัน เพื่อเปิดดู พิมพ์
+            หรือดาวน์โหลดเป็น PDF / CSV ในหน้ารายงาน
           </p>
-          <ActionLink href="/analysis/load-data/bills" label="เพิ่มบิลก่อน" />
+        </CardHeader>
+        <CardContent className="grid gap-4">
+          <div className="flex flex-wrap gap-2">
+            {reportDraft ? (
+              <button
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition hover:bg-primary/92 focus:outline-none focus:ring-2 focus:ring-ring"
+                onClick={() => {
+                  const report = saveLocalAnalysisReport({
+                    billSnapshot: null,
+                    draft: reportDraft,
+                    sourcePath: `${window.location.pathname}${window.location.search}`,
+                  });
+                  setSavedReportId(report.id);
+                  setSyncStatus("บันทึกรายงานเรียบร้อยแล้ว");
+                }}
+                type="button"
+              >
+                บันทึกเป็นรายงาน
+                <ReceiptText aria-hidden="true" className="h-4 w-4" />
+              </button>
+            ) : null}
+            {savedReportId ? (
+              <ActionLink
+                href={`/analysis/reports/${savedReportId}`}
+                label="เปิดรายงานที่บันทึก"
+              />
+            ) : null}
+            {savedReportId ? (
+              <ActionLink
+                href="/analysis/reports"
+                label="ดูหน้ารวมรายงาน"
+                variant="outline"
+              />
+            ) : null}
+          </div>
+          {syncStatus ? (
+            <p className="text-sm text-muted-foreground">{syncStatus}</p>
+          ) : null}
         </CardContent>
       </Card>
     );

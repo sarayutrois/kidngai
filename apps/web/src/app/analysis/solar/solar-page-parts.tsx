@@ -1,23 +1,24 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { SolarAnalysisResult } from "@thai-energy-planner/calculation-engine";
+import {
+  estimateThaiTurnkeyCapexThb,
+  type SolarAnalysisResult,
+} from "@thai-energy-planner/calculation-engine";
 import {
   AlertTriangle,
-  BadgeCheck,
   BarChart3,
   Calculator,
   CircleDollarSign,
   Info,
   Settings,
-  ShieldCheck,
   SunMedium,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SolarAnalysisChartPanel } from "@/components/solar-analysis-chart-panel";
-import { SolarLocationFields } from "@/components/solar-location-fields";
+import { SolarRoofMapPicker } from "@/components/solar-roof-map-picker";
 import {
   getSolarAssumptionDraft,
   solarProfileOptions,
@@ -27,7 +28,6 @@ import {
   clearStoredSolarAssumptions,
   persistSolarAssumptions,
   readStoredSolarAssumptions,
-  solarSettingsFingerprint,
 } from "@/lib/local-solar-analysis";
 import {
   formatApproximateMoneyRange,
@@ -35,10 +35,10 @@ import {
 } from "@/lib/solar-readiness-copy";
 import { PageHeader } from "@/components/ui/page-layout";
 import { DecisionStory } from "@/components/decision-story";
+import { BadgeCheck } from "lucide-react";
 import {
   activeProjectChangedEvent,
   readActiveProject,
-  type ActiveProject,
 } from "@/lib/active-project";
 import {
   localLoadProfileMatchesProject,
@@ -54,7 +54,7 @@ const tabs = [
   {
     key: "config",
     href: "/analysis/solar/config",
-    label: "1. ตั้งค่าสมมติฐาน",
+    label: "1. ตั้งค่าหลังคาและระบบ",
   },
   {
     key: "overview",
@@ -74,16 +74,9 @@ export function SolarPageShell({
     <main className="energy-workspace-bg min-h-screen">
       <section className="mx-auto w-full max-w-[90rem] px-4 py-8 md:px-6 lg:px-8 lg:py-10">
         <PageHeader
-          eyebrow={
-            <>
-              <Badge>ประเมินโซลาร์เซลล์</Badge>
-              <Badge className="ml-2" variant="warning">
-                ข้อมูลเพื่อประกอบการตัดสินใจ
-              </Badge>
-            </>
-          }
+          eyebrow={<Badge>ประเมินโซลาร์เซลล์</Badge>}
           title="จำลองการติดตั้งโซลาร์เซลล์บนหลังคา"
-          description="ประเมินสัดส่วนไฟ Solar ที่ใช้เอง ระยะเวลาคืนทุน ขนาดระบบที่เหมาะสม และความไวของผลลัพธ์ โดยไม่ใช่ใบเสนอราคาหรือการรับประกันผลประหยัด"
+          description="ประเมินสัดส่วนไฟ Solar ที่ใช้เอง ระยะเวลาคืนทุน และขนาดระบบที่เหมาะสมกับรูปแบบการใช้ไฟของคุณ"
         />
         <div className="energy-panel-neutral mt-4 rounded-2xl border border-border/80 p-4 shadow-panel dark:border-white/[0.08] dark:bg-[#252C2E] dark:shadow-none">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -93,8 +86,8 @@ export function SolarPageShell({
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {active === "config"
-                  ? "ขั้นที่ 1: กำหนดขนาดระบบ พื้นที่หลังคา งบลงทุน และสมมติฐานเสริม แล้วกดบันทึกเพื่อไปประเมิน Solar ในขั้นที่ 2"
-                  : "ขั้นที่ 2: ตรวจข้อมูลการใช้ไฟ (Load Profile) และกดเริ่มประเมิน Solar · หากต้องการปรับขนาด kWp พื้นที่หลังคา หรืองบลงทุน กลับไปที่ 1. ตั้งค่าสมมติฐาน"}
+                  ? "ขั้นที่ 1: ปักหมุดหลังคา กำหนดขนาดระบบ งบลงทุน และตั้งค่าเพิ่มเติม แล้วกดบันทึกเพื่อไปประเมิน Solar ในขั้นที่ 2"
+                  : "ขั้นที่ 2: ตรวจข้อมูลการใช้ไฟแล้วกดเริ่มประเมิน Solar · หากต้องการปรับขนาด kWp พื้นที่หลังคา หรืองบลงทุน กลับไปที่ 1. ตั้งค่าหลังคาและระบบ"}
               </p>
             </div>
             <nav
@@ -140,20 +133,56 @@ export function SolarControls({
   showSizingLink?: boolean;
 }) {
   const [formSettings, setFormSettings] = useState(settings);
-  const [settingsSource, setSettingsSource] = useState<
-    "system" | "stored" | "explicit"
-  >(preferInitialSettings ? "explicit" : "system");
+  const [resetRevision, setResetRevision] = useState(0);
+  const [province, setProvince] = useState(settings.province);
+  const [latitude, setLatitude] = useState<number | undefined>(
+    settings.latitude,
+  );
+  const [longitude, setLongitude] = useState<number | undefined>(
+    settings.longitude,
+  );
+  const [roofAzimuth, setRoofAzimuth] = useState(settings.roofAzimuth);
+  const [roofTilt, setRoofTilt] = useState(settings.roofTilt);
+  const [roofAreaSqm, setRoofAreaSqm] = useState(settings.roofAreaSqm);
+  const [systemSizeKwp, setSystemSizeKwp] = useState(settings.systemSizeKwp);
+  const [capexThb, setCapexThb] = useState(settings.capexThb);
+  const [shadingLossPercent, setShadingLossPercent] = useState(
+    settings.shadingLossPercent,
+  );
+  const [exportEnabled, setExportEnabled] = useState(settings.exportEnabled);
+  const [exportRateThbPerKwh, setExportRateThbPerKwh] = useState(
+    settings.exportRateThbPerKwh,
+  );
+  const [phaseMode, setPhaseMode] = useState<"1phase" | "3phase">(
+    settings.systemSizeKwp > 5 ? "3phase" : "1phase",
+  );
   const [storageError, setStorageError] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
-  const [activeProject, setActiveProject] = useState<ActiveProject | null>(
-    null,
+  const [activeProjectId, setActiveProjectId] = useState<string | undefined>(
+    undefined,
   );
   const [hasLoadProfile, setHasLoadProfile] = useState(true);
+
+  const syncLocalControls = (next: SolarAssumptionSettings) => {
+    setFormSettings(next);
+    setProvince(next.province);
+    setLatitude(next.latitude);
+    setLongitude(next.longitude);
+    setRoofAzimuth(next.roofAzimuth);
+    setRoofTilt(next.roofTilt);
+    setRoofAreaSqm(next.roofAreaSqm);
+    setSystemSizeKwp(next.systemSizeKwp);
+    setCapexThb(next.capexThb);
+    setShadingLossPercent(next.shadingLossPercent);
+    setExportEnabled(next.exportEnabled);
+    setExportRateThbPerKwh(next.exportRateThbPerKwh);
+    setPhaseMode(next.systemSizeKwp > 5 ? "3phase" : "1phase");
+  };
 
   useEffect(() => {
     const restoreProjectSettings = () => {
       const project = readActiveProject(window.localStorage);
-      setActiveProject(project);
+      setActiveProjectId(project?.id);
       const snapshot = readLocalLoadProfileSnapshot();
       setHasLoadProfile(
         Boolean(
@@ -162,8 +191,7 @@ export function SolarControls({
         ),
       );
       if (preferInitialSettings) {
-        setFormSettings(settings);
-        setSettingsSource("explicit");
+        syncLocalControls(settings);
         setIsHydrated(true);
         return;
       }
@@ -171,8 +199,7 @@ export function SolarControls({
         window.localStorage,
         project?.id,
       );
-      setFormSettings(stored ?? settings);
-      setSettingsSource(stored ? "stored" : "system");
+      syncLocalControls(stored ?? settings);
       setStorageError(null);
       setIsHydrated(true);
     };
@@ -198,7 +225,7 @@ export function SolarControls({
       !persistSolarAssumptions(
         window.localStorage,
         nextSettings,
-        activeProject?.id,
+        activeProjectId,
       )
     ) {
       setStorageError(
@@ -217,18 +244,21 @@ export function SolarControls({
   }
 
   function restoreSystemDefaults() {
-    clearStoredSolarAssumptions(window.localStorage, activeProject?.id);
-    setFormSettings(getSolarAssumptionDraft({}).settings);
-    setSettingsSource("system");
+    clearStoredSolarAssumptions(window.localStorage, activeProjectId);
+    const defaults = getSolarAssumptionDraft({}).settings;
+    syncLocalControls(defaults);
+    setResetRevision((r) => r + 1);
     setStorageError(null);
   }
+
+  const suggestedMarketCapex = estimateThaiTurnkeyCapexThb(systemSizeKwp);
 
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Settings aria-hidden="true" className="h-5 w-5 text-primary" />
-          ตั้งค่าขนาดระบบและสมมติฐาน Solar
+          ตั้งค่าหลังคาและระบบโซลาร์
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -253,52 +283,18 @@ export function SolarControls({
               >
                 ไปสร้างจากเครื่องใช้ไฟฟ้า
               </a>
-              <a
-                className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-muted"
-                href="/analysis/load-data"
-              >
-                ไปหน้าข้อมูลค่าไฟ
-              </a>
             </div>
           </div>
         ) : null}
-        <div className="mb-4 rounded-md border border-warning bg-warning/10 p-3 text-sm leading-6 text-warning-foreground">
-          {solarReadinessCopy.globalDisclaimer}
-        </div>
-        <div className="mb-4 rounded-md border border-information/40 bg-information/10 p-3 text-sm leading-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="information">ค่าเริ่มต้นของระบบ</Badge>
-            {activeProject ? (
-              <Badge variant="outline">โปรเจกต์ {activeProject.name}</Badge>
-            ) : (
-              <Badge variant="outline">วิเคราะห์ส่วนตัว</Badge>
-            )}
-            <span className="font-medium">
-              สมมติฐาน Solar แยกจากข้อมูลการใช้ไฟของคุณ
-            </span>
-          </div>
-          <p className="mt-1 text-muted-foreground">
-            ค่าเหล่านี้แยกจาก Load Profile ของคุณและยังไม่ใช่ผลการประเมิน
-            กรุณาตรวจสอบก่อนกลับไปกดเริ่มคำนวณ
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Badge
-              variant={settingsSource === "system" ? "information" : "success"}
-            >
-              {settingsSource === "system"
-                ? "กำลังใช้ค่าแนะนำของระบบ"
-                : settingsSource === "stored"
-                  ? "ผู้ใช้แก้ไขและบันทึกในอุปกรณ์นี้แล้ว"
-                  : "ค่าจากลิงก์ที่เปิด — ยังไม่ได้บันทึก"}
-            </Badge>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={restoreSystemDefaults}
-            >
-              คืนค่าแนะนำของระบบ
-            </Button>
-          </div>
+        <div className="mb-4 flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={restoreSystemDefaults}
+          >
+            คืนค่าแนะนำของระบบ
+          </Button>
         </div>
         {storageError ? (
           <div className="mb-4 rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive">
@@ -313,12 +309,48 @@ export function SolarControls({
           </div>
         ) : null}
         <form
-          key={solarSettingsFingerprint(formSettings)}
+          key={resetRevision}
           onSubmit={submitAssumptions}
-          className="grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+          className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4"
         >
           <SavedBillHiddenInputs context={savedBillContext} />
-          <Field label="ลักษณะสถานที่ (ใช้กำหนดค่าเริ่มต้น)">
+          <input name="province" type="hidden" value={province} />
+          {latitude !== undefined ? (
+            <input name="latitude" type="hidden" value={String(latitude)} />
+          ) : null}
+          {longitude !== undefined ? (
+            <input name="longitude" type="hidden" value={String(longitude)} />
+          ) : null}
+          <input name="roofAzimuth" type="hidden" value={String(roofAzimuth)} />
+          <input name="roofTilt" type="hidden" value={String(roofTilt)} />
+          <input name="backupRequirement" type="hidden" value="none" />
+
+          <div className="col-span-full">
+            <SolarRoofMapPicker
+              province={province}
+              latitude={latitude}
+              longitude={longitude}
+              roofAzimuth={roofAzimuth}
+              roofTilt={roofTilt}
+              roofAreaSqm={roofAreaSqm}
+              onProvinceChange={setProvince}
+              onCoordsChange={(lat, lon) => {
+                setLatitude(lat);
+                setLongitude(lon);
+              }}
+              onRoofAzimuthChange={setRoofAzimuth}
+              onRoofTiltChange={setRoofTilt}
+              onRoofAreaChange={setRoofAreaSqm}
+              onApplyRecommendedSize={(kwp) => {
+                const clamped =
+                  phaseMode === "1phase" ? Math.min(5, kwp) : kwp;
+                setSystemSizeKwp(clamped);
+                setCapexThb(estimateThaiTurnkeyCapexThb(clamped));
+              }}
+            />
+          </div>
+
+          <Field label="ลักษณะสถานที่">
             <select
               name="profile"
               defaultValue={formSettings.profile}
@@ -331,7 +363,7 @@ export function SolarControls({
               ))}
             </select>
           </Field>
-          <Field label="รูปแบบมิเตอร์ฐาน">
+          <Field label="มิเตอร์ปัจจุบัน">
             <select
               name="baseline"
               defaultValue={formSettings.baseline}
@@ -341,30 +373,48 @@ export function SolarControls({
               <option value="tou">มิเตอร์ TOU</option>
             </select>
           </Field>
-          <Field label="ความละเอียดของการจำลอง">
+          <Field label="ระบบไฟฟ้าบ้าน">
             <select
-              name="modelMode"
-              defaultValue={formSettings.modelMode}
+              value={phaseMode}
+              onChange={(e) => {
+                const next = e.target.value as "1phase" | "3phase";
+                setPhaseMode(next);
+                if (next === "1phase" && systemSizeKwp > 5) {
+                  setSystemSizeKwp(5);
+                  setCapexThb(estimateThaiTurnkeyCapexThb(5));
+                }
+              }}
               className={inputClassName}
             >
-              <option value="easy">แบบประเมินเบื้องต้น</option>
-              <option value="advanced">สมมติฐานขั้นสูง</option>
-              <option value="xhigh">ตรวจสอบรายละเอียด</option>
+              <option value="1phase">1 เฟส (ไม่เกิน 5 kW)</option>
+              <option value="3phase">3 เฟส (5–15+ kW)</option>
             </select>
           </Field>
-          <input name="backupRequirement" type="hidden" value="none" />
-          <SolarLocationFields
-            province={formSettings.province}
-            latitude={formSettings.latitude}
-            longitude={formSettings.longitude}
-          />
-          <Field label="ขนาดระบบ Solar — Solar size (kWp)">
+          <Field label="โหมดเชื่อมต่อการไฟฟ้า">
+            <select
+              value={exportEnabled ? "sell_back" : "zero_export"}
+              onChange={(e) => {
+                const sell = e.target.value === "sell_back";
+                setExportEnabled(sell);
+                setExportRateThbPerKwh(sell ? 2.2 : 0);
+              }}
+              className={inputClassName}
+            >
+              <option value="zero_export">กันย้อน (Zero Export)</option>
+              <option value="sell_back">ขายไฟคืน (2.20 บ./หน่วย)</option>
+            </select>
+          </Field>
+          <input name="modelMode" type="hidden" value={formSettings.modelMode} />
+
+          <Field label="ขนาดระบบ Solar (kWp)">
             <input
               name="systemSizeKwp"
               type="number"
-              min="0.1"
-              step="0.1"
-              defaultValue={formSettings.systemSizeKwp}
+              min="0.5"
+              max={phaseMode === "1phase" ? "5" : "100"}
+              step="0.5"
+              value={systemSizeKwp}
+              onChange={(e) => setSystemSizeKwp(Number(e.target.value) || 1)}
               className={inputClassName}
             />
           </Field>
@@ -374,19 +424,54 @@ export function SolarControls({
               type="number"
               min="0"
               step="1"
-              defaultValue={formSettings.roofAreaSqm}
+              value={roofAreaSqm}
+              onChange={(e) => setRoofAreaSqm(Number(e.target.value) || 0)}
               className={inputClassName}
             />
           </Field>
           <Field label="เงินลงทุนเริ่มต้น (บาท)">
-            <input
-              name="capexThb"
-              type="number"
-              min="0"
-              step="1000"
-              defaultValue={formSettings.capexThb}
-              className={inputClassName}
-            />
+            <div className="grid gap-1.5">
+              <input
+                name="capexThb"
+                type="number"
+                min="0"
+                step="1000"
+                value={capexThb}
+                onChange={(e) => setCapexThb(Number(e.target.value) || 0)}
+                className={inputClassName}
+              />
+              <button
+                type="button"
+                onClick={() => setCapexThb(suggestedMarketCapex)}
+                className="w-fit text-left text-[11px] font-medium text-primary hover:underline"
+              >
+                ใช้ราคาตลาดแนะนำ (~{suggestedMarketCapex.toLocaleString("th-TH")} บ.)
+              </button>
+            </div>
+          </Field>
+          <Field label="เงาบังรอบหลังคา">
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { label: "โล่ง", value: 0 },
+                  { label: "ปานกลาง", value: 6 },
+                  { label: "บังหนัก", value: 15 },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setShadingLossPercent(opt.value)}
+                  className={`h-10 rounded-md border px-2 text-xs font-medium transition ${
+                    shadingLossPercent === opt.value
+                      ? "border-[#F17837] bg-[#F17837] text-white"
+                      : "border-border bg-background hover:bg-muted"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </Field>
           <details className="group col-span-full rounded-xl border border-border bg-muted/20 p-4">
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm font-semibold">
@@ -401,30 +486,38 @@ export function SolarControls({
                 ซ่อนค่าขั้นสูง
               </span>
             </summary>
-            <div className="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-4 grid items-start gap-4 border-t border-border pt-4 md:grid-cols-2 xl:grid-cols-4">
               <Field label="ทิศหลังคา (องศา)">
                 <input
-                  name="roofAzimuth"
                   type="number"
                   min="0"
                   max="360"
                   step="1"
-                  defaultValue={formSettings.roofAzimuth}
+                  value={roofAzimuth}
+                  onChange={(e) =>
+                    setRoofAzimuth(
+                      Math.max(0, Math.min(360, Number(e.target.value) || 0)),
+                    )
+                  }
                   className={inputClassName}
                 />
               </Field>
               <Field label="ความเอียงหลังคา (องศา)">
                 <input
-                  name="roofTilt"
                   type="number"
                   min="0"
                   max="60"
                   step="1"
-                  defaultValue={formSettings.roofTilt}
+                  value={roofTilt}
+                  onChange={(e) =>
+                    setRoofTilt(
+                      Math.max(0, Math.min(60, Number(e.target.value) || 0)),
+                    )
+                  }
                   className={inputClassName}
                 />
               </Field>
-              <Field label="ความสูญเสียในระบบ — System loss (%)">
+              <Field label="ความสูญเสียในระบบ (%)">
                 <input
                   name="systemLossPercent"
                   type="number"
@@ -435,18 +528,23 @@ export function SolarControls({
                   className={inputClassName}
                 />
               </Field>
-              <Field label="ความสูญเสียจากเงาบัง — Shading loss (%)">
+              <Field label="ความสูญเสียจากเงาบัง (%)">
                 <input
                   name="shadingLossPercent"
                   type="number"
                   min="0"
                   max="100"
-                  step="0.1"
-                  defaultValue={formSettings.shadingLossPercent}
+                  step="0.5"
+                  value={shadingLossPercent}
+                  onChange={(e) =>
+                    setShadingLossPercent(
+                      Math.max(0, Math.min(100, Number(e.target.value) || 0)),
+                    )
+                  }
                   className={inputClassName}
                 />
               </Field>
-              <Field label="การเสื่อมประสิทธิภาพ (%/ปี)">
+              <Field label="แผงเสื่อมสภาพเฉลี่ย (%/ปี)">
                 <input
                   name="degradationPercentPerYear"
                   type="number"
@@ -477,7 +575,7 @@ export function SolarControls({
                   className={inputClassName}
                 />
               </Field>
-              <Field label="อัตราคิดลด — Discount rate (%)">
+              <Field label="ผลตอบแทนคาดหวัง / ดอกเบี้ยอ้างอิง (%)">
                 <input
                   name="discountRatePercent"
                   type="number"
@@ -517,10 +615,11 @@ export function SolarControls({
                   className={inputClassName}
                 />
               </Field>
-              <Field label="เปิดรับไฟฟ้าที่ส่งกลับเข้าสู่ระบบ">
+              <Field label="ขายไฟส่วนเกินคืนการไฟฟ้า">
                 <select
                   name="exportEnabled"
-                  defaultValue={String(formSettings.exportEnabled)}
+                  value={String(exportEnabled)}
+                  onChange={(e) => setExportEnabled(e.target.value === "true")}
                   className={inputClassName}
                 >
                   <option value="true">เปิดใช้</option>
@@ -533,11 +632,14 @@ export function SolarControls({
                   type="number"
                   min="0"
                   step="0.01"
-                  defaultValue={formSettings.exportRateThbPerKwh}
+                  value={exportRateThbPerKwh}
+                  onChange={(e) =>
+                    setExportRateThbPerKwh(Number(e.target.value) || 0)
+                  }
                   className={inputClassName}
                 />
               </Field>
-              <Field label="กำลังส่งกลับสูงสุด (kW)">
+              <Field label="ขายไฟคืนได้สูงสุด (kW)">
                 <input
                   name="exportLimitKw"
                   type="number"
@@ -604,7 +706,7 @@ export function SolarSummary({ analysis }: { analysis: SolarAnalysisResult }) {
   const comparison = analysis.billComparison;
   const recommended = analysis.sizing.recommended;
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Metric
         label="รูปแบบค่าไฟที่เหมาะหลังติด Solar"
         value={comparison.bestWithSolar.label}
@@ -667,7 +769,6 @@ export function SolarDecisionSummary({
     (recommended
       ? "ขนาดนี้ผ่านเกณฑ์ความคุ้มค่าของแบบจำลองภายใต้สมมติฐานปัจจุบัน"
       : "ยังไม่มีขนาดระบบที่ผ่านเกณฑ์ความคุ้มค่าของแบบจำลอง");
-  const firstRisk = analysis.modelQuality.risks[0];
   return (
     <DecisionStory
       eyebrow="คำแนะนำ Solar หลัก"
@@ -691,88 +792,22 @@ export function SolarDecisionSummary({
             : "ไม่มี",
         },
       ]}
-      limitations={
-        firstRisk
-          ? [`${firstRisk.title}: ${firstRisk.explanation}`]
-          : [
-              "ผลนี้เป็นแบบจำลองเบื้องต้น ควรตรวจสอบหน้างานและใบเสนอราคาจริงก่อนลงทุน",
-            ]
-      }
+      limitations={[]}
       nextAction={
         recommendation?.nextAction ??
         "ตรวจสอบพื้นที่ติดตั้งและข้อมูลการใช้ไฟกลางวันก่อนขอใบเสนอราคา"
       }
-      confidence={`ความมั่นใจ ${analysis.modelQuality.label} · ${analysis.modelQuality.score}/100`}
-      tone={analysis.modelQuality.score >= 70 ? "positive" : "caution"}
+      tone={recommended ? "positive" : "neutral"}
     />
   );
 }
 
 export function ModelQualityPanel({
-  analysis,
+  analysis: _analysis,
 }: {
   analysis: SolarAnalysisResult;
 }) {
-  const quality = analysis.modelQuality;
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <ShieldCheck aria-hidden="true" className="h-5 w-5 text-primary" />
-          ความน่าเชื่อถือของโมเดลและความเสี่ยง
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4">
-        <div className="grid gap-3 md:grid-cols-4">
-          <Metric label="ระดับความมั่นใจ" value={quality.label} />
-          <Metric label="คะแนนความมั่นใจ" value={`${quality.score}/100`} />
-          <Metric
-            label="ระดับรายละเอียด"
-            value={quality.detailLevel.toUpperCase()}
-          />
-          <Metric
-            label="จำนวนความเสี่ยงที่พบ"
-            value={String(quality.risks.length)}
-          />
-        </div>
-        <div className="grid gap-3 lg:grid-cols-2">
-          {quality.risks.map((risk) => (
-            <div
-              key={risk.code}
-              className="rounded-md border border-border p-4"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <AlertTriangle
-                  aria-hidden="true"
-                  className="h-4 w-4 text-warning"
-                />
-                <Badge
-                  variant={
-                    risk.severity === "critical" || risk.severity === "warning"
-                      ? "warning"
-                      : "outline"
-                  }
-                >
-                  {risk.severity}
-                </Badge>
-              </div>
-              <h3 className="mt-2 font-semibold">{risk.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                {risk.explanation}
-              </p>
-              <p className="mt-2 text-sm font-medium">{risk.mitigation}</p>
-            </div>
-          ))}
-        </div>
-        {quality.risks.length === 0 ? (
-          <EmptyState
-            title="ไม่พบความเสี่ยงสำคัญจากแบบจำลอง"
-            text="ยังควรตรวจสอบข้อมูลหน้างานและแหล่งข้อมูลทางการก่อนลงทุนจริง"
-          />
-        ) : null}
-      </CardContent>
-    </Card>
-  );
+  return null;
 }
 
 export function SolarChartsSection({
@@ -892,7 +927,7 @@ export function SizingTable({ analysis }: { analysis: SolarAnalysisResult }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="mb-4 grid gap-3 md:grid-cols-5">
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Metric
             label="ขนาดที่ผ่านเกณฑ์"
             value={
@@ -906,17 +941,17 @@ export function SizingTable({ analysis }: { analysis: SolarAnalysisResult }) {
             value={formatSizing(analysis.sizing.fastestPayback?.systemSizeKwp)}
           />
           <Metric
-            label="Highest NPV"
+            label="NPV สูงสุด"
             value={formatSizing(analysis.sizing.highestNpv?.systemSizeKwp)}
           />
           <Metric
-            label="Highest benefit"
+            label="ผลประหยัดสูงสุด"
             value={formatSizing(
               analysis.sizing.highestAnnualSavings?.systemSizeKwp,
             )}
           />
           <Metric
-            label="Best self-use"
+            label="ใช้ไฟเองคุ้มสุด"
             value={formatSizing(
               analysis.sizing.bestSelfConsumption?.systemSizeKwp,
             )}
@@ -940,7 +975,7 @@ export function SizingTable({ analysis }: { analysis: SolarAnalysisResult }) {
               </Th>
               <Th>ใช้เองต่อปี</Th>
               <Th>ไฟฟ้าที่ส่งกลับ/ปี</Th>
-              <Th>Self-use</Th>
+              <Th>ใช้เอง</Th>
               <Th>ผลประหยัดต่อปี</Th>
               <Th>ระยะเวลาคืนทุน</Th>
               <Th>NPV</Th>
@@ -994,7 +1029,7 @@ export function FinancialTable({
       <CardContent className="grid gap-4">
         <div className="grid gap-3 md:grid-cols-4">
           <Metric
-            label="Initial investment"
+            label="เงินลงทุนเริ่มต้น"
             value={`${formatNumber(analysis.financial.initialInvestmentThb)} บาท`}
           />
           <Metric
@@ -1021,7 +1056,7 @@ export function FinancialTable({
         <Table>
           <thead className="bg-muted text-muted-foreground">
             <tr>
-              <Th>Year</Th>
+              <Th>ปีที่</Th>
               <Th>ประหยัดค่าไฟ</Th>
               <Th>รายได้จากไฟฟ้าที่ส่งกลับ</Th>
               <Th>O&M</Th>
@@ -1061,21 +1096,21 @@ export function SensitivityTable({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <BadgeCheck aria-hidden="true" className="h-5 w-5 text-primary" />
-          Sensitivity analysis
+          วิเคราะห์ความไวของผลตอบแทน
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <div className="grid gap-3 md:grid-cols-4">
           <Metric
-            label="Base NPV"
+            label="NPV ฐาน"
             value={`${formatNumber(analysis.sensitivity.baseNpvThb)} บาท`}
           />
           <Metric
-            label="Most impactful"
+            label="ปัจจัยที่มีผลมากสุด"
             value={analysis.sensitivity.mostImpactfulVariable ?? "-"}
           />
           <Metric
-            label="Break-even CAPEX"
+            label="งบลงทุนจุดคุ้มทุน"
             value={
               analysis.sensitivity.breakEvenCapexThb === null
                 ? "-"
@@ -1083,17 +1118,17 @@ export function SensitivityTable({
             }
           />
           <Metric
-            label="NPV range"
-            value={`${formatNumber(analysis.sensitivity.npvRangeThb.low)} to ${formatNumber(analysis.sensitivity.npvRangeThb.high)}`}
+            label="ช่วง NPV"
+            value={`${formatNumber(analysis.sensitivity.npvRangeThb.low)} ถึง ${formatNumber(analysis.sensitivity.npvRangeThb.high)}`}
           />
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <StressCase
-            title="Downside case"
+            title="กรณีแย่ลง (Downside)"
             caseResult={analysis.sensitivity.downsideCase}
           />
           <StressCase
-            title="Upside case"
+            title="กรณีดีขึ้น (Upside)"
             caseResult={analysis.sensitivity.upsideCase}
           />
         </div>
@@ -1280,7 +1315,7 @@ function StressCase({
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid gap-1.5 text-sm font-medium">
+    <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
       <span>{label}</span>
       {children}
     </label>
@@ -1361,7 +1396,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 const inputClassName =
-  "h-10 rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:ring-2 focus:ring-ring";
+  "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:ring-2 focus:ring-ring";
 
 function formatSizing(value: number | undefined) {
   return value === undefined ? "-" : `${value} kWp`;

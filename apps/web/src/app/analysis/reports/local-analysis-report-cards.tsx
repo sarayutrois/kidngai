@@ -173,31 +173,15 @@ export function LocalAnalysisReportCards() {
                       }
                     >
                       {currentReportIds.has(report.id)
-                        ? "ข้อมูลปัจจุบัน"
-                        : "ผลลัพธ์ล้าสมัย"}
+                        ? "อัปเดตล่าสุด"
+                        : "ข้อมูลมีการแก้ไข (ควรคำนวณใหม่)"}
                     </Badge>
                     <Badge variant="outline">{report.moduleLabel}</Badge>
-                    {report.dataTrust ? (
-                      <Badge
-                        variant={
-                          report.dataTrust.level === "high"
-                            ? "success"
-                            : report.dataTrust.level === "low"
-                              ? "warning"
-                              : "information"
-                        }
-                      >
-                        {report.dataTrust.label} · {report.dataTrust.score}/100
-                      </Badge>
-                    ) : null}
-                    {report.sourceProfile?.isSample ? (
-                      <Badge variant="warning">ข้อมูลตัวอย่าง</Badge>
-                    ) : null}
                   </div>
                 </div>
               </CardHeader>
               <CardContent className="grid flex-1 gap-4">
-                <div className="grid gap-3 md:grid-cols-4">
+                <div className="grid gap-3 md:grid-cols-3">
                   <Metric
                     label="สร้างเมื่อ"
                     value={new Date(report.createdAt).toLocaleDateString(
@@ -205,20 +189,16 @@ export function LocalAnalysisReportCards() {
                     )}
                   />
                   <Metric
-                    label="บิลต้นทาง"
-                    value={`${report.sourceBill.monthCount} เดือน`}
+                    label="แหล่งข้อมูล"
+                    value={
+                      report.sourceBill.monthCount > 0
+                        ? `บิล ${report.sourceBill.monthCount} เดือน`
+                        : "จากเครื่องใช้ไฟฟ้า"
+                    }
                   />
                   <Metric
                     label="คุณภาพข้อมูล"
                     value={report.sourceBill.dataQualityLabel}
-                  />
-                  <Metric
-                    label="ความน่าเชื่อถือ"
-                    value={
-                      report.dataTrust
-                        ? `${report.dataTrust.score}/100`
-                        : "ยังไม่มีคะแนน"
-                    }
                   />
                 </div>
                 {report.sourceProfile ? (

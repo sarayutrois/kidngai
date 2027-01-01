@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MotionConfig, motion } from "framer-motion";
-import { ArrowRight, BatteryCharging, Home as HomeIcon, SunMedium } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { readActiveProject } from "@/lib/active-project";
 import { analysisStorageChangedEvent } from "@/lib/analysis-storage";
 import { readStoredApplianceWorkspace } from "@/lib/local-appliance-workspace";
@@ -16,7 +16,6 @@ import {
 import {
   buildDemoSmartHome3DData,
   buildUserSmartHome3DData,
-  estimateSolarDcKwForPeak,
   type SmartHome3DDataModel,
 } from "@/lib/smart-home-3d-data";
 
@@ -53,20 +52,6 @@ export function BioForgeHomeHero({ fresh = false }: { fresh?: boolean }) {
       window.removeEventListener("storage", syncModel);
     };
   }, []);
-
-  const hour = 13;
-  const homeKw = Number(
-    (
-      model.rooms.reduce(
-        (sum, room) => sum + (room.weekdayHourlyWatts[hour] ?? 0),
-        0,
-      ) / 1000
-    ).toFixed(1),
-  );
-  const solarKw = Number(
-    estimateSolarDcKwForPeak(hour, model.solarPeakDcKw).toFixed(1),
-  );
-  const excessKw = Number(Math.max(0, solarKw - homeKw).toFixed(1));
 
   return (
     <MotionConfig reducedMotion="user">
@@ -113,11 +98,6 @@ export function BioForgeHomeHero({ fresh = false }: { fresh?: boolean }) {
               transition={{ duration: 0.55, ease: "easeOut" }}
               className="flex flex-col items-start space-y-6"
             >
-              <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-1.5 text-[11px] font-medium tracking-wide text-slate-200 backdrop-blur-md">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#F97316] shadow-[0_0_8px_#F97316]" />
-                อ้างอิงอัตราค่าไฟ PEA / MEA · ใช้งานฟรี ไม่ต้องสมัคร
-              </span>
-
               <div className="space-y-3.5">
                 <h1
                   id="hero-title"
@@ -196,38 +176,6 @@ export function BioForgeHomeHero({ fresh = false }: { fresh?: boolean }) {
                 alt="แบบจำลองบ้านอัจฉริยะพลังงานแสงอาทิตย์ 3 มิติ KIDNGAI"
                 className="relative z-10 h-auto w-full max-w-[760px] select-none object-contain drop-shadow-[0_26px_46px_rgba(0,0,0,0.62)]"
               />
-
-              {/* Non-interactive frosted-glass 3D telemetry chips in outer corners */}
-              <div className="pointer-events-none absolute left-1 top-3 z-20 hidden items-center gap-2 rounded-2xl border border-white/15 bg-slate-950/75 px-3.5 py-2 backdrop-blur-md sm:flex">
-                <SunMedium aria-hidden="true" className="h-4 w-4 text-amber-300" />
-                <div>
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-slate-400">
-                    Solar 13:00
-                  </p>
-                  <p className="font-mono text-sm font-semibold tabular-nums text-white">
-                    {solarKw.toFixed(1)} kW
-                  </p>
-                </div>
-              </div>
-
-              <div className="pointer-events-none absolute bottom-4 right-1 z-20 hidden items-center gap-3 rounded-2xl border border-white/15 bg-slate-950/75 px-4 py-2.5 backdrop-blur-md sm:flex">
-                <div className="flex items-center gap-1.5">
-                  <HomeIcon aria-hidden="true" className="h-3.5 w-3.5 text-sky-300" />
-                  <span className="font-mono text-xs text-slate-200">
-                    {homeKw.toFixed(1)} kW
-                  </span>
-                </div>
-                <span className="h-3.5 w-px bg-white/15" />
-                <div className="flex items-center gap-1.5">
-                  <BatteryCharging
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5 text-emerald-300"
-                  />
-                  <span className="font-mono text-xs font-semibold text-emerald-300">
-                    {excessKw > 0 ? `+${excessKw.toFixed(1)} kW` : "สมดุล"}
-                  </span>
-                </div>
-              </div>
             </motion.div>
           </div>
         </div>

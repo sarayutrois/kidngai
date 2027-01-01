@@ -12,14 +12,12 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AnalysisDataTrustCard } from "@/components/analysis-data-trust-card";
 import {
   deleteLocalAnalysisReport,
   getCurrentAnalysisDataset,
   isLocalAnalysisReportCurrent,
   readLocalAnalysisReport,
 } from "@/lib/local-analysis-report";
-import { solarReadinessCopy } from "@/lib/solar-readiness-copy";
 import type { LocalAnalysisReportSnapshot } from "@/lib/local-analysis-snapshot";
 import { ReportActions } from "./report-actions";
 
@@ -84,8 +82,7 @@ export function LocalAnalysisReport({ id }: { id: string }) {
     );
   }
 
-  const isSolarReport = report.module === "solar";
-  const pdfLabel = isSolarReport ? solarReadinessCopy.pdfCta : undefined;
+  const pdfLabel = "ดาวน์โหลด PDF";
 
   return (
     <article
@@ -109,13 +106,10 @@ export function LocalAnalysisReport({ id }: { id: string }) {
               {report.moduleLabel}
             </p>
             <Badge className="mt-3" variant={isCurrent ? "success" : "warning"}>
-              {isCurrent ? "ข้อมูลปัจจุบัน" : "ผลลัพธ์ล้าสมัย"}
+              {isCurrent
+                ? "อัปเดตล่าสุด"
+                : "ข้อมูลมีการแก้ไข (ควรคำนวณใหม่)"}
             </Badge>
-            {report.sourceProfile?.isSample ? (
-              <Badge className="ml-2 mt-3" variant="warning">
-                ข้อมูลตัวอย่าง
-              </Badge>
-            ) : null}
           </div>
           <div
             className="flex flex-wrap items-center gap-1.5 print:hidden"
@@ -161,24 +155,6 @@ export function LocalAnalysisReport({ id }: { id: string }) {
               <p className="text-sm leading-7 text-warning-foreground">
                 ข้อมูลบิลหรือ Load Profile เปลี่ยนหลังจากสร้างรายงานนี้
                 จึงปิดการส่งออกเพื่อป้องกันการใช้ตัวเลขที่ไม่ตรงกับข้อมูลปัจจุบัน
-              </p>
-            </CardContent>
-          </Card>
-        ) : null}
-        {report.disclaimer ? (
-          <Card className="border-warning bg-warning/10">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AlertTriangle
-                  aria-hidden="true"
-                  className="h-5 w-5 text-warning"
-                />
-                คำเตือนก่อนใช้รายงาน
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm leading-7 text-warning-foreground">
-                {report.disclaimer}
               </p>
             </CardContent>
           </Card>
@@ -232,40 +208,48 @@ export function LocalAnalysisReport({ id }: { id: string }) {
           </Card>
         ) : null}
 
-        <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ReceiptText
-                  aria-hidden="true"
-                  className="h-5 w-5 text-primary"
+        <div
+          className={
+            report.sourceBill.monthCount > 0
+              ? "grid gap-5 lg:grid-cols-[0.9fr_1.1fr]"
+              : "grid gap-5"
+          }
+        >
+          {report.sourceBill.monthCount > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ReceiptText
+                    aria-hidden="true"
+                    className="h-5 w-5 text-primary"
+                  />
+                  ข้อมูลบิลที่ใช้ในรายงาน
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-3">
+                <InfoRow
+                  label="ประเภทผู้ใช้"
+                  value={formatAudience(report.sourceBill.audience)}
                 />
-                ข้อมูลบิลที่ใช้ในรายงาน
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              <InfoRow
-                label="ประเภทผู้ใช้"
-                value={formatAudience(report.sourceBill.audience)}
-              />
-              <InfoRow
-                label="จำนวนเดือน"
-                value={`${report.sourceBill.monthCount}`}
-              />
-              <InfoRow
-                label="ใช้ไฟรวม"
-                value={`${formatNumber(report.sourceBill.totalKwh)} kWh`}
-              />
-              <InfoRow
-                label="ค่าไฟเฉลี่ย"
-                value={`${formatNumber(report.sourceBill.averageMonthlyCostThb)} บาท/เดือน`}
-              />
-              <InfoRow
-                label="คุณภาพข้อมูล"
-                value={report.sourceBill.dataQualityLabel}
-              />
-            </CardContent>
-          </Card>
+                <InfoRow
+                  label="จำนวนเดือน"
+                  value={`${report.sourceBill.monthCount}`}
+                />
+                <InfoRow
+                  label="ใช้ไฟรวม"
+                  value={`${formatNumber(report.sourceBill.totalKwh)} kWh`}
+                />
+                <InfoRow
+                  label="ค่าไฟเฉลี่ย"
+                  value={`${formatNumber(report.sourceBill.averageMonthlyCostThb)} บาท/เดือน`}
+                />
+                <InfoRow
+                  label="คุณภาพข้อมูล"
+                  value={report.sourceBill.dataQualityLabel}
+                />
+              </CardContent>
+            </Card>
+          ) : null}
 
           <Card>
             <CardHeader>
@@ -308,10 +292,6 @@ export function LocalAnalysisReport({ id }: { id: string }) {
               ) : null}
             </CardContent>
           </Card>
-        ) : null}
-
-        {report.dataTrust ? (
-          <AnalysisDataTrustCard trust={report.dataTrust} />
         ) : null}
 
         {report.sections?.map((section) => (

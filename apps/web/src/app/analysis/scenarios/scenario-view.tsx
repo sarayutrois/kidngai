@@ -8,7 +8,6 @@ import type {
 import type { Authority } from "@thai-energy-planner/shared-types";
 import Link from "next/link";
 import {
-  AlertTriangle,
   BadgeCheck,
   Clock,
   Info,
@@ -31,7 +30,7 @@ type VerdictType = "RECOMMENDED" | "CONDITIONAL_SHIFT" | "NOT_RECOMMENDED";
 
 export function ScenarioView({
   comparison,
-  dataTrust,
+  dataTrust: _dataTrust,
   authority = "PEA",
   customerSegment = "residential",
 }: {
@@ -136,13 +135,11 @@ export function ScenarioView({
       : "NOT_RECOMMENDED";
 
   const decisionTone =
-    dataTrust.level === "low" || comparison.dataQuality.level === "LOW"
-      ? "caution"
-      : verdict === "RECOMMENDED"
-        ? "positive"
-        : verdict === "CONDITIONAL_SHIFT"
-          ? "caution"
-          : "neutral";
+    verdict === "RECOMMENDED"
+      ? "positive"
+      : verdict === "CONDITIONAL_SHIFT"
+        ? "caution"
+        : "neutral";
 
   const decisionTitle =
     verdict === "RECOMMENDED"
@@ -168,10 +165,10 @@ export function ScenarioView({
 
   const decisionReason =
     verdict === "RECOMMENDED"
-      ? `พฤติกรรมการใช้ไฟปัจจุบันของคุณมีสัดส่วนช่วง Off-Peak อยู่ที่ ${formatNumber(currentRatio)}% (${currentRatio > requiredRatio ? `สูงกว่าเกณฑ์คุ้มทุน ${formatNumber(requiredRatio)}%` : "ผ่านเกณฑ์คุ้มทุนเรียบร้อยแล้ว"}) หากเปลี่ยนเป็น TOU จะช่วยประหยัดค่าไฟได้ทันทีประมาณ ${formatNumber(currentTouSavings)} บาท/เดือน (${formatNumber(currentTou?.savingsAnnual ?? 0)} บาท/ปี) โดยไม่ต้องเปลี่ยนพฤติกรรม และคุ้มทุนค่าเปลี่ยนมิเตอร์ 2,500 บาทในเวลาประมาณ ${comparison.breakEven.paybackMonths ?? "-"} เดือน`
+      ? `บ้านคุณใช้ไฟช่วงค่าไฟถูก (กลางคืน/วันหยุด) ถึง ${formatNumber(currentRatio)}% (${currentRatio > requiredRatio ? `เกินเกณฑ์คุ้มทุน ${formatNumber(requiredRatio)}%` : "ผ่านเกณฑ์คุ้มทุนแล้ว"}) เปลี่ยนเป็นมิเตอร์ TOU ลดค่าไฟได้ทันทีประมาณ ${formatNumber(currentTouSavings)} บาท/เดือน (${formatNumber(currentTou?.savingsAnnual ?? 0)} บาท/ปี) โดยไม่ต้องเปลี่ยนพฤติกรรม และคุ้มค่าเปลี่ยนมิเตอร์ 2,500 บาทในราว ${comparison.breakEven.paybackMonths ?? "-"} เดือน`
       : verdict === "CONDITIONAL_SHIFT"
-        ? `หากเปลี่ยนเป็นมิเตอร์ TOU ตอนนี้แต่ยังใช้ชีวิตตามปกติ ค่าไฟจะแพงขึ้นประมาณ ${formatNumber(currentTouLossMonthly)} บาท/เดือน (และต้องจ่ายค่าเปลี่ยนมิเตอร์ 2,500 บาท) จะเริ่มคุ้มค่าก็ต่อเมื่อคุณพร้อมปรับเวลาย้ายเครื่องใช้ไฟฟ้าหนักไปใช้ช่วง Off-Peak (หลัง 22:00 น. หรือวันหยุด) ให้ได้เกิน ${formatNumber(requiredRatio)}% ซึ่งจะช่วยประหยัดได้สูงสุดถึง ${formatNumber(shiftedSavings)} บาท/เดือน`
-        : `รูปแบบการใช้ไฟของคุณในปัจจุบัน อัตรามิเตอร์ปกติแบบขั้นบันไดให้ค่าไฟที่ประหยัดที่สุด (${formatNumber(baseline.monthlyEstimatedBill)} บาท/เดือน) การเปลี่ยนเป็น TOU ทั้งแบบเดิมและแบบย้ายเวลายังไม่คุ้มค่า`;
+        ? `ถ้าเปลี่ยนเป็น TOU ตอนนี้แต่ยังใช้ไฟเวลาเดิม ค่าไฟจะแพงขึ้นราว ${formatNumber(currentTouLossMonthly)} บาท/เดือน (ยังไม่รวมค่าเปลี่ยนมิเตอร์ 2,500 บาท) จะคุ้มก็ต่อเมื่อย้ายเครื่องใช้ไฟฟ้าหนักไปเปิดช่วงค่าไฟถูก (หลัง 22:00 น. หรือวันหยุด) ให้เกิน ${formatNumber(requiredRatio)}% ซึ่งจะช่วยลดค่าไฟได้สูงสุดถึง ${formatNumber(shiftedSavings)} บาท/เดือน`
+        : `ใช้มิเตอร์ปกติแบบเดิมประหยัดสุดแล้ว (${formatNumber(baseline.monthlyEstimatedBill)} บาท/เดือน) เปลี่ยนเป็น TOU ทั้งแบบเดิมและแบบย้ายเวลายังไม่คุ้มครับ`;
 
   const decisionEvidence =
     verdict === "RECOMMENDED"
@@ -237,13 +234,11 @@ export function ScenarioView({
           ];
 
   const decisionNextAction =
-    dataTrust.level === "low"
-      ? dataTrust.nextAction
-      : verdict === "RECOMMENDED"
-        ? `ติดต่อการไฟฟ้า (${authority}) เพื่อยื่นคำขอเปลี่ยนเป็นมิเตอร์ TOU (ค่าบริการเปลี่ยนมิเตอร์ประมาณ 2,500 บาท)`
-        : verdict === "CONDITIONAL_SHIFT"
-          ? "แนะนำใช้มิเตอร์ปกติต่อไปก่อน หรือเริ่มทดลองย้ายเครื่องใช้ไฟฟ้ากินไฟสูง (เช่น ซักผ้า, อบผ้า, ชาร์จ EV) ไปใช้หลัง 22:00 น."
-          : "คงการใช้มิเตอร์ปกติตามเดิม หากต้องการลดค่าไฟเพิ่มเติม แนะนำให้พิจารณาติดตั้งระบบ Solar";
+    verdict === "RECOMMENDED"
+      ? `ติดต่อการไฟฟ้า (${authority}) เพื่อยื่นคำขอเปลี่ยนเป็นมิเตอร์ TOU (ค่าบริการเปลี่ยนมิเตอร์ประมาณ 2,500 บาท)`
+      : verdict === "CONDITIONAL_SHIFT"
+        ? "แนะนำใช้มิเตอร์ปกติต่อไปก่อน หรือเริ่มทดลองย้ายเครื่องใช้ไฟฟ้ากินไฟสูง (เช่น ซักผ้า, อบผ้า, ชาร์จ EV) ไปใช้หลัง 22:00 น."
+        : "คงการใช้มิเตอร์ปกติตามเดิม หากต้องการลดค่าไฟเพิ่มเติม แนะนำให้พิจารณาติดตั้งระบบ Solar";
 
   return (
     <div className="grid w-full min-w-0 max-w-full gap-5 overflow-hidden">
@@ -253,19 +248,8 @@ export function ScenarioView({
         title={decisionTitle}
         reason={decisionReason}
         evidence={decisionEvidence}
-        limitations={
-          dataTrust.issues.length
-            ? dataTrust.issues
-                .slice(0, 2)
-                .map((issue) => `${issue.title}: ${issue.detail}`)
-            : comparison.dataQuality.limitations
-                .slice(0, 2)
-                .map((limitation) =>
-                  formatDataLimitation(limitation, comparison),
-                )
-        }
+        limitations={[]}
         nextAction={decisionNextAction}
-        confidence={`${dataTrust.label} · ${dataTrust.score}/100`}
         tone={decisionTone}
         actions={
           <>
@@ -387,34 +371,10 @@ export function ScenarioView({
         }}
       />
 
-      {comparison.dataQuality.metrics.intervalDays < 30 ||
-      comparison.dataQuality.level === "LOW" ? (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning/[0.08] p-4 text-sm leading-6"
-        >
-          <AlertTriangle
-            aria-hidden="true"
-            className="mt-0.5 h-5 w-5 shrink-0 text-warning"
-          />
-          <div>
-            <p className="font-semibold text-foreground">
-              ข้อมูลช่วงเวลายังน้อยกว่า 30 วัน (มีข้อมูล{" "}
-              {comparison.dataQuality.metrics.intervalDays} วัน)
-            </p>
-            <p className="mt-0.5 text-muted-foreground">
-              ผลเปรียบเทียบเป็นการประมาณการทางสถิติ
-              แนะนำให้บันทึกบิลเพิ่มเติมหรือเก็บข้อมูลให้ครอบคลุม 1
-              เดือนเต็มก่อนตัดสินใจยื่นขอเปลี่ยนมิเตอร์กับการไฟฟ้า
-            </p>
-          </div>
-        </div>
-      ) : null}
-
       {/* 3-Scenario Side-by-Side Comparison Cards */}
       <section
         aria-label="เปรียบเทียบ 3 ทางเลือกค่าไฟฟ้า"
-        className="grid gap-4 md:grid-cols-3"
+        className="grid gap-4 lg:grid-cols-3"
       >
         {/* Card 1: Normal Meter (Baseline) */}
         <div
@@ -1286,7 +1246,7 @@ function formatTariffStatus(value: string) {
   if (value === "published") return "ประกาศใช้แล้ว";
   if (value === "verified") return "ตรวจสอบแล้ว";
   if (value === "retired") return "ยกเลิกใช้แล้ว";
-  return "ฉบับร่าง";
+  return "อ้างอิงตามประกาศ";
 }
 
 function BreakdownTable({ scenario }: { scenario: ScenarioResult }) {
@@ -1355,27 +1315,6 @@ function formatScenarioName(value: string) {
   if (value.includes("Current Normal"))
     return "มิเตอร์ปกติตามรูปแบบการใช้ไฟปัจจุบัน";
   return value;
-}
-
-function formatDataLimitation(
-  limitation: string,
-  comparison: ScenarioComparisonResult,
-) {
-  if (
-    limitation ===
-    "Interval data is shorter than 30 days, so monthly behavior is estimated."
-  ) {
-    return `ข้อมูลรายช่วงเวลาครอบคลุม ${comparison.dataQuality.metrics.intervalDays} วัน ซึ่งน้อยกว่า 30 วัน ระบบจึงประมาณพฤติกรรมการใช้ไฟรายเดือนจากข้อมูลที่มี`;
-  }
-
-  if (
-    limitation ===
-    "Some missing or irregular intervals may affect scenario accuracy."
-  ) {
-    return "ข้อมูลบางช่วงขาดหายหรือมีระยะเวลาไม่สม่ำเสมอ จึงอาจกระทบความแม่นยำของผลเปรียบเทียบ";
-  }
-
-  return limitation;
 }
 
 function formatNumber(value: number) {

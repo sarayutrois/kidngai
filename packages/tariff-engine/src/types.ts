@@ -135,6 +135,8 @@ export type NormalTariffCalculationInput = {
   energyKwh: Numeric;
   demandKw?: Numeric | undefined;
   snapshotCapturedAt?: string | undefined;
+  /** Skip building per-interval trace arrays during high-volume screening loops. Defaults to true. */
+  includeIntervalTraces?: boolean | undefined;
 };
 
 export type TouTariffCalculationInput = {
@@ -144,6 +146,8 @@ export type TouTariffCalculationInput = {
   ftBillDate?: string | undefined;
   demandKw?: Numeric | undefined;
   snapshotCapturedAt?: string | undefined;
+  /** Skip building per-interval trace arrays during high-volume screening loops. Defaults to true. */
+  includeIntervalTraces?: boolean | undefined;
 };
 
 export type CalculationComponent =

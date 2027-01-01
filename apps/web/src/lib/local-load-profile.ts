@@ -8,7 +8,7 @@ import {
   type LoadIntervalInput,
   type LoadProfileSourceKind,
 } from "@thai-energy-planner/shared-types";
-import { authenticatedFetch } from "./auth-fetch";
+import { authenticatedFetch, hasActiveAuthSession } from "./auth-fetch";
 import { readActiveProject } from "./active-project";
 
 export const localLoadProfileStorageKey = "thai-energy-planner.load-profile.v1";
@@ -108,6 +108,9 @@ export async function persistLocalLoadProfile(
 ): Promise<LoadProfilePersistenceResult> {
   if (!snapshot.canonicalProfile) {
     return { status: "local_only", reason: "network_or_server" };
+  }
+  if (!(await hasActiveAuthSession())) {
+    return { status: "local_only", reason: "not_signed_in" };
   }
   const projectId =
     snapshot.projectId ?? readActiveProject(window.localStorage)?.id;

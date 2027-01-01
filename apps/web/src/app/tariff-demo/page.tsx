@@ -38,7 +38,7 @@ export default async function TariffDemoPage({
 
   return (
     <main className="min-h-screen">
-      <section className="border-b border-border bg-white/78">
+      <section className="border-b border-border bg-card/80">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 md:px-6 lg:py-10">
           <div className="flex flex-wrap gap-2">
             <Badge>อัตราค่าไฟ</Badge>

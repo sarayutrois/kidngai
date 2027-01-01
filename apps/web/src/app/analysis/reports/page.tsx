@@ -41,33 +41,14 @@ export default function AnalysisReportsPage() {
               </CardHeader>
               <CardContent className="grid gap-3">
                 <div className="flex flex-wrap gap-2">
-                  {["PDF", "CSV", "JSON", "Print"].map((format) => (
+                  {["PDF", "CSV", "Print"].map((format) => (
                     <Badge key={format} variant="outline">
                       {format}
                     </Badge>
                   ))}
                 </div>
                 <p className="text-sm leading-6 text-muted-foreground">
-                  โปรแกรมรองรับการส่งออก PDF, CSV, JSON และการพิมพ์
-                  เมื่อมีรายงานที่บันทึกจากข้อมูลจริงแล้ว
-                </p>
-              </CardContent>
-            </Card>
-            <Card className="border border-border/80 bg-muted/20">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                  <ShieldCheck
-                    aria-hidden="true"
-                    className="h-4 w-4 text-primary"
-                  />
-                  ความเป็นส่วนตัวของรายงาน (Local-First Privacy)
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  ข้อมูลบิลและรายงานทั้งหมดถูกบันทึกไว้ในเบราว์เซอร์ของอุปกรณ์นี้เท่านั้น
-                  ไม่มีการส่งข้อมูลส่วนบุคคลไปยังฐานข้อมูลภายนอก
-                  คุณสามารถควบคุมและลบรายงานออกจากอุปกรณ์ได้ตลอดเวลา
+                  โปรแกรมรองรับการส่งออก PDF, CSV และการพิมพ์เมื่อมีรายงานที่บันทึกไว้แล้ว
                 </p>
               </CardContent>
             </Card>

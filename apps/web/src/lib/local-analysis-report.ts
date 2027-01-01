@@ -12,7 +12,7 @@ import {
   localLoadProfileMatchesProject,
   readLocalLoadProfileSnapshot,
 } from "@/lib/local-load-profile";
-import { authenticatedFetch } from "@/lib/auth-fetch";
+import { authenticatedFetch, hasActiveAuthSession } from "@/lib/auth-fetch";
 import {
   createAnalysisDatasetFingerprint,
   isCurrentAnalysisDataset,
@@ -25,6 +25,7 @@ import {
   readStoredBillWorkspace,
   storedBillWorkspaceMatchesProject,
 } from "./local-bill-workspace";
+import { announceAnalysisStorageChanged } from "@/lib/analysis-storage";
 import {
   isLocalAnalysisReportSnapshot,
   parseProjectAnalysisReports,
@@ -81,14 +82,17 @@ export function getCurrentAnalysisDataset(
   projectId = readActiveProject(window.localStorage)?.id,
 ): AnalysisDatasetFingerprint | null {
   const workspace = readStoredBillWorkspace();
-  const profileSnapshot = readLocalLoadProfileSnapshot();
-  if (
-    !storedBillWorkspaceMatchesProject(workspace, projectId) ||
-    !localLoadProfileMatchesProject(profileSnapshot, projectId)
+  const rawProfileSnapshot = readLocalLoadProfileSnapshot();
+  const profileSnapshot = localLoadProfileMatchesProject(
+    rawProfileSnapshot,
+    projectId,
   )
-    return null;
-  const billSnapshot = readLocalBillReportSnapshot();
-  if (!billSnapshot) return null;
+    ? rawProfileSnapshot
+    : null;
+  const billSnapshot = storedBillWorkspaceMatchesProject(workspace, projectId)
+    ? readLocalBillReportSnapshot()
+    : null;
+  if (!billSnapshot && !profileSnapshot) return null;
   return createAnalysisDatasetFingerprint({
     billSnapshot,
     profileSnapshot,
@@ -122,6 +126,7 @@ export async function persistLocalAnalysisReport(
   report: LocalAnalysisReportSnapshot,
 ) {
   if (report.serverGeneratedReportId) return report;
+  if (!(await hasActiveAuthSession())) return report;
 
   const response = await authenticatedFetch("/api/reports", {
     body: JSON.stringify({
@@ -161,7 +166,7 @@ export function saveLocalAnalysisReport({
   draft,
   sourcePath,
 }: {
-  billSnapshot: LocalBillReportSnapshot;
+  billSnapshot?: LocalBillReportSnapshot | null | undefined;
   draft: LocalAnalysisReportDraft;
   sourcePath: string;
 }) {
@@ -169,28 +174,41 @@ export function saveLocalAnalysisReport({
   const projectId = readActiveProject(window.localStorage)?.id;
   const profileSnapshot = readLocalLoadProfileSnapshot();
   const profile = profileSnapshot?.canonicalProfile;
-  const calibration = profile
-    ? calibrateLoadProfileAgainstBills({
-        profile,
-        bills: billSnapshot.rows.map((row) => ({
-          month: row.month,
-          energyKwh: row.energyKwh,
-          totalCostThb: row.totalCostThb,
-          authority: row.authority,
-          meterMode: row.meterMode,
-        })),
-      })
-    : null;
+  const billRows = billSnapshot
+    ? billSnapshot.rows.map((row) => ({
+        month: row.month,
+        energyKwh: row.energyKwh,
+        totalCostThb: row.totalCostThb,
+        authority: row.authority,
+        meterMode: row.meterMode,
+      }))
+    : [];
+  const calibration =
+    profile && billRows.length > 0
+      ? calibrateLoadProfileAgainstBills({
+          profile,
+          bills: billRows,
+        })
+      : null;
   const dataTrust = assessAnalysisDataTrust({
     profileSnapshot,
-    bills: billSnapshot.rows.map((row) => ({
-      month: row.month,
-      energyKwh: row.energyKwh,
-      totalCostThb: row.totalCostThb,
-      authority: row.authority,
-      meterMode: row.meterMode,
-    })),
+    bills: billRows,
   });
+  const sourceBill = billSnapshot
+    ? {
+        audience: billSnapshot.audience,
+        monthCount: billSnapshot.monthCount,
+        totalKwh: billSnapshot.totalKwh,
+        averageMonthlyCostThb: billSnapshot.averageMonthlyCostThb,
+        dataQualityLabel: billSnapshot.dataQualityLabel,
+      }
+    : {
+        audience: "home" as const,
+        monthCount: 0,
+        totalKwh: Math.round(profileSnapshot?.totalKwh ?? 0),
+        averageMonthlyCostThb: 0,
+        dataQualityLabel: "จากรูปแบบการใช้ไฟ",
+      };
   const report: LocalAnalysisReportSnapshot = {
     ...draft,
     id: `${localAnalysisReportIdPrefix}${draft.module}-${Date.now()}`,
@@ -198,17 +216,11 @@ export function saveLocalAnalysisReport({
     ...(projectId ? { projectId } : {}),
     sourcePath,
     sourceBillReportId: localBillReportId,
-    sourceBill: {
-      audience: billSnapshot.audience,
-      monthCount: billSnapshot.monthCount,
-      totalKwh: billSnapshot.totalKwh,
-      averageMonthlyCostThb: billSnapshot.averageMonthlyCostThb,
-      dataQualityLabel: billSnapshot.dataQualityLabel,
-    },
+    sourceBill,
     dataTrust,
     sourceDataset: createAnalysisDatasetFingerprint({
-      billSnapshot,
-      profileSnapshot: readLocalLoadProfileSnapshot(),
+      billSnapshot: billSnapshot ?? null,
+      profileSnapshot,
     }),
     reportAccessToken: crypto.randomUUID(),
     ...(profile === undefined
@@ -242,6 +254,7 @@ export function saveLocalAnalysisReport({
     localAnalysisReportsStorageKey,
     JSON.stringify(nextReports),
   );
+  announceAnalysisStorageChanged();
   return report;
 }
 

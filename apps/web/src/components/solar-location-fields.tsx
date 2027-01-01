@@ -124,10 +124,10 @@ export function SolarLocationFields({
 
   return (
     <>
-      <label className="grid gap-1 text-sm font-medium">
-        จังหวัด / พื้นที่
+      <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
+        <span>จังหวัด / พื้นที่</span>
         <select
-          className="h-10 rounded-md border border-input bg-background px-3"
+          className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3"
           name="province"
           value={selectedProvince}
           onChange={(event) => setSelectedProvince(event.target.value)}
@@ -142,13 +142,15 @@ export function SolarLocationFields({
           ))}
         </select>
       </label>
-      <label className="grid gap-1 text-sm font-medium">
-        Latitude{" "}
-        <span className="text-xs font-normal text-muted-foreground">
-          (ไม่จำเป็น)
+      <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
+        <span>
+          Latitude{" "}
+          <span className="text-xs font-normal text-muted-foreground">
+            (ไม่จำเป็น)
+          </span>
         </span>
         <input
-          className="h-10 rounded-md border border-input bg-background px-3"
+          className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3"
           name="latitude"
           type="number"
           min="-90"
@@ -159,13 +161,15 @@ export function SolarLocationFields({
           placeholder="ใช้ตำแหน่งปัจจุบันแทนได้"
         />
       </label>
-      <label className="grid gap-1 text-sm font-medium">
-        Longitude{" "}
-        <span className="text-xs font-normal text-muted-foreground">
-          (ไม่จำเป็น)
+      <label className="grid min-w-0 content-start gap-1.5 text-sm font-medium">
+        <span>
+          Longitude{" "}
+          <span className="text-xs font-normal text-muted-foreground">
+            (ไม่จำเป็น)
+          </span>
         </span>
         <input
-          className="h-10 rounded-md border border-input bg-background px-3"
+          className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-3"
           name="longitude"
           type="number"
           min="-180"
@@ -176,17 +180,17 @@ export function SolarLocationFields({
           placeholder="ใช้ตำแหน่งปัจจุบันแทนได้"
         />
       </label>
-      <div className="flex flex-col justify-end gap-2 text-sm">
+      <div className="grid min-w-0 content-start gap-1.5 text-sm">
+        <span className="font-medium">ตำแหน่งพิกัด</span>
         <button
-          className="h-10 rounded-md border border-border bg-background px-3 font-medium hover:bg-muted"
+          className="h-10 w-full rounded-md border border-border bg-background px-3 font-medium hover:bg-muted"
           type="button"
           onClick={useCurrentLocation}
         >
           ใช้ตำแหน่งปัจจุบัน
         </button>
         <p className="text-xs leading-5 text-muted-foreground">
-          {locationStatus ??
-            "ไม่ทราบพิกัดก็เลือกจังหวัดได้ ระบบจะแสดงผลแบบประมาณการ"}
+          {locationStatus ?? "เลือกจังหวัดได้หากไม่ทราบพิกัด"}
         </p>
       </div>
     </>

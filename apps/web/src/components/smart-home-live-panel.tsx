@@ -392,7 +392,7 @@ export function SmartHomeLivePanel() {
       {!isOpen ? (
         <button
           aria-label="เปิดหน้าต่างจำลองโหลดบ้านด้านข้าง"
-          className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-lg border border-border bg-foreground px-3.5 py-2 text-xs font-medium text-background shadow-float transition hover:opacity-90 lg:hidden print:hidden"
+          className="fixed bottom-20 right-4 z-40 flex items-center gap-2 rounded-lg border border-border bg-foreground px-3.5 py-2 text-xs font-medium text-background shadow-float transition hover:opacity-90 lg:hidden print:hidden"
           onClick={openPanel}
           type="button"
         >
@@ -425,7 +425,7 @@ export function SmartHomeLivePanel() {
                 <p className="text-xs font-medium text-muted-foreground">
                   {hasCustomData
                     ? "ข้อมูลเครื่องใช้ไฟฟ้าจากบ้านของคุณ"
-                    : "ชุดข้อมูลตัวอย่างสำหรับการทดลอง"}
+                    : "รูปแบบการใช้ไฟบ้านมาตรฐาน"}
                 </p>
                 <h2 className="mt-0.5 text-base font-semibold text-foreground">
                   จำลองการใช้ไฟในบ้านรายชั่วโมง

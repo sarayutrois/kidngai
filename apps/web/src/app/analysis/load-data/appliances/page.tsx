@@ -6,9 +6,9 @@ export default function AppliancesPage() {
     <main className="energy-workspace-bg min-h-screen">
       <section className="mx-auto w-full max-w-[90rem] px-4 py-6 md:px-6 lg:px-8 lg:py-9">
         <PageHeader
-          eyebrow="ข้อมูลของฉัน · ค่าประมาณ"
-          title="สร้างรูปแบบการใช้ไฟรายวัน"
-          description="ระบุเครื่องใช้ไฟฟ้า กำลังไฟ และช่วงเวลาใช้งาน ระบบจะแสดงโหลด 24 ชั่วโมงก่อนนำไปเปรียบเทียบค่าไฟหรือประเมิน Solar"
+          eyebrow="ขั้นที่ 1 · ใส่โหลดเครื่องใช้ไฟฟ้า"
+          title="เลือกเครื่องใช้ไฟฟ้าในบ้านของคุณ"
+          description="เลือกชุดบ้านใกล้เคียง หรือกดเพิ่มเครื่องใช้ไฟฟ้าด้านล่าง ระบบจะวางอุปกรณ์ลงในบ้าน 3 มิติและคำนวณโหลด 24 ชั่วโมงให้ทันที"
         />
         <div className="mt-6">
           <ApplianceLoadBuilder

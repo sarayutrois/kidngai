@@ -65,7 +65,7 @@ export function buildSolarSystemRecommendation(input: {
       confidenceLabel: confidenceLabel(confidence),
       reasons: [
         `ระบบลองขนาด 0.5–${formatNumber(analysis.sizing.constraints.appliedMaxKwp)} kWp แล้ว แต่ยังไม่มีขนาดที่ทั้ง NPV เป็นบวกและคืนทุนภายในอายุโครงการ`,
-        `Solar ที่จำลองถูกใช้ภายในสถานที่ประมาณ ${formatNumber(finiteOr(analysis.selfConsumption.selfConsumptionRatio, 0) * 100)}%`,
+        `บ้านคุณใช้ไฟจากแผงเองได้ประมาณ ${formatNumber(finiteOr(analysis.selfConsumption.selfConsumptionRatio, 0) * 100)}%`,
       ],
       limitations: buildBaseLimitations({
         analysis,
@@ -159,7 +159,7 @@ export function buildSolarSystemRecommendation(input: {
     confidenceLabel: confidenceLabel(confidence),
     reasons: [
       `ขนาด ${formatNumber(systemSizeKwp)} kWp เป็นตัวเลือก NPV สูงสุดในกลุ่มที่คืนทุนภายในอายุโครงการ`,
-      `คาดว่าจะใช้ไฟ Solar ภายในสถานที่ประมาณ ${formatNumber(finiteOr(analysis.selfConsumption.selfConsumptionRatio, 0) * 100)}%`,
+      `คาดว่าบ้านคุณจะใช้ไฟจากแผงเองได้ประมาณ ${formatNumber(finiteOr(analysis.selfConsumption.selfConsumptionRatio, 0) * 100)}%`,
       needsBackup
         ? "เลือก Hybrid เพราะระบุว่าต้องการไฟสำรองสำหรับอุปกรณ์จำเป็น"
         : backupRequirementConfirmed

@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Check, History, RefreshCw } from "lucide-react";
+import {
+  Check,
+  History,
+  RefreshCw,
+} from "lucide-react";
 import {
   createScenarioInputFromCanonicalLoadProfile,
   runScenarioComparison,
@@ -14,11 +18,9 @@ import type {
 } from "@thai-energy-planner/shared-types";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AnalysisDataTrustCard } from "@/components/analysis-data-trust-card";
 import { assessAnalysisDataTrust } from "@/lib/analysis-data-trust";
 import {
   hydrateLocalLoadProfileSnapshot,
-  isSampleLocalLoadProfile,
   localLoadProfileMatchesProject,
   formatLocalLoadProfileLabel,
   listDistinctLocalLoadProfileSnapshots,
@@ -34,7 +36,6 @@ import {
 } from "@/lib/active-project";
 import { ScenarioView } from "./scenario-view";
 import { LocalBillResultContext } from "@/components/local-bill-result-context";
-import { readLocalBillReportSnapshot } from "@/lib/local-bill-report";
 import {
   readStoredBillWorkspace,
   storedBillWorkspaceMatchesProject,
@@ -60,7 +61,6 @@ export function CanonicalScenarioPanel() {
     "residential" | "small_business"
   >("residential");
   const [showHistory, setShowHistory] = useState(false);
-  const [hasBillContext, setHasBillContext] = useState(false);
   const [billWorkspace, setBillWorkspace] =
     useState<StoredBillWorkspace | null>(null);
   const [activeProject, setActiveProject] = useState<ActiveProject | null>(
@@ -85,9 +85,6 @@ export function CanonicalScenarioPanel() {
           ? storedWorkspace
           : null;
       setBillWorkspace(matchingWorkspace);
-      setHasBillContext(
-        Boolean(matchingWorkspace) && Boolean(readLocalBillReportSnapshot()),
-      );
       if (!cloudWorkspacesEnabled) {
         setAccountProfiles([]);
         return;
@@ -232,15 +229,15 @@ export function CanonicalScenarioPanel() {
           <div className="mt-4 flex flex-wrap gap-2">
             <a
               className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-              href="/analysis/load-data/import"
-            >
-              นำเข้าไฟล์โหลด
-            </a>
-            <a
-              className="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-medium"
               href="/analysis/load-data/appliances"
             >
               สร้างจากเครื่องใช้ไฟฟ้า
+            </a>
+            <a
+              className="inline-flex h-10 items-center rounded-md border border-border px-4 text-sm font-medium"
+              href="/analysis/load-data/import"
+            >
+              นำเข้าไฟล์โหลด
             </a>
           </div>
           {cloudWorkspacesEnabled && accountProfiles.length > 0 ? (
@@ -301,17 +298,7 @@ export function CanonicalScenarioPanel() {
                 <CardTitle className="text-sm font-semibold">
                   เปรียบเทียบจาก Load Profile ที่บันทึกไว้
                 </CardTitle>
-                <Badge
-                  variant={
-                    isSampleLocalLoadProfile(activeSnapshot)
-                      ? "warning"
-                      : "success"
-                  }
-                >
-                  {isSampleLocalLoadProfile(activeSnapshot)
-                    ? "ข้อมูลตัวอย่าง"
-                    : "ข้อมูลพร้อมคำนวณ"}
-                </Badge>
+                <Badge variant="success">ข้อมูลพร้อมคำนวณ</Badge>
               </div>
               <p className="mt-1 truncate text-xs text-muted-foreground">
                 {formatLocalLoadProfileLabel(activeSnapshot)} · จาก
@@ -420,7 +407,6 @@ export function CanonicalScenarioPanel() {
             customerSegment={customerSegment}
             dataTrust={dataTrust}
           />
-          <AnalysisDataTrustCard compact trust={dataTrust} />
           <section className="flex flex-col gap-3 rounded-2xl border border-[#F17837]/30 bg-[#F17837]/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between dark:bg-[#252C2E]">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">
@@ -450,11 +436,9 @@ export function CanonicalScenarioPanel() {
             </div>
           </section>
         </>
-      ) : (
-        <AnalysisDataTrustCard compact trust={dataTrust} />
-      )}
+      ) : null}
       <LocalBillResultContext
-        enabled={Boolean(reportDraft && hasBillContext)}
+        enabled={Boolean(reportDraft)}
         moduleName="Normal / TOU"
         reportDraft={reportDraft}
       />

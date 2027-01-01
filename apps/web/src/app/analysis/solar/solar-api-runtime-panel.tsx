@@ -11,12 +11,12 @@ import {
 } from "lucide-react";
 import {
   canonicalLoadProfileToLoadIntervals,
+  directionLabelTh,
   type SolarAnalysisResult,
 } from "@thai-energy-planner/calculation-engine";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { AnalysisDataTrustCard } from "@/components/analysis-data-trust-card";
 import { ResultInsightModal } from "@/components/result-insight-modal";
 import { assessAnalysisDataTrust } from "@/lib/analysis-data-trust";
 import {
@@ -50,6 +50,7 @@ import {
   readActiveProject,
   type ActiveProject,
 } from "@/lib/active-project";
+import { SizingTable } from "./solar-page-parts";
 
 type SolarAnalyzeResponse =
   | SolarCalculationSuccess
@@ -268,7 +269,7 @@ export function SolarApiRuntimePanel({
           <p>
             {activeProject
               ? "Load Profile ที่อยู่ในอุปกรณ์นี้ไม่ได้ผูกกับโปรเจกต์ที่กำลังใช้ กรุณาดึงข้อมูลของโปรเจกต์มาก่อนเพื่อป้องกันการคำนวณข้ามโปรเจกต์"
-              : "ระบบจะไม่สร้างผลลัพธ์จากค่าตัวอย่างให้โดยอัตโนมัติ กรุณาสร้างหรือนำเข้า Load Profile ก่อน แล้วกลับมาตรวจข้อมูลและกดเริ่มประเมินด้วยตัวเอง"}
+              : "สร้างรูปแบบการใช้ไฟจากเครื่องใช้ไฟฟ้าก่อน เพื่อใช้คำนวณความคุ้มทุน Solar ที่เหมาะกับบ้านของคุณ"}
           </p>
           <div className="flex flex-wrap gap-2">
             <a
@@ -299,7 +300,6 @@ export function SolarApiRuntimePanel({
     profileSnapshot: snapshot,
     bills: savedBillInputs,
   });
-  const dataStatus = getSolarDataStatus(snapshot, hasBills);
   const systemRecommendation = calculatedResult
     ? buildSolarSystemRecommendation({
         analysis: calculatedResult.analysis,
@@ -349,42 +349,43 @@ export function SolarApiRuntimePanel({
                 อัตราค่าไฟ {calculatedResult.trace.authority}
               </Badge>
             ) : null}
+            {calculatedResult?.analysis.solarProfile.source.authority ===
+            "PVGIS (European Commission)" ? (
+              <Badge variant="success">ข้อมูลดาวเทียม PVGIS</Badge>
+            ) : activeSettings.latitude !== undefined &&
+              activeSettings.longitude !== undefined ? (
+              <Badge variant="outline">
+                พิกัด {activeSettings.latitude.toFixed(4)},{" "}
+                {activeSettings.longitude.toFixed(4)}
+              </Badge>
+            ) : null}
+            <Badge variant="outline">
+              หลังคา{directionLabelTh(activeSettings.roofAzimuth)} (
+              {activeSettings.roofAzimuth}° · เอียง {activeSettings.roofTilt}°)
+            </Badge>
           </div>
         </div>
       </CardHeader>
       <CardContent className="grid gap-4">
         {!calculatedResult ? (
-          <>
-            <AnalysisDataTrustCard compact trust={dataTrust} />
-            <div className="rounded-xl border border-primary/25 bg-background p-4">
-              <p className="font-semibold">ข้อมูลที่จะใช้ในการประเมินครั้งนี้</p>
-              <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <Metric label="แหล่งข้อมูล" value={snapshot.sourceName} />
-                <Metric
-                  label="ปริมาณการใช้ไฟในชุดข้อมูล"
-                  value={`${formatNumber(snapshot.totalKwh)} kWh`}
-                />
-                <Metric
-                  label="ขนาด Solar เริ่มต้น"
-                  value={`${formatNumber(activeSettings.systemSizeKwp)} kWp`}
-                />
-                <Metric
-                  label="เงินลงทุนตั้งต้น"
-                  value={`${formatNumber(activeSettings.capexThb)} บาท`}
-                />
-              </div>
-              <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                ตัวเลขขนาดระบบและเงินลงทุนเป็นสมมติฐานตั้งต้น
-                ยังไม่ใช่คำแนะนำหรือผลการประเมิน คุณสามารถแก้ไขได้ก่อนเริ่มคำนวณ
-              </p>
+          <div className="rounded-xl border border-primary/25 bg-background p-4">
+            <p className="font-semibold">ข้อมูลที่จะใช้ในการประเมินครั้งนี้</p>
+            <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Metric label="แหล่งข้อมูล" value={snapshot.sourceName} />
+              <Metric
+                label="ปริมาณการใช้ไฟในชุดข้อมูล"
+                value={`${formatNumber(snapshot.totalKwh)} kWh`}
+              />
+              <Metric
+                label="ขนาด Solar เริ่มต้น"
+                value={`${formatNumber(activeSettings.systemSizeKwp)} kWp`}
+              />
+              <Metric
+                label="เงินลงทุนตั้งต้น"
+                value={`${formatNumber(activeSettings.capexThb)} บาท`}
+              />
             </div>
-            {dataStatus.warning ? (
-              <div className="rounded-md border border-warning bg-warning/10 p-3 text-sm leading-6 text-warning-foreground">
-                ผลลัพธ์นี้เป็นการประเมินเบื้องต้น ความแม่นยำจะเพิ่มขึ้นเมื่อใช้
-                Load Profile จากมิเตอร์หรือข้อมูลรายช่วงเวลา
-              </div>
-            ) : null}
-          </>
+          </div>
         ) : null}
         {isLoading ? (
           <div className="rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground">
@@ -403,29 +404,19 @@ export function SolarApiRuntimePanel({
         ) : null}
         {isStale && !calculatedResult && !isLoading ? (
           <div className="rounded-md border border-warning bg-warning/10 p-3 text-sm leading-6 text-warning-foreground">
-            ข้อมูลการใช้ไฟหรือสมมติฐานมีการปรับเปลี่ยน
+            ข้อมูลการใช้ไฟหรือการตั้งค่าหลังคามีการปรับเปลี่ยน
             ผลประเมินเดิมจึงล้าสมัยและไม่ถูกนำมาแสดง กรุณากดปุ่ม{" "}
             <strong>“เริ่มประเมิน Solar”</strong> เพื่อคำนวณใหม่
           </div>
         ) : null}
         {calculatedResult ? (
-          <>
-            <RuntimeMetrics
-              analysis={calculatedResult.analysis}
-              trace={calculatedResult.trace}
-              snapshot={snapshot}
-              hasBills={hasBills}
-              systemRecommendation={systemRecommendation!}
-            />
-            <AnalysisDataTrustCard compact trust={dataTrust} />
-          </>
-        ) : null}
-        {calculatedResult?.warnings.length ? (
-          <div className="rounded-lg border border-border/60 bg-muted/20 px-3.5 py-2.5 text-xs leading-5 text-muted-foreground">
-            {calculatedResult.warnings.map((warning) => (
-              <p key={warning}>{solarWarningCopy(warning)}</p>
-            ))}
-          </div>
+          <RuntimeMetrics
+            analysis={calculatedResult.analysis}
+            trace={calculatedResult.trace}
+            snapshot={snapshot}
+            hasBills={hasBills}
+            systemRecommendation={systemRecommendation!}
+          />
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button
@@ -444,7 +435,7 @@ export function SolarApiRuntimePanel({
           </Button>
           <Link
             className="inline-flex h-10 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
-            href="/analysis/load-data"
+            href="/analysis/load-data/appliances"
           >
             แก้ไขข้อมูลการใช้ไฟ
           </Link>
@@ -452,11 +443,11 @@ export function SolarApiRuntimePanel({
             className="inline-flex h-10 items-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted"
             href="/analysis/solar/config"
           >
-            ตรวจและแก้สมมติฐาน Solar
+            ปรับขนาดและหลังคาใหม่
           </Link>
         </div>
         <LocalBillResultContext
-          enabled={Boolean(reportDraft && hasBills)}
+          enabled={Boolean(reportDraft)}
           moduleName="Solar"
           reportDraft={reportDraft}
         />
@@ -540,7 +531,6 @@ function RuntimeMetrics({
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="warning">ประเมินเบื้องต้น</Badge>
             <Badge
               variant={
                 systemRecommendation.verdict === "recommend"
@@ -551,9 +541,6 @@ function RuntimeMetrics({
               }
             >
               {systemRecommendation.verdictLabel}
-            </Badge>
-            <Badge variant="outline">
-              {systemRecommendation.confidenceLabel}
             </Badge>
           </div>
         </div>
@@ -633,23 +620,13 @@ function RuntimeMetrics({
         {systemRecommendation.systemType !== "not_recommended" ? (
           <SolarSystemFlow recommendation={systemRecommendation} />
         ) : null}
-        <div className="mt-5 grid gap-4 border-t border-border/70 pt-4 lg:grid-cols-2">
-          <div>
-            <p className="text-sm font-semibold">ทำไมระบบถึงสรุปแบบนี้</p>
-            <ul className="mt-2 grid gap-1 text-sm leading-6 text-muted-foreground">
-              {systemRecommendation.reasons.map((reason) => (
-                <li key={reason}>• {reason}</li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <p className="text-sm font-semibold">ข้อจำกัดของข้อมูล</p>
-            <ul className="mt-2 grid gap-1 text-sm leading-6 text-muted-foreground">
-              {systemRecommendation.limitations.map((limitation) => (
-                <li key={limitation}>• {limitation}</li>
-              ))}
-            </ul>
-          </div>
+        <div className="mt-5 border-t border-border/70 pt-4">
+          <p className="text-sm font-semibold">ทำไมระบบถึงสรุปแบบนี้</p>
+          <ul className="mt-2 grid gap-1 text-sm leading-6 text-muted-foreground">
+            {systemRecommendation.reasons.map((reason) => (
+              <li key={reason}>• {reason}</li>
+            ))}
+          </ul>
         </div>
         <p className="mt-4 rounded-md bg-background/70 p-3 text-sm font-medium leading-6">
           ขั้นต่อไป: {systemRecommendation.nextAction}
@@ -665,11 +642,9 @@ function RuntimeMetrics({
           </button>
           <Link
             className="inline-flex h-10 items-center justify-center rounded-lg border border-border bg-background/80 px-4 text-sm font-semibold transition hover:bg-muted"
-            href={
-              hasBills ? "#save-analysis-report" : "/analysis/load-data/bills"
-            }
+            href="#save-analysis-report"
           >
-            {hasBills ? "บันทึกผล Solar" : "เพิ่มบิลเพื่อทำรายงาน"}
+            บันทึกผล Solar
           </Link>
           {systemRecommendation.verdict === "not_recommended" ? (
             <Link
@@ -827,6 +802,9 @@ function RuntimeMetrics({
           />
         </div>
       </section>
+      {analysis.sizing.options.length > 0 ? (
+        <SizingTable analysis={analysis} />
+      ) : null}
       <details className="group rounded-md border border-border bg-background text-sm">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 font-semibold">
           <span>ดูตัวเลขและที่มาข้อมูลเพิ่มเติม</span>
@@ -852,7 +830,7 @@ function RuntimeMetrics({
               value={`${formatNumber(analysis.solarProfile.assumptionsSnapshot.systemSizeKwp)} kWp`}
             />
             <Metric
-              label="ผลประโยชน์รวมโดยประมาณ"
+              label="ประหยัดรวมค่าขายไฟ"
               value={`${formatNumber(comparison.netAnnualBenefit / 12)} บาท/เดือน`}
             />
             <Metric
@@ -868,7 +846,7 @@ function RuntimeMetrics({
               value={
                 analysis.financial.simplePaybackYears
                   ? `${formatNumber(analysis.financial.simplePaybackYears)} ปี`
-                  : "ไม่สามารถคืนทุนจากสมมติฐานนี้"
+                  : "ยังไม่คืนทุนภายใน 20 ปี"
               }
             />
             <Metric
@@ -881,7 +859,7 @@ function RuntimeMetrics({
             />
           </div>
           <div>
-            <h3 className="font-semibold">ที่มาข้อมูลและสมมติฐานที่ใช้</h3>
+            <h3 className="font-semibold">ที่มาข้อมูลและการตั้งค่าที่ใช้</h3>
             <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-4">
               <Info
                 label="ข้อมูลการใช้ไฟ"
@@ -1111,10 +1089,17 @@ function buildSolarRuntimeReportDraft(
 ): LocalAnalysisReportDraft {
   const comparison = analysis.billComparison;
   const benefitBreakdown = getSolarBenefitBreakdown(comparison);
+  const enteredRoofAreaSqm =
+    analysis.solarProfile.assumptionsSnapshot.roofAreaSqm ?? 0;
+  const hasEnteredRoofArea =
+    Number.isFinite(enteredRoofAreaSqm) && enteredRoofAreaSqm > 0;
+  const roofAzimuth =
+    analysis.solarProfile.assumptionsSnapshot.roofAzimuth ?? 180;
+  const roofTilt = analysis.solarProfile.assumptionsSnapshot.roofTilt ?? 12;
   return {
     module: "solar",
     moduleLabel: "Solar",
-    title: "รายงานประเมิน Solar จาก Load Profile",
+    title: "รายงานประเมินโซลาร์เซลล์",
     summary: `${systemRecommendation.headline} ประเมินจาก ${snapshot.sourceName}`,
     metrics: [
       {
@@ -1135,9 +1120,11 @@ function buildSolarRuntimeReportDraft(
       {
         label: "พื้นที่หลังคาโดยประมาณ",
         value:
-          systemRecommendation.estimatedRoofAreaSqm === null
-            ? "—"
-            : `~${formatNumber(systemRecommendation.estimatedRoofAreaSqm)} ตร.ม.`,
+          systemRecommendation.estimatedRoofAreaSqm !== null
+            ? `~${formatNumber(systemRecommendation.estimatedRoofAreaSqm)} ตร.ม.`
+            : hasEnteredRoofArea
+              ? `${formatNumber(enteredRoofAreaSqm)} ตร.ม. (พื้นที่หลังคาที่ระบุ)`
+              : "—",
       },
       {
         label: "งบติดตั้งเบื้องต้น",
@@ -1156,7 +1143,7 @@ function buildSolarRuntimeReportDraft(
         value: `${formatNumber(comparison.bestWithSolar.monthlyBillThb)} บาท/เดือน`,
       },
       {
-        label: "ผลประโยชน์รวมโดยประมาณ",
+        label: "ประหยัดรวมค่าขายไฟ",
         value: `${formatNumber(comparison.netAnnualBenefit)} บาท/ปี`,
       },
       {
@@ -1165,7 +1152,7 @@ function buildSolarRuntimeReportDraft(
       },
     ],
     assumptions: [
-      { label: "Load Profile", value: snapshot.sourceName },
+      { label: "ข้อมูลการใช้ไฟ", value: snapshot.sourceName },
       {
         label: "จำนวนช่วงข้อมูล",
         value: trace.inputIntervalCount.toLocaleString("th-TH"),
@@ -1173,6 +1160,18 @@ function buildSolarRuntimeReportDraft(
       {
         label: "ขนาดระบบ",
         value: `${formatNumber(analysis.solarProfile.assumptionsSnapshot.systemSizeKwp)} kWp`,
+      },
+      ...(hasEnteredRoofArea
+        ? [
+            {
+              label: "พื้นที่หลังคาที่ระบุ",
+              value: `${formatNumber(enteredRoofAreaSqm)} ตร.ม.`,
+            },
+          ]
+        : []),
+      {
+        label: "ทิศและมุมเอียงหลังคา",
+        value: `${directionLabelTh(roofAzimuth)} (${roofAzimuth}° · เอียง ${roofTilt}°)`,
       },
       { label: "การไฟฟ้า", value: trace.authority },
     ],
@@ -1189,7 +1188,9 @@ function buildSolarRuntimeReportDraft(
         systemSizeKwp: roundReportNumber(
           analysis.solarProfile.assumptionsSnapshot.systemSizeKwp,
         ),
-        roofAreaSqm: systemRecommendation.estimatedRoofAreaSqm ?? null,
+        roofAreaSqm:
+          systemRecommendation.estimatedRoofAreaSqm ??
+          (hasEnteredRoofArea ? roundReportNumber(enteredRoofAreaSqm) : null),
       },
     ],
     recommendations: [
@@ -1204,10 +1205,12 @@ function buildSolarRuntimeReportDraft(
         nextAction: item.nextAction,
       })),
     ],
-    limitations: systemRecommendation.limitations.map((limitation) => ({
-      title: "ข้อจำกัดของผลประเมิน",
-      description: limitation,
-    })),
+    limitations: systemRecommendation.limitations
+      .filter((item) => !item.includes("คะแนนความน่าเชื่อถือ"))
+      .map((limitation) => ({
+        title: "ข้อจำกัดของผลประเมิน",
+        description: limitation,
+      })),
     references: [
       {
         label: "อัตราค่าไฟอ้างอิง",
