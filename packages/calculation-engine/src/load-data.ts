@@ -630,6 +630,19 @@ function computeApplianceIntervalEnergy(
     .mul(intervalHours);
 }
 
+export function estimateNormalizedMonthlyKwh(
+  intervals: ReadonlyArray<{ timestamp: string; energyKwh: number }>,
+): number {
+  let totalKwh = 0;
+  const uniqueDates = new Set<string>();
+  for (let i = 0; i < intervals.length; i += 1) {
+    const interval = intervals[i]!;
+    totalKwh += interval.energyKwh;
+    uniqueDates.add(getBangkokParts(interval.timestamp).date);
+  }
+  return uniqueDates.size > 0 ? (totalKwh / uniqueDates.size) * 30 : totalKwh;
+}
+
 export function simulateApplianceLoadProfile(
   input: ApplianceSimulationInput,
 ): ApplianceSimulationResult {
@@ -656,22 +669,81 @@ export function simulateApplianceLoadProfile(
       }
     }
 
-    const intervalEnergy = computeApplianceIntervalEnergy(
-      parsed,
-      activeMinutes.length,
-      intervalHours,
-    );
-
     let totalApplianceEnergy = new Decimal(0);
-    for (const minute of activeMinutes) {
-      const timestamp = localDateMinuteToBangkokIso(input.date, minute);
-      intervalsByTimestamp.set(
-        timestamp,
-        (intervalsByTimestamp.get(timestamp) ?? new Decimal(0)).plus(
-          intervalEnergy,
-        ),
+
+    if (
+      parsed.calculationMethod === "rice_cooker_dual" &&
+      parsed.cookPowerW !== undefined &&
+      activeMinutes.length > 0
+    ) {
+      const cookHours = Math.max(0, parsed.cookHoursPerDay ?? 0.5);
+      const warmHours = Math.max(0, parsed.warmHoursPerDay ?? 0);
+      const cookKwh = new Decimal(parsed.cookPowerW)
+        .div(1000)
+        .mul(cookHours)
+        .mul(parsed.quantity);
+      const warmKwh = new Decimal(parsed.warmPowerW ?? 0)
+        .div(1000)
+        .mul(warmHours)
+        .mul(parsed.quantity);
+      const activeHours = activeMinutes.length * intervalHours;
+
+      if (
+        activeMinutes.length >= 2 &&
+        warmHours > 0 &&
+        activeHours >= cookHours + 1e-6
+      ) {
+        const cookIntervals = Math.max(
+          1,
+          Math.min(
+            activeMinutes.length - 1,
+            Math.round(cookHours / intervalHours),
+          ),
+        );
+        const warmIntervals = activeMinutes.length - cookIntervals;
+        const cookEnergyPerInterval = cookKwh.div(cookIntervals);
+        const warmEnergyPerInterval = warmKwh.div(warmIntervals);
+
+        activeMinutes.forEach((minute, idx) => {
+          const timestamp = localDateMinuteToBangkokIso(input.date, minute);
+          const e =
+            idx < cookIntervals ? cookEnergyPerInterval : warmEnergyPerInterval;
+          intervalsByTimestamp.set(
+            timestamp,
+            (intervalsByTimestamp.get(timestamp) ?? new Decimal(0)).plus(e),
+          );
+          totalApplianceEnergy = totalApplianceEnergy.plus(e);
+        });
+      } else {
+        const evenEnergy = cookKwh.plus(warmKwh).div(activeMinutes.length);
+        for (const minute of activeMinutes) {
+          const timestamp = localDateMinuteToBangkokIso(input.date, minute);
+          intervalsByTimestamp.set(
+            timestamp,
+            (intervalsByTimestamp.get(timestamp) ?? new Decimal(0)).plus(
+              evenEnergy,
+            ),
+          );
+          totalApplianceEnergy = totalApplianceEnergy.plus(evenEnergy);
+        }
+      }
+    } else {
+      const intervalEnergy = computeApplianceIntervalEnergy(
+        parsed,
+        activeMinutes.length,
+        intervalHours,
       );
-      totalApplianceEnergy = totalApplianceEnergy.plus(intervalEnergy);
+
+      for (const minute of activeMinutes) {
+        const timestamp = localDateMinuteToBangkokIso(input.date, minute);
+        intervalsByTimestamp.set(
+          timestamp,
+          (intervalsByTimestamp.get(timestamp) ?? new Decimal(0)).plus(
+            intervalEnergy,
+          ),
+        );
+        totalApplianceEnergy = totalApplianceEnergy.plus(intervalEnergy);
+      }
     }
 
     applianceKwhByIndex.push(

@@ -277,7 +277,16 @@ export function resolveAppliance3DId(
   if (text.includes("โทรทัศน์") || text.includes("ทีวี") || text.includes("television") || /\btv\b/.test(text)) {
     return "television";
   }
-  if (text.includes("คอมพิวเตอร์") || text.includes("desktop") || text.includes("computer") || /\bpc\b/.test(text)) {
+  if (
+    text.includes("คอมพิวเตอร์") ||
+    text.includes("โน้ตบุ๊ก") ||
+    text.includes("โน้ตบุ๊ค") ||
+    text.includes("laptop") ||
+    text.includes("notebook") ||
+    text.includes("desktop") ||
+    text.includes("computer") ||
+    /\bpc\b/.test(text)
+  ) {
     return "desktop_computer";
   }
   if (text.includes("พัดลม") || text.includes("electric fan") || /\bfan\b/.test(text)) {
@@ -331,28 +340,60 @@ function parseTimeToHours(time: string): number | null {
   return h + m / 60;
 }
 
+export function getEffectiveApplianceActiveWatts(
+  item: ApplianceInput,
+): number {
+  const qty = Math.max(
+    0,
+    Math.floor(Number.isFinite(item.quantity) ? item.quantity : 0),
+  );
+  if (qty <= 0) return 0;
+
+  if (
+    item.calculationMethod === "ac_efficiency" &&
+    item.coolingCapacityBtu &&
+    item.efficiencyRatio &&
+    item.efficiencyRatio > 0
+  ) {
+    const duty = item.compressorType === "inverter" ? 1 : 0.7;
+    return (item.coolingCapacityBtu / item.efficiencyRatio) * qty * duty;
+  }
+
+  const unitW = item.powerUnit === "kW" ? item.power * 1000 : item.power;
+  const safeW = Number.isFinite(unitW) && unitW > 0 ? unitW : 0;
+  const duty =
+    Number.isFinite(item.dutyCycle) && item.dutyCycle > 0 ? item.dutyCycle : 1;
+  return safeW * qty * duty;
+}
+
 export function isApplianceActiveAtHour(
   item: ApplianceInput,
   hour: number,
   dayOfWeek = 1,
 ): boolean {
   const normalizedHour = ((hour % 24) + 24) % 24;
+  const prevDay = (dayOfWeek + 6) % 7;
   const schedules = item.schedules?.length ? item.schedules : [item.schedule];
-  const dayMatches = schedules.filter(
-    (s) => !s.daysOfWeek?.length || s.daysOfWeek.includes(dayOfWeek),
-  );
-  if (dayMatches.length === 0) return false;
 
-  return dayMatches.some((schedule) => {
+  return schedules.some((schedule) => {
     const start = parseTimeToHours(schedule.startTime);
     const end = parseTimeToHours(schedule.endTime);
-    if (start === null || end === null) return true;
+    const days = schedule.daysOfWeek;
+    const matchesDay = (d: number) => !days?.length || days.includes(d);
+
+    if (start === null || end === null) return matchesDay(dayOfWeek);
     // 24-hour always-on schedule (e.g., 00:00-00:00 refrigerator)
-    if (Math.abs(start - end) < 1e-4) return true;
+    if (Math.abs(start - end) < 1e-4) return matchesDay(dayOfWeek);
     // Normal daytime window
-    if (start < end) return normalizedHour >= start && normalizedHour < end;
-    // Overnight wrap window (e.g., 20:00-06:00)
-    return normalizedHour >= start || normalizedHour < end;
+    if (start < end) {
+      return (
+        matchesDay(dayOfWeek) && normalizedHour >= start && normalizedHour < end
+      );
+    }
+    // Overnight wrap window (e.g., 20:00-06:00): post-midnight belongs to prevDay's schedule
+    if (normalizedHour >= start) return matchesDay(dayOfWeek);
+    if (normalizedHour < end) return matchesDay(prevDay);
+    return false;
   });
 }
 
@@ -375,6 +416,7 @@ export function allocateAppliancesToSlots(
   appliances: ApplianceInput[],
   storyMode: HouseStoryMode,
   simulatedHour?: number,
+  dayOfWeek = 1,
 ): PlacedApplianceSlot[] {
   if (!appliances.length) return [];
 
@@ -399,9 +441,8 @@ export function allocateAppliancesToSlots(
     const active =
       simulatedHour === undefined
         ? true
-        : isApplianceActiveAtHour(item, simulatedHour);
-    const duty = Number.isFinite(item.dutyCycle) && item.dutyCycle > 0 ? item.dutyCycle : 1;
-    const activeContrib = active ? safePowerW * qty * duty : 0;
+        : isApplianceActiveAtHour(item, simulatedHour, dayOfWeek);
+    const activeContrib = active ? getEffectiveApplianceActiveWatts(item) : 0;
 
     const existing = totals.get(id);
     if (existing) {

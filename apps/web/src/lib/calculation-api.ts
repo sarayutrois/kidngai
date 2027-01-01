@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   calculationEngineVersion,
   estimateMonthlyKwhFromBill,
+  estimateNormalizedMonthlyKwh,
   estimateSolarFromMonthlyBill,
   estimateThaiRegionalMonthlyYieldKwhPerKwp,
   inferThaiAuthorityFromProvince,
@@ -395,7 +396,7 @@ export function runSolarAnalyzeApiCalculation(
     authority,
     customerSegment,
     billDate: request.billDate,
-    monthlyEnergyKwh: sumEnergy(request.loadIntervals),
+    monthlyEnergyKwh: estimateNormalizedMonthlyKwh(request.loadIntervals),
     voltageLevel: request.voltageLevel,
   });
 

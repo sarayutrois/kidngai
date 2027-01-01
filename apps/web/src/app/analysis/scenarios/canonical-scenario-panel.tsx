@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import {
   createScenarioInputFromCanonicalLoadProfile,
+  estimateNormalizedMonthlyKwh,
   runScenarioComparison,
   type ScenarioComparisonResult,
 } from "@thai-energy-planner/calculation-engine";
@@ -151,10 +152,7 @@ export function CanonicalScenarioPanel() {
   const result = useMemo(() => {
     if (!profile) return null;
     try {
-      const monthlyEnergyKwh = profile.intervals.reduce(
-        (sum, interval) => sum + interval.energyKwh,
-        0,
-      );
+      const monthlyEnergyKwh = estimateNormalizedMonthlyKwh(profile.intervals);
       const billDate = profile.period.startInclusive.slice(0, 10);
       const tariffs = getOfficialThaiTariffPair({
         authority,

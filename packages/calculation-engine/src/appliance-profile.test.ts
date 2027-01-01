@@ -3,6 +3,7 @@ import { ApplianceScheduleInputSchema } from "@thai-energy-planner/shared-types"
 import {
   createCanonicalLoadProfileFromApplianceRange,
   createCanonicalLoadProfileFromAppliances,
+  estimateNormalizedMonthlyKwh,
   simulateApplianceLoadProfileRange,
   simulateApplianceLoadProfile,
 } from "./index";
@@ -263,5 +264,60 @@ describe("appliance load profiles", () => {
     });
 
     expect(riceCooker.kwhPerDay).toBeCloseTo(0.6, 5);
+  });
+
+  it("distributes dual-mode rice cooker energy across cook phase then keep-warm phase", () => {
+    const res = simulateApplianceLoadProfile({
+      appliances: [
+        {
+          name: "หม้อหุงข้าว",
+          category: "ครัว",
+          power: 122,
+          powerUnit: "W",
+          quantity: 1,
+          dutyCycle: 1,
+          calculationMethod: "rice_cooker_dual",
+          cookPowerW: 700,
+          cookHoursPerDay: 0.5,
+          warmPowerW: 50,
+          warmHoursPerDay: 4,
+          schedule: {
+            startTime: "17:30",
+            endTime: "22:00",
+            daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+            workingDayOnly: false,
+            holidayOnly: false,
+            seasonalMonths: [],
+          },
+        },
+      ],
+      date: "2026-07-06",
+      intervalMinutes: 30,
+    });
+
+    // 700W * 0.5h + 50W * 4h = 0.55 kWh/day
+    expect(res.kwhPerDay).toBeCloseTo(0.55, 5);
+    const active = res.intervals.filter((i) => i.energyKwh > 0);
+    expect(active).toHaveLength(9);
+    // First 30-min interval cooks at 0.7 kW; subsequent keep-warm intervals are ~0.05 kW
+    expect(active[0]!.powerKw).toBeCloseTo(0.7, 3);
+    expect(active[1]!.powerKw).toBeCloseTo(0.05, 3);
+    expect(active[0]!.powerKw!).toBeGreaterThan(active[1]!.powerKw! * 10);
+  });
+
+  it("normalizes monthly kWh from short (7-day) and long (365-day) interval datasets", () => {
+    // 7 days of a 350 kWh/month house (~11.667 kWh/day -> ~81.67 kWh raw sum)
+    const sevenDays = Array.from({ length: 7 }, (_, day) => ({
+      timestamp: new Date(Date.UTC(2026, 6, 1 + day, 5, 0, 0)).toISOString(),
+      energyKwh: 350 / 30,
+    }));
+    expect(estimateNormalizedMonthlyKwh(sevenDays)).toBeCloseTo(350, 2);
+
+    // 365 days of a 100 kWh/month house (~3.333 kWh/day -> ~1216.67 kWh raw sum)
+    const oneYear = Array.from({ length: 365 }, (_, day) => ({
+      timestamp: new Date(Date.UTC(2026, 0, 1 + day, 5, 0, 0)).toISOString(),
+      energyKwh: 100 / 30,
+    }));
+    expect(estimateNormalizedMonthlyKwh(oneYear)).toBeCloseTo(100, 2);
   });
 });

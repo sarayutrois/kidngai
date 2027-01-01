@@ -24,6 +24,7 @@ import {
 import type { ApplianceInput } from "@thai-energy-planner/shared-types";
 import {
   allocateAppliancesToSlots,
+  getEffectiveApplianceActiveWatts,
   HOUSE_STORY_LABELS,
   isApplianceActiveAtHour,
   type HouseStoryMode,
@@ -84,7 +85,11 @@ export function ApplianceHouse3DPreview({
   onUpdateAppliance?: (index: number, patch: Partial<ApplianceInput>) => void;
   onUpdateApplianceTime?: (
     index: number,
-    range: { startTime?: string; endTime?: string },
+    range: {
+      startTime?: string;
+      endTime?: string;
+      dayGroup?: "weekday" | "weekend" | "all";
+    },
   ) => void;
   onRemoveAppliance?: (index: number) => void;
 }) {
@@ -96,11 +101,21 @@ export function ApplianceHouse3DPreview({
   const [activeAngle, setActiveAngle] = useState<CameraAngleId>("iso");
   const [focusedSlot, setFocusedSlot] = useState<string | null>(null);
   const [simulatedHour, setSimulatedHour] = useState<number>(13);
+  const [simulatedDayType, setSimulatedDayType] = useState<
+    "weekday" | "weekend"
+  >("weekday");
   const [isPlayingDay, setIsPlayingDay] = useState<boolean>(false);
+  const simulatedDayOfWeek = simulatedDayType === "weekday" ? 1 : 6;
 
   const placedSlots = useMemo(
-    () => allocateAppliancesToSlots(appliances, storyMode, simulatedHour),
-    [appliances, storyMode, simulatedHour],
+    () =>
+      allocateAppliancesToSlots(
+        appliances,
+        storyMode,
+        simulatedHour,
+        simulatedDayOfWeek,
+      ),
+    [appliances, storyMode, simulatedHour, simulatedDayOfWeek],
   );
 
   const placedSlotsRef = useRef(placedSlots);
@@ -222,18 +237,14 @@ export function ApplianceHouse3DPreview({
       );
       if (qty <= 0) continue;
       totalCount += 1;
-      if (!isApplianceActiveAtHour(item, simulatedHour)) continue;
-      const unitW = item.powerUnit === "kW" ? item.power * 1000 : item.power;
-      const duty =
-        Number.isFinite(item.dutyCycle) && item.dutyCycle > 0
-          ? item.dutyCycle
-          : 1;
-      activeLoadKw += (Math.max(0, unitW) * qty * duty) / 1000;
+      if (!isApplianceActiveAtHour(item, simulatedHour, simulatedDayOfWeek))
+        continue;
+      activeLoadKw += getEffectiveApplianceActiveWatts(item) / 1000;
       activeApplianceCount += 1;
     }
     activeLoadKw = Math.round(activeLoadKw * 100) / 100;
     return { activeLoadKw, activeApplianceCount, totalCount };
-  }, [appliances, simulatedHour]);
+  }, [appliances, simulatedHour, simulatedDayOfWeek]);
 
   const selectedSlot = focusedSlot
     ? placedSlots.find((s) => s.slotName === focusedSlot) ?? null
@@ -242,6 +253,30 @@ export function ApplianceHouse3DPreview({
     selectedSlot && appliances[selectedSlot.sourceApplianceIndex]
       ? appliances[selectedSlot.sourceApplianceIndex]!
       : null;
+  const selectedActiveSchedule = useMemo(() => {
+    if (!selectedAppliance) return null;
+    if (selectedAppliance.schedules?.length) {
+      const match = selectedAppliance.schedules.find((s) =>
+        s.daysOfWeek.includes(simulatedDayOfWeek),
+      );
+      if (match) return match;
+    }
+    return selectedAppliance.schedule;
+  }, [selectedAppliance, simulatedDayOfWeek]);
+  const selectedHasSplitDays = useMemo(() => {
+    if (!selectedAppliance?.schedules?.length) return false;
+    const wk = selectedAppliance.schedules.find((s) =>
+      s.daysOfWeek.some((d) => d >= 1 && d <= 5),
+    );
+    const we = selectedAppliance.schedules.find((s) =>
+      s.daysOfWeek.some((d) => d === 0 || d === 6),
+    );
+    return Boolean(
+      wk &&
+        we &&
+        (wk.startTime !== we.startTime || wk.endTime !== we.endTime),
+    );
+  }, [selectedAppliance]);
 
   const viewOptions: Array<{
     id: HouseViewMode;
@@ -538,28 +573,50 @@ export function ApplianceHouse3DPreview({
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="grid gap-1 text-[11px] text-slate-300">
-                  เวลาเปิด
+                  <span>
+                    เวลาเปิด
+                    {selectedHasSplitDays
+                      ? ` (${simulatedDayType === "weekday" ? "จ.–ศ." : "ส.–อา."})`
+                      : ""}
+                  </span>
                   <input
                     type="time"
-                    value={selectedAppliance.schedule.startTime}
+                    value={
+                      selectedActiveSchedule?.startTime ??
+                      selectedAppliance.schedule.startTime
+                    }
                     onChange={(e) =>
                       onUpdateApplianceTime?.(
                         selectedSlot.sourceApplianceIndex,
-                        { startTime: e.target.value },
+                        {
+                          startTime: e.target.value,
+                          dayGroup: simulatedDayType,
+                        },
                       )
                     }
                     className="h-8 w-full rounded-lg border border-white/15 bg-white/10 px-2 text-xs tabular-nums text-white focus:border-[#F17837] focus:outline-none [color-scheme:dark]"
                   />
                 </label>
                 <label className="grid gap-1 text-[11px] text-slate-300">
-                  เวลาปิด
+                  <span>
+                    เวลาปิด
+                    {selectedHasSplitDays
+                      ? ` (${simulatedDayType === "weekday" ? "จ.–ศ." : "ส.–อา."})`
+                      : ""}
+                  </span>
                   <input
                     type="time"
-                    value={selectedAppliance.schedule.endTime}
+                    value={
+                      selectedActiveSchedule?.endTime ??
+                      selectedAppliance.schedule.endTime
+                    }
                     onChange={(e) =>
                       onUpdateApplianceTime?.(
                         selectedSlot.sourceApplianceIndex,
-                        { endTime: e.target.value },
+                        {
+                          endTime: e.target.value,
+                          dayGroup: simulatedDayType,
+                        },
                       )
                     }
                     className="h-8 w-full rounded-lg border border-white/15 bg-white/10 px-2 text-xs tabular-nums text-white focus:border-[#F17837] focus:outline-none [color-scheme:dark]"
@@ -645,6 +702,33 @@ export function ApplianceHouse3DPreview({
             </div>
 
             <div className="flex flex-wrap items-center gap-1">
+              <div
+                role="group"
+                aria-label="เลือกวันจำลอง"
+                className="mr-1 inline-flex rounded-lg border border-white/15 bg-white/[0.04] p-0.5"
+              >
+                {(
+                  [
+                    { id: "weekday", label: "จ.–ศ." },
+                    { id: "weekend", label: "ส.–อา." },
+                  ] as const
+                ).map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    aria-pressed={simulatedDayType === d.id}
+                    onClick={() => setSimulatedDayType(d.id)}
+                    className={cn(
+                      "rounded-md px-2 py-0.5 text-[11px] font-medium transition",
+                      simulatedDayType === d.id
+                        ? "bg-sky-400/25 text-sky-200"
+                        : "text-slate-400 hover:text-white",
+                    )}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
               {TIME_PRESETS.map((preset) => {
                 const active = Math.abs(simulatedHour - preset.hour) < 0.75;
                 return (

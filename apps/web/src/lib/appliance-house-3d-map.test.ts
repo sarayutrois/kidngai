@@ -5,6 +5,7 @@ import {
   APPLIANCE_3D_CATALOG,
   ALL_APPLIANCE_3D_IDS,
   computeSimulatedSolarKw,
+  getEffectiveApplianceActiveWatts,
   isApplianceActiveAtHour,
   resolveAppliance3DId,
 } from "./appliance-house-3d-map";
@@ -77,6 +78,35 @@ describe("appliance-house-3d-map", () => {
 
     expect(resolvedIds.size).toBe(18);
     expect(ALL_APPLIANCE_3D_IDS.length).toBe(18);
+
+    expect(
+      resolveAppliance3DId({
+        name: "โน้ตบุ๊ก (Laptop)",
+        category: "สำนักงาน",
+        applianceKind: "other",
+      }),
+    ).toBe("desktop_computer");
+    expect(
+      resolveAppliance3DId({
+        name: "โน้ตบุ๊ก Gaming",
+        category: "สำนักงาน",
+        applianceKind: "other",
+      }),
+    ).toBe("desktop_computer");
+    expect(
+      resolveAppliance3DId({
+        name: "ชาร์จมือถือ / แท็บเล็ต",
+        category: "เครื่องใช้ไฟฟ้าภายในบ้าน",
+        applianceKind: "other",
+      }),
+    ).toBeNull();
+    expect(
+      resolveAppliance3DId({
+        name: "เราเตอร์ Wi-Fi",
+        category: "สำนักงาน",
+        applianceKind: "other",
+      }),
+    ).toBeNull();
   });
 
   it("allocates multiple slots cleanly and removes slots when appliances are removed", () => {
@@ -163,5 +193,33 @@ describe("appliance-house-3d-map", () => {
     expect(byId["air_conditioner"]?.isActiveAtHour).toBe(false);
     expect(byId["television"]?.sourceApplianceIndex).toBe(2);
     expect(byId["television"]?.isActiveAtHour).toBe(false);
+  });
+
+  it("handles weekend-only and overnight day-of-week schedules plus AC efficiency watts", () => {
+    const washer = makeAppliance("เครื่องซักผ้า", "เครื่องซักผ้า", 1, 500);
+    washer.schedule.startTime = "10:00";
+    washer.schedule.endTime = "11:00";
+    washer.schedule.daysOfWeek = [6, 0];
+
+    expect(isApplianceActiveAtHour(washer, 10.5, 1)).toBe(false);
+    expect(isApplianceActiveAtHour(washer, 10.5, 6)).toBe(true);
+    expect(isApplianceActiveAtHour(washer, 10.5, 0)).toBe(true);
+
+    const mondayNight = makeAppliance("เครื่องทำน้ำอุ่น", "เครื่องทำน้ำอุ่น", 1, 3500);
+    mondayNight.schedule.startTime = "23:00";
+    mondayNight.schedule.endTime = "02:00";
+    mondayNight.schedule.daysOfWeek = [1];
+
+    expect(isApplianceActiveAtHour(mondayNight, 23.5, 1)).toBe(true);
+    expect(isApplianceActiveAtHour(mondayNight, 1.0, 2)).toBe(true); // Tuesday 01:00 continues Monday schedule
+    expect(isApplianceActiveAtHour(mondayNight, 1.0, 1)).toBe(false); // Monday 01:00 would belong to Sunday
+
+    const invAc = makeAppliance("เครื่องปรับอากาศ Inverter 18,000 BTU", "เครื่องปรับอากาศ", 1, 1700);
+    invAc.calculationMethod = "ac_efficiency";
+    invAc.coolingCapacityBtu = 18000;
+    invAc.compressorType = "inverter";
+    invAc.efficiencyRatio = 15;
+    invAc.dutyCycle = 0.65;
+    expect(getEffectiveApplianceActiveWatts(invAc)).toBeCloseTo(1200, 3);
   });
 });

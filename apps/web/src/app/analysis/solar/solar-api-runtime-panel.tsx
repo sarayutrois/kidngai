@@ -475,28 +475,51 @@ function RuntimeMetrics({
   const comparison = analysis.billComparison;
   const benefitBreakdown = getSolarBenefitBreakdown(comparison);
   const monthlyBillBefore = comparison.bestWithoutSolar.monthlyBillThb;
-  const monthlyBillAfter = comparison.bestWithSolar.monthlyBillThb;
-  const monthlySavings = Math.max(0, monthlyBillBefore - monthlyBillAfter);
-  const selfConsumptionPct =
-    analysis.selfConsumption.selfConsumptionRatio * 100;
   const evaluatedSizeKwp =
     analysis.solarProfile.assumptionsSnapshot.systemSizeKwp;
+  const recommendedOption =
+    systemRecommendation.verdict !== "not_recommended"
+      ? analysis.sizing.recommended
+      : null;
+  const displaySizeKwp = recommendedOption?.systemSizeKwp ?? evaluatedSizeKwp;
+  const displayAnnualBillSavings = recommendedOption
+    ? Math.max(0, recommendedOption.annualBillSavingsThb)
+    : benefitBreakdown.billSavings;
+  const displayMonthlySavings = displayAnnualBillSavings / 12;
+  const displayMonthlyBillAfter = Math.max(
+    0,
+    monthlyBillBefore - displayMonthlySavings,
+  );
+  const displaySelfConsumptionPct =
+    (recommendedOption?.selfConsumptionRatio ??
+      analysis.selfConsumption.selfConsumptionRatio) * 100;
+  const displayCapexThb =
+    recommendedOption?.capexThb ?? analysis.financial.initialInvestmentThb;
+  const displayPaybackYears = recommendedOption
+    ? recommendedOption.simplePaybackYears
+    : analysis.financial.simplePaybackYears;
+  const displayDiffersFromEvaluated =
+    recommendedOption !== null &&
+    Math.abs(recommendedOption.systemSizeKwp - evaluatedSizeKwp) >= 0.05;
   const afterRatioPct =
     monthlyBillBefore > 0
-      ? Math.min(100, Math.max(0, (monthlyBillAfter / monthlyBillBefore) * 100))
+      ? Math.min(
+          100,
+          Math.max(0, (displayMonthlyBillAfter / monthlyBillBefore) * 100),
+        )
       : 100;
 
   const plainSummary =
     systemRecommendation.verdict === "not_recommended"
-      ? `จากขนาดที่ตั้งไว้ ${formatNumber(evaluatedSizeKwp)} kWp บ้านคุณใช้ไฟช่วงกลางวันน้อย จึงใช้ไฟจากแผงเองได้เพียง ${formatNumber(selfConsumptionPct)}% ลดค่าไฟได้ประมาณ ${formatNumber(monthlySavings)} บาท/เดือน (${formatNumber(benefitBreakdown.billSavings)} บาท/ปี) ซึ่งยังไม่คุ้มกับงบลงทุน`
+      ? `จากขนาดที่ตั้งไว้ ${formatNumber(evaluatedSizeKwp)} kWp บ้านคุณใช้ไฟช่วงกลางวันน้อย จึงใช้ไฟจากแผงเองได้เพียง ${formatNumber(displaySelfConsumptionPct)}% ลดค่าไฟได้ประมาณ ${formatNumber(displayMonthlySavings)} บาท/เดือน (${formatNumber(displayAnnualBillSavings)} บาท/ปี) ซึ่งยังไม่คุ้มกับงบลงทุน`
       : systemRecommendation.verdict === "recommend"
-        ? `ขนาด ${formatNumber(systemRecommendation.systemSizeKwp ?? evaluatedSizeKwp)} kWp ช่วยลดค่าไฟได้ประมาณ ${formatNumber(monthlySavings)} บาท/เดือน (${formatNumber(benefitBreakdown.billSavings)} บาท/ปี) ใช้ไฟจากแผงเอง ${formatNumber(selfConsumptionPct)}% และคืนทุนราว ${systemRecommendation.combinedPaybackLabel}`
-        : `จากขนาดที่ประเมิน ${formatNumber(evaluatedSizeKwp)} kWp ลดค่าไฟได้ประมาณ ${formatNumber(monthlySavings)} บาท/เดือน ใช้ไฟจากแผงเอง ${formatNumber(selfConsumptionPct)}% ควรปรับขนาดระบบหรือเทียบกับมิเตอร์ TOU เพิ่มเติมก่อนตัดสินใจ`;
+        ? `ขนาด ${formatNumber(displaySizeKwp)} kWp ช่วยลดค่าไฟได้ประมาณ ${formatNumber(displayMonthlySavings)} บาท/เดือน (${formatNumber(displayAnnualBillSavings)} บาท/ปี) ใช้ไฟจากแผงเอง ${formatNumber(displaySelfConsumptionPct)}% และคืนทุนราว ${systemRecommendation.combinedPaybackLabel}`
+        : `จากขนาดแนะนำ ${formatNumber(displaySizeKwp)} kWp ลดค่าไฟได้ประมาณ ${formatNumber(displayMonthlySavings)} บาท/เดือน ใช้ไฟจากแผงเอง ${formatNumber(displaySelfConsumptionPct)}% ควรปรับขนาดระบบหรือเทียบกับมิเตอร์ TOU เพิ่มเติมก่อนตัดสินใจ`;
 
   const selfConsumptionCue =
-    selfConsumptionPct < 35
+    displaySelfConsumptionPct < 35
       ? "กลางวันใช้ไฟน้อย ไฟที่ผลิตได้ส่วนใหญ่เหลือทิ้ง"
-      : selfConsumptionPct < 60
+      : displaySelfConsumptionPct < 60
         ? "ใช้ไฟกลางวันปานกลาง พอช่วยลดค่าไฟได้"
         : "ใช้ไฟกลางวันสูง ตรงช่วงแดด คุ้มค่าดี";
 
@@ -552,10 +575,10 @@ function RuntimeMetrics({
             </p>
             <p className="mt-1 text-lg font-semibold text-card-foreground">
               {formatNumber(monthlyBillBefore)} →{" "}
-              {formatNumber(monthlyBillAfter)} บ./ด.
+              {formatNumber(displayMonthlyBillAfter)} บ./ด.
             </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              ประหยัดประมาณ {formatNumber(monthlySavings)} บาท/เดือน
+              ประหยัดประมาณ {formatNumber(displayMonthlySavings)} บาท/เดือน
             </p>
           </div>
           <div className="rounded-xl border border-border/60 bg-background/80 p-3.5 dark:border-white/[0.08] dark:bg-[#192022]">
@@ -563,13 +586,13 @@ function RuntimeMetrics({
               สัดส่วนไฟ Solar ที่ใช้เอง
             </p>
             <p className="mt-1 text-lg font-semibold text-card-foreground">
-              {formatNumber(selfConsumptionPct)}%
+              {formatNumber(displaySelfConsumptionPct)}%
             </p>
             <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
                 className="h-full rounded-full bg-primary transition-all"
                 style={{
-                  width: `${Math.min(100, Math.max(4, selfConsumptionPct))}%`,
+                  width: `${Math.min(100, Math.max(4, displaySelfConsumptionPct))}%`,
                 }}
               />
             </div>
@@ -585,8 +608,11 @@ function RuntimeMetrics({
               {systemRecommendation.combinedPaybackLabel}
             </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              ประเมินที่ {formatNumber(evaluatedSizeKwp)} kWp · งบตั้งต้น{" "}
-              {formatNumber(analysis.financial.initialInvestmentThb)} บ.
+              ประเมินที่ {formatNumber(displaySizeKwp)} kWp · งบตั้งต้น{" "}
+              {formatNumber(displayCapexThb)} บ.
+              {displayDiffersFromEvaluated
+                ? ` (ขนาดที่ตั้งต้นไว้เดิม ${formatNumber(evaluatedSizeKwp)} kWp)`
+                : ""}
             </p>
           </div>
         </div>
@@ -670,18 +696,18 @@ function RuntimeMetrics({
         card1={{
           variant: "solar",
           title:
-            selfConsumptionPct < 40
-              ? `ใช้ไฟกลางวันน้อยเกินไป (${formatNumber(selfConsumptionPct)}%)`
-              : `ใช้ไฟกลางวันได้ตรงช่วงแดด (${formatNumber(selfConsumptionPct)}%)`,
+            displaySelfConsumptionPct < 40
+              ? `ใช้ไฟกลางวันน้อยเกินไป (${formatNumber(displaySelfConsumptionPct)}%)`
+              : `ใช้ไฟกลางวันได้ตรงช่วงแดด (${formatNumber(displaySelfConsumptionPct)}%)`,
           donutPrimaryLabel: "กลางวัน",
-          donutPrimaryPct: selfConsumptionPct,
+          donutPrimaryPct: displaySelfConsumptionPct,
           donutSecondaryLabel: "ช่วงอื่น",
-          donutSecondaryPct: Math.max(0, 100 - selfConsumptionPct),
-          donutPrimaryTone: selfConsumptionPct < 40 ? "amber" : "emerald",
+          donutSecondaryPct: Math.max(0, 100 - displaySelfConsumptionPct),
+          donutPrimaryTone: displaySelfConsumptionPct < 40 ? "amber" : "emerald",
           description:
-            selfConsumptionPct < 40
-              ? `แผงโซลาร์ผลิตไฟตอนกลางวัน แต่บ้านคุณใช้ไฟจากแผงเองเพียง ${formatNumber(selfConsumptionPct)}% ไฟส่วนใหญ่จึงเหลือทิ้งเปล่า`
-              : `บ้านคุณใช้ไฟช่วงกลางวันตรงกับเวลาที่แผงผลิตได้ดี (${formatNumber(selfConsumptionPct)}%) ช่วยลดการซื้อไฟจากการไฟฟ้าได้มาก`,
+            displaySelfConsumptionPct < 40
+              ? `แผงโซลาร์ผลิตไฟตอนกลางวัน แต่บ้านคุณใช้ไฟจากแผงเองเพียง ${formatNumber(displaySelfConsumptionPct)}% ไฟส่วนใหญ่จึงเหลือทิ้งเปล่า`
+              : `บ้านคุณใช้ไฟช่วงกลางวันตรงกับเวลาที่แผงผลิตได้ดี (${formatNumber(displaySelfConsumptionPct)}%) ช่วยลดการซื้อไฟจากการไฟฟ้าได้มาก`,
         }}
         card2={{
           title:
@@ -689,29 +715,27 @@ function RuntimeMetrics({
               ? "ระยะเวลาคืนทุนนานเกินไป"
               : "ความคุ้มค่าและระยะคืนทุน",
           highlight:
-            analysis.financial.simplePaybackYears !== null
-              ? `คืนทุน ~${formatNumber(analysis.financial.simplePaybackYears)} ปี`
+            displayPaybackYears !== null
+              ? `คืนทุน ~${formatNumber(displayPaybackYears)} ปี`
               : "คืนทุน > 20 ปี",
           sublabel:
             systemRecommendation.verdict === "not_recommended"
               ? "(ไม่คุ้มในอายุโครงการ)"
-              : `ประเมินที่ขนาด ${formatNumber(evaluatedSizeKwp)} kWp`,
-          barLeftLabel: `ลดค่าไฟ ${formatNumber(monthlySavings)} บ./ด.`,
-          barRightLabel: `งบลงทุน ${formatNumber(analysis.financial.initialInvestmentThb)} บ.`,
+              : `ประเมินที่ขนาด ${formatNumber(displaySizeKwp)} kWp`,
+          barLeftLabel: `ลดค่าไฟ ${formatNumber(displayMonthlySavings)} บ./ด.`,
+          barRightLabel: `งบลงทุน ${formatNumber(displayCapexThb)} บ.`,
           barTopPct:
-            analysis.financial.initialInvestmentThb > 0
+            displayCapexThb > 0
               ? Math.min(
                   100,
                   Math.max(
                     12,
-                    ((benefitBreakdown.billSavings * 10) /
-                      analysis.financial.initialInvestmentThb) *
-                      100,
+                    ((displayAnnualBillSavings * 10) / displayCapexThb) * 100,
                   ),
                 )
               : 18,
           barBottomPct: 100,
-          description: `ค่าไฟลดลงประมาณ ${formatNumber(monthlySavings)} บาท/เดือน (${formatNumber(benefitBreakdown.billSavings)} บาท/ปี) เทียบกับค่าลงทุน ${formatNumber(analysis.financial.initialInvestmentThb)} บาท`,
+          description: `ค่าไฟลดลงประมาณ ${formatNumber(displayMonthlySavings)} บาท/เดือน (${formatNumber(displayAnnualBillSavings)} บาท/ปี) เทียบกับค่าลงทุน ${formatNumber(displayCapexThb)} บาท`,
         }}
         card3={{
           title:
@@ -755,7 +779,12 @@ function RuntimeMetrics({
         }}
       />
       <section className="rounded-md border border-border bg-background p-4 text-sm">
-        <h3 className="font-semibold">เปรียบเทียบก่อนและหลังติดตั้ง Solar</h3>
+        <h3 className="font-semibold">
+          เปรียบเทียบก่อนและหลังติดตั้ง Solar
+          {displayDiffersFromEvaluated
+            ? ` (ขนาดแนะนำ ${formatNumber(displaySizeKwp)} kWp)`
+            : ""}
+        </h3>
         <div className="mt-3 grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3">
           <div className="grid gap-1">
             <div className="flex items-center justify-between text-xs">
@@ -772,7 +801,7 @@ function RuntimeMetrics({
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground">หลังติดตั้ง</span>
               <span className="font-semibold text-primary">
-                {formatNumber(monthlyBillAfter)} บาท/เดือน
+                {formatNumber(displayMonthlyBillAfter)} บาท/เดือน
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
@@ -790,15 +819,15 @@ function RuntimeMetrics({
           />
           <Info
             label="ค่าไฟหลังติดตั้ง"
-            value={`${formatNumber(monthlyBillAfter)} บาท/เดือน`}
+            value={`${formatNumber(displayMonthlyBillAfter)} บาท/เดือน`}
           />
           <Info
             label="ประหยัดค่าไฟรายปี"
-            value={`${formatNumber(benefitBreakdown.billSavings)} บาท/ปี`}
+            value={`${formatNumber(displayAnnualBillSavings)} บาท/ปี`}
           />
           <Info
             label="รายได้จากการส่งออกไฟรายปี"
-            value={`${formatNumber(benefitBreakdown.exportRevenue)} บาท/ปี`}
+            value={`${formatNumber(recommendedOption ? recommendedOption.annualExportRevenueThb : benefitBreakdown.exportRevenue)} บาท/ปี`}
           />
         </div>
       </section>

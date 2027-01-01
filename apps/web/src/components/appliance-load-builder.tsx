@@ -33,8 +33,13 @@ import {
   calculateAcParametersFromEfficiency,
   calculateRefrigeratorDailyKwh,
   calculateRiceCookerDailyKwh,
+  estimateMonthlyKwhFromBill,
   simulateApplianceLoadProfileRange,
 } from "@thai-energy-planner/calculation-engine";
+import {
+  calculateNormalBill,
+  getOfficialThaiTariff,
+} from "@thai-energy-planner/tariff-engine";
 import type {
   ApplianceInput,
   ApplianceScheduleInput,
@@ -278,6 +283,38 @@ const additionalPresets: ApplianceSeed[] = [
     end: "21:00",
   },
   {
+    name: "โน้ตบุ๊ก (Laptop)",
+    category: "สำนักงาน",
+    powerW: 65,
+    dutyCycle: 0.35,
+    start: "09:00",
+    end: "17:00",
+  },
+  {
+    name: "โน้ตบุ๊ก Gaming",
+    category: "สำนักงาน",
+    powerW: 180,
+    dutyCycle: 0.55,
+    start: "19:00",
+    end: "23:00",
+  },
+  {
+    name: "ชาร์จมือถือ / แท็บเล็ต",
+    category: "เครื่องใช้ไฟฟ้าภายในบ้าน",
+    powerW: 20,
+    dutyCycle: 0.7,
+    start: "22:00",
+    end: "01:00",
+  },
+  {
+    name: "เราเตอร์ Wi-Fi",
+    category: "สำนักงาน",
+    powerW: 15,
+    dutyCycle: 1,
+    start: "00:00",
+    end: "00:00",
+  },
+  {
     name: "EV Home Charger (Wallbox)",
     category: "ยานยนต์ไฟฟ้า",
     powerW: 7400,
@@ -293,6 +330,7 @@ const allPresets: ApplianceSeed[] = [...presets, ...additionalPresets].filter(
 
 const quickAddChips = [
   { label: "แอร์ Inverter", presetName: "เครื่องปรับอากาศ Inverter 9,000 BTU" },
+  { label: "พัดลม", presetName: "พัดลม" },
   { label: "ตู้เย็น", presetName: "ตู้เย็น" },
   { label: "เครื่องทำน้ำอุ่น", presetName: "เครื่องทำน้ำอุ่น" },
   { label: "เครื่องซักผ้า", presetName: "เครื่องซักผ้า" },
@@ -300,6 +338,9 @@ const quickAddChips = [
   { label: "หม้อหุงข้าว", presetName: "หม้อหุงข้าว" },
   { label: "ไฟ LED", presetName: "ไฟส่องสว่าง LED" },
   { label: "คอมพิวเตอร์", presetName: "คอมพิวเตอร์ตั้งโต๊ะ" },
+  { label: "โน้ตบุ๊ก", presetName: "โน้ตบุ๊ก (Laptop)" },
+  { label: "ชาร์จมือถือ", presetName: "ชาร์จมือถือ / แท็บเล็ต" },
+  { label: "เราเตอร์ Wi-Fi", presetName: "เราเตอร์ Wi-Fi" },
   ...(evEnabled
     ? [{ label: "ชาร์จรถ EV", presetName: "EV Home Charger (Wallbox)" }]
     : []),
@@ -345,8 +386,10 @@ const homeStarterSets: Array<{
         category: "เครื่องปรับอากาศ",
         coolingCapacityBtu: 12000,
         compressorType: "inverter",
-        powerW: 1100,
-        dutyCycle: 0.65,
+        calculationMethod: "ac_efficiency",
+        efficiencyRatio: 15,
+        powerW: 800,
+        dutyCycle: 1,
         start: "18:00",
         end: "06:00",
       },
@@ -405,8 +448,10 @@ const homeStarterSets: Array<{
         category: "เครื่องปรับอากาศ",
         coolingCapacityBtu: 9000,
         compressorType: "inverter",
-        powerW: 800,
-        dutyCycle: 0.65,
+        calculationMethod: "ac_efficiency",
+        efficiencyRatio: 15,
+        powerW: 600,
+        dutyCycle: 1,
         start: "18:00",
         end: "06:00",
       },
@@ -415,8 +460,10 @@ const homeStarterSets: Array<{
         category: "เครื่องปรับอากาศ",
         coolingCapacityBtu: 18000,
         compressorType: "inverter",
-        powerW: 1700,
-        dutyCycle: 0.65,
+        calculationMethod: "ac_efficiency",
+        efficiencyRatio: 15,
+        powerW: 1200,
+        dutyCycle: 1,
         start: "18:00",
         end: "06:00",
       },
@@ -485,7 +532,12 @@ const homeStarterSets: Array<{
       {
         ...presets[0],
         name: "เครื่องปรับอากาศ Inverter 18,000 BTU",
-        powerW: 1700,
+        coolingCapacityBtu: 18000,
+        compressorType: "inverter",
+        calculationMethod: "ac_efficiency",
+        efficiencyRatio: 15,
+        powerW: 1200,
+        dutyCycle: 1,
       },
       presets[1],
       presets[5],
@@ -736,9 +788,13 @@ export function ApplianceLoadBuilder({
 
   const hasAppliances = appliances.length > 0;
   const dailyKwh = simulation?.averageDailyKwh ?? 0;
-  const monthlyKwh = dailyKwh * 30.44;
-  const peakKw = simulation?.peakKw ?? 0;
   const simulationDays = simulation?.dayCount ?? 31;
+  const effectiveMonthDays = simulationDays >= 28 ? simulationDays : 30;
+  const rawMonthlyKwh =
+    simulation && simulationDays >= 28
+      ? simulation.totalKwh
+      : dailyKwh * effectiveMonthDays;
+  const peakKw = simulation?.peakKw ?? 0;
   const isFullMonthWindow = simulationDays >= 30;
   const chartData = useMemo(
     () => buildHourlyChart(simulation?.intervals ?? []),
@@ -750,56 +806,51 @@ export function ApplianceLoadBuilder({
     const sumDaily = perItemDaily.reduce((sum, val) => sum + val, 0);
     return perItemDaily.map((itemDailyKwh) => ({
       dailyKwh: itemDailyKwh,
-      monthlyKwh: itemDailyKwh * 30.44,
+      monthlyKwh: itemDailyKwh * effectiveMonthDays,
       sharePercent: sumDaily > 0 ? (itemDailyKwh / sumDaily) * 100 : 0,
     }));
-  }, [appliances.length, simulation?.applianceDailyKwh]);
-
-  const peakBreakdown = useMemo(() => {
-    let onPeakKwh = 0;
-    let offPeakKwh = 0;
-    chartData.forEach((row, hourIdx) => {
-      if (hourIdx >= 9 && hourIdx < 22) {
-        onPeakKwh += row.loadKw;
-      } else {
-        offPeakKwh += row.loadKw;
-      }
-    });
-    const sum = onPeakKwh + offPeakKwh;
-    return {
-      onPeakKwh,
-      offPeakKwh,
-      onPeakPercent: sum > 0 ? (onPeakKwh / sum) * 100 : 0,
-      offPeakPercent: sum > 0 ? (offPeakKwh / sum) * 100 : 0,
-    };
-  }, [chartData]);
+  }, [appliances.length, effectiveMonthDays, simulation?.applianceDailyKwh]);
 
   const billMatchPercent = useMemo(() => {
     if (!billBenchmark || billBenchmark.avgKwh <= 0 || !hasAppliances)
       return null;
     const diffRatio =
-      Math.abs(monthlyKwh - billBenchmark.avgKwh) / billBenchmark.avgKwh;
+      Math.abs(rawMonthlyKwh - billBenchmark.avgKwh) / billBenchmark.avgKwh;
     return Math.max(0, Math.min(100, (1 - diffRatio) * 100));
-  }, [billBenchmark, hasAppliances, monthlyKwh]);
+  }, [billBenchmark, hasAppliances, rawMonthlyKwh]);
 
   const quickBillCalibration = useMemo(() => {
     const billThb = Number(estimatedMonthlyBillThb.replace(/,/g, "").trim());
-    if (!Number.isFinite(billThb) || billThb < 100 || monthlyKwh <= 0) {
+    if (!Number.isFinite(billThb) || billThb < 100 || rawMonthlyKwh <= 0) {
       return null;
     }
-    const blendedRate = 4.45;
-    const targetMonthlyKwh = billThb / blendedRate;
-    const estimatedFromAppliancesThb = Math.round(monthlyKwh * blendedRate);
+    let targetMonthlyKwh = billThb / 4.45;
+    try {
+      const est = estimateMonthlyKwhFromBill({
+        authority: "PEA",
+        customerSegment: "residential",
+        billDate: startDate,
+        energyKwh: 0,
+        monthlyBillThb: billThb,
+        voltageLevel: "low_voltage",
+      });
+      if (Number.isFinite(est) && est > 0) targetMonthlyKwh = est;
+    } catch {
+      // keep blended rate fallback
+    }
+    const estimatedFromAppliancesThb = Math.round(
+      estimateThaiMonthlyBillThb(rawMonthlyKwh, startDate),
+    );
     const scaleFactor = Math.max(
       0.4,
-      Math.min(2.5, targetMonthlyKwh / monthlyKwh),
+      Math.min(2.5, targetMonthlyKwh / rawMonthlyKwh),
     );
     const matchPercent = Math.max(
       0,
       Math.min(
         100,
         Math.round(
-          (1 - Math.abs(monthlyKwh - targetMonthlyKwh) / targetMonthlyKwh) *
+          (1 - Math.abs(rawMonthlyKwh - targetMonthlyKwh) / targetMonthlyKwh) *
             100,
         ),
       ),
@@ -811,7 +862,65 @@ export function ApplianceLoadBuilder({
       scaleFactor,
       matchPercent,
     };
-  }, [estimatedMonthlyBillThb, monthlyKwh]);
+  }, [estimatedMonthlyBillThb, rawMonthlyKwh, startDate]);
+
+  const activeBillScaleFactor =
+    quickBillCalibration && autoScaleToBill
+      ? quickBillCalibration.scaleFactor
+      : 1;
+  const displayedPeakKw = peakKw * activeBillScaleFactor;
+  const displayedDailyKwh = dailyKwh * activeBillScaleFactor;
+  const displayedMonthlyKwh = rawMonthlyKwh * activeBillScaleFactor;
+  const displayedEstimatedBillThb = useMemo(
+    () =>
+      hasAppliances
+        ? Math.round(estimateThaiMonthlyBillThb(displayedMonthlyKwh, startDate))
+        : 0,
+    [displayedMonthlyKwh, hasAppliances, startDate],
+  );
+  const displayedChartData = useMemo(
+    () =>
+      activeBillScaleFactor === 1
+        ? chartData
+        : chartData.map((row) => ({
+            ...row,
+            loadKw: row.loadKw * activeBillScaleFactor,
+            peakKw: row.peakKw === null ? null : row.peakKw * activeBillScaleFactor,
+            offPeakKw:
+              row.offPeakKw === null
+                ? null
+                : row.offPeakKw * activeBillScaleFactor,
+          })),
+    [activeBillScaleFactor, chartData],
+  );
+
+  const peakBreakdown = useMemo(() => {
+    const intervals = simulation?.intervals ?? [];
+    let onPeakTotal = 0;
+    let offPeakTotal = 0;
+    for (let i = 0; i < intervals.length; i += 1) {
+      const row = intervals[i]!;
+      const ms = Date.parse(row.timestamp);
+      if (!Number.isFinite(ms)) continue;
+      const d = new Date(ms + 7 * 3_600_000);
+      const dow = d.getUTCDay();
+      const hour = d.getUTCHours();
+      const isOnPeak = dow >= 1 && dow <= 5 && hour >= 9 && hour < 22;
+      const kwh = row.energyKwh * activeBillScaleFactor;
+      if (isOnPeak) onPeakTotal += kwh;
+      else offPeakTotal += kwh;
+    }
+    const daysDiv = Math.max(1, simulationDays);
+    const onPeakKwh = onPeakTotal / daysDiv;
+    const offPeakKwh = offPeakTotal / daysDiv;
+    const sum = onPeakTotal + offPeakTotal;
+    return {
+      onPeakKwh,
+      offPeakKwh,
+      onPeakPercent: sum > 0 ? (onPeakTotal / sum) * 100 : 0,
+      offPeakPercent: sum > 0 ? (offPeakTotal / sum) * 100 : 0,
+    };
+  }, [activeBillScaleFactor, simulation?.intervals, simulationDays]);
 
   function update(index: number, patch: Partial<ApplianceInput>) {
     setAppliances((current) =>
@@ -875,14 +984,48 @@ export function ApplianceLoadBuilder({
 
   function updateAllSchedulesTime(
     index: number,
-    patch: { startTime?: string; endTime?: string },
+    patch: {
+      startTime?: string;
+      endTime?: string;
+      dayGroup?: "weekday" | "weekend" | "all";
+    },
   ) {
+    const { dayGroup = "all", ...timePatch } = patch;
     setAppliances((current) =>
       current.map((item, itemIndex) => {
         if (itemIndex !== index) return item;
-        const nextSchedule = { ...item.schedule, ...patch };
+        if (dayGroup !== "all" && item.schedules?.length) {
+          const wk = item.schedules.find((s) =>
+            s.daysOfWeek.some((d) => d >= 1 && d <= 5),
+          );
+          const we = item.schedules.find((s) =>
+            s.daysOfWeek.some((d) => d === 0 || d === 6),
+          );
+          const hasDistinct = Boolean(
+            wk &&
+              we &&
+              (wk.startTime !== we.startTime || wk.endTime !== we.endTime),
+          );
+          if (hasDistinct) {
+            const matchesGroup = (d: number) =>
+              dayGroup === "weekday" ? d >= 1 && d <= 5 : d === 0 || d === 6;
+            const nextSchedules = item.schedules.map((schedule) =>
+              schedule.daysOfWeek.some(matchesGroup)
+                ? { ...schedule, ...timePatch }
+                : schedule,
+            );
+            return {
+              ...item,
+              ...(dayGroup === "weekday"
+                ? { schedule: { ...item.schedule, ...timePatch } }
+                : {}),
+              schedules: nextSchedules,
+            };
+          }
+        }
+        const nextSchedule = { ...item.schedule, ...timePatch };
         const nextSchedules = item.schedules?.length
-          ? item.schedules.map((schedule) => ({ ...schedule, ...patch }))
+          ? item.schedules.map((schedule) => ({ ...schedule, ...timePatch }))
           : undefined;
         return {
           ...item,
@@ -1077,15 +1220,32 @@ export function ApplianceLoadBuilder({
       warmPowerW,
       warmHoursPerDay,
     });
+    const totalDurationHours = Math.max(0.25, cookHoursPerDay + warmHoursPerDay);
+    const avgPowerW = Math.max(
+      1,
+      Math.round((dailyKwh / totalDurationHours) * 1000),
+    );
+    const nextEndTime = addHoursToTime(
+      current.schedule.startTime,
+      totalDurationHours,
+    );
+    const nextSchedules = current.schedules?.length
+      ? current.schedules.map((s) => ({
+          ...s,
+          endTime: addHoursToTime(s.startTime, totalDurationHours),
+        }))
+      : undefined;
     update(index, {
       calculationMethod: "rice_cooker_dual",
       cookPowerW,
       cookHoursPerDay,
       warmPowerW,
       warmHoursPerDay,
-      power: Math.max(1, Math.round(dailyKwh * 1000)),
+      power: avgPowerW,
       powerUnit: "W",
       dutyCycle: 1,
+      schedule: { ...current.schedule, endTime: nextEndTime },
+      ...(nextSchedules ? { schedules: nextSchedules } : {}),
     });
   }
 
@@ -1131,7 +1291,7 @@ export function ApplianceLoadBuilder({
                 appliedAt: new Date().toISOString(),
                 factor: quickBillCalibration.scaleFactor,
                 billMonthlyKwh: quickBillCalibration.targetMonthlyKwh,
-                profileMonthlyKwhBefore: monthlyKwh,
+                profileMonthlyKwhBefore: rawMonthlyKwh,
               },
             }
           : {}),
@@ -2185,18 +2345,27 @@ export function ApplianceLoadBuilder({
           <Metric
             icon={<Gauge className="h-5 w-5" />}
             label="ไฟพีคสูงสุด (kW)"
-            value={hasAppliances ? `${formatNumber(peakKw)} kW` : "—"}
+            value={hasAppliances ? `${formatNumber(displayedPeakKw)} kW` : "—"}
           />
           <Metric
             icon={<Zap className="h-5 w-5" />}
             label="ใช้ไฟเฉลี่ยต่อวัน"
-            value={hasAppliances ? `${formatNumber(dailyKwh)} kWh/วัน` : "—"}
+            value={
+              hasAppliances ? `${formatNumber(displayedDailyKwh)} kWh/วัน` : "—"
+            }
           />
           <Metric
             icon={<ReceiptText className="h-5 w-5" />}
             label="ใช้ไฟรวมต่อเดือน (หน่วย)"
             value={
-              hasAppliances ? `${formatNumber(monthlyKwh)} kWh/เดือน` : "—"
+              hasAppliances
+                ? `${formatNumber(displayedMonthlyKwh)} kWh/เดือน`
+                : "—"
+            }
+            detail={
+              activeBillScaleFactor !== 1
+                ? `ปรับสเกล ×${activeBillScaleFactor.toFixed(2)} ตามค่าไฟจริง (เดิม ${formatNumber(rawMonthlyKwh)} kWh)`
+                : undefined
             }
           />
         </div>
@@ -2208,7 +2377,7 @@ export function ApplianceLoadBuilder({
                 {formatNumber(billBenchmark.avgKwh)} kWh/เดือน)
               </span>
               <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
-                จัดได้ {formatNumber(monthlyKwh)} kWh/เดือน · ใกล้เคียง{" "}
+                จัดได้ {formatNumber(rawMonthlyKwh)} kWh/เดือน · ใกล้เคียง{" "}
                 {formatNumber(billMatchPercent ?? 0)}%
               </span>
             </div>
@@ -2216,40 +2385,40 @@ export function ApplianceLoadBuilder({
               <div
                 className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
                 style={{
-                  width: `${Math.min(100, Math.round((monthlyKwh / billBenchmark.avgKwh) * 100))}%`,
+                  width: `${Math.min(100, Math.round((rawMonthlyKwh / billBenchmark.avgKwh) * 100))}%`,
                 }}
               />
             </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {monthlyKwh < billBenchmark.avgKwh * 0.85
-                ? `ยังขาดอยู่ราว ${formatNumber(billBenchmark.avgKwh - monthlyKwh)} kWh/เดือน — ลองเพิ่มอุปกรณ์ที่เปิดประจำหรือขยายชั่วโมงแอร์`
-                : monthlyKwh > billBenchmark.avgKwh * 1.15
-                  ? `สูงกว่าค่าเฉลี่ยบิลอยู่ ${formatNumber(monthlyKwh - billBenchmark.avgKwh)} kWh/เดือน — ลองลดชั่วโมงใช้งานหรือ Duty Cycle`
+              {rawMonthlyKwh < billBenchmark.avgKwh * 0.85
+                ? `ยังขาดอยู่ราว ${formatNumber(billBenchmark.avgKwh - rawMonthlyKwh)} kWh/เดือน — ลองเพิ่มอุปกรณ์ที่เปิดประจำหรือขยายชั่วโมงแอร์`
+                : rawMonthlyKwh > billBenchmark.avgKwh * 1.15
+                  ? `สูงกว่าค่าเฉลี่ยบิลอยู่ ${formatNumber(rawMonthlyKwh - billBenchmark.avgKwh)} kWh/เดือน — ลองลดชั่วโมงใช้งานหรือ Duty Cycle`
                   : "ปริมาณไฟรวมใกล้เคียงบิลจริงมากแล้ว พร้อมบันทึกเพื่อปรับสเกลเทียบต่อได้ทันที"}
             </p>
           </div>
         ) : null}
-        {hasAppliances && chartData.some((row) => row.loadKw > 0) ? (
+        {hasAppliances && displayedChartData.some((row) => row.loadKw > 0) ? (
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs tabular-nums">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F17837]/40 bg-[#F17837]/15 px-3 py-1 font-medium text-amber-800 dark:text-[#FF9E66]">
               <span className="h-2 w-2 rounded-full bg-[#F17837]" />
-              ช่วง On-Peak (09:00–22:00 น.):{" "}
+              ช่วง On-Peak (จ.–ศ. 09:00–22:00 น.):{" "}
               {formatNumber(peakBreakdown.onPeakPercent)}% (
               {formatNumber(peakBreakdown.onPeakKwh)} kWh/วัน)
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3FB5A5]/40 bg-[#3FB5A5]/15 px-3 py-1 font-medium text-emerald-700 dark:text-[#7CE5D7]">
               <span className="h-2 w-2 rounded-full bg-[#3FB5A5]" />
-              ช่วง Off-Peak (22:00–09:00 น.):{" "}
+              ช่วง Off-Peak (กลางคืน + ส.–อา. ทั้งวัน):{" "}
               {formatNumber(peakBreakdown.offPeakPercent)}% (
               {formatNumber(peakBreakdown.offPeakKwh)} kWh/วัน)
             </span>
           </div>
         ) : null}
         <div className="mt-3 h-[320px] rounded-2xl border border-border/80 bg-gradient-to-b from-card to-muted/20 p-3 dark:border-white/[0.08] dark:bg-[#192022]">
-          {chartData.some((row) => row.loadKw > 0) ? (
+          {displayedChartData.some((row) => row.loadKw > 0) ? (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
-                data={chartData}
+                data={displayedChartData}
                 margin={{ top: 14, right: 14, left: 0, bottom: 4 }}
               >
                 <defs>
@@ -2276,14 +2445,14 @@ export function ApplianceLoadBuilder({
                   fillOpacity={0.08}
                   ifOverflow="extendDomain"
                 />
-                {dailyKwh > 0 ? (
+                {displayedDailyKwh > 0 ? (
                   <ReferenceLine
-                    y={dailyKwh / 24}
+                    y={displayedDailyKwh / 24}
                     stroke="#97A0A3"
                     strokeDasharray="4 4"
                     strokeOpacity={0.85}
                     label={{
-                      value: `เฉลี่ย ${formatNumber(dailyKwh / 24)} kW`,
+                      value: `เฉลี่ย ${formatNumber(displayedDailyKwh / 24)} kW`,
                       position: "insideTopRight",
                       fill: "#97A0A3",
                       fontSize: 11,
@@ -2342,7 +2511,7 @@ export function ApplianceLoadBuilder({
             เส้นสีเขียว = Off-Peak (2.63 บ./หน่วย) · เส้นสีแดงส้ม = On-Peak 09:00–22:00 น. (5.79 บ./หน่วย)
           </span>
           <span className="text-[11px]">
-            เส้นประสีฟ้า = ค่าเฉลี่ยโหลด {formatNumber(dailyKwh / 24)} kW
+            เส้นประสีฟ้า = ค่าเฉลี่ยโหลด {formatNumber(displayedDailyKwh / 24)} kW
           </span>
         </div>
       </section>
@@ -2378,8 +2547,10 @@ export function ApplianceLoadBuilder({
             <p className="text-center text-xs font-medium tabular-nums text-foreground sm:text-right">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-emerald-700 dark:text-emerald-300">
                 {appliances.length} รายการ · ~
-                {Math.round(monthlyKwh).toLocaleString("th-TH")} หน่วย/เดือน (~฿
-                {Math.round(monthlyKwh * 4.45).toLocaleString("th-TH")}/ด.)
+                {Math.round(displayedMonthlyKwh).toLocaleString("th-TH")}{" "}
+                หน่วย/เดือน (~฿
+                {displayedEstimatedBillThb.toLocaleString("th-TH")}/ด.)
+                {activeBillScaleFactor !== 1 ? " · ปรับตามค่าไฟจริง" : ""}
               </span>
             </p>
           ) : null}
@@ -2710,6 +2881,43 @@ function Metric({
     </div>
   );
 }
+function addHoursToTime(startTime: string, hoursToAdd: number): string {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(startTime.trim());
+  const baseMinutes = match
+    ? Number(match[1]) * 60 + Number(match[2])
+    : 17 * 60 + 30;
+  const totalMinutes =
+    ((baseMinutes + Math.round(hoursToAdd * 60)) % (24 * 60) + 24 * 60) %
+    (24 * 60);
+  const hh = Math.floor(totalMinutes / 60);
+  const mm = totalMinutes % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+function estimateThaiMonthlyBillThb(kwh: number, billDate: string): number {
+  if (!Number.isFinite(kwh) || kwh <= 0) return 0;
+  try {
+    const tariff = getOfficialThaiTariff({
+      authority: "PEA",
+      customerSegment: "residential",
+      meterMode: "normal",
+      billDate,
+      monthlyEnergyKwh: kwh,
+      voltageLevel: "low_voltage",
+    });
+    const bill = calculateNormalBill({
+      tariffVersion: tariff,
+      billDate,
+      energyKwh: String(kwh),
+    });
+    const total = Number(bill.grandTotal);
+    if (Number.isFinite(total) && total > 0) return total;
+  } catch {
+    // fall back to blended rate if billDate is outside verified tariff range
+  }
+  return kwh * 4.45;
+}
+
 function formatNumber(value: number) {
   return new Intl.NumberFormat("th-TH", { maximumFractionDigits: 2 }).format(
     Number.isFinite(value) ? value : 0,
