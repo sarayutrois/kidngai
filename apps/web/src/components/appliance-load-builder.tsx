@@ -5,30 +5,20 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  CalendarRange,
+  Check,
   ChevronDown,
   ChevronUp,
   Clock3,
-  Gauge,
   Lock,
+  Minus,
   Plus,
   ReceiptText,
   Save,
   Trash2,
+  Undo2,
   Unlock,
   Zap,
 } from "lucide-react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ReferenceArea,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import {
   calculateAcParametersFromEfficiency,
   calculateRefrigeratorDailyKwh,
@@ -46,6 +36,7 @@ import type {
   LoadIntervalInput,
 } from "@thai-energy-planner/shared-types";
 import { Button } from "@/components/ui/button";
+import { ThaiTimeSelect } from "@/components/ui/thai-time-select";
 import {
   persistLocalLoadProfile,
   saveLocalLoadProfileSnapshot,
@@ -61,11 +52,36 @@ import {
 import { readActiveProject } from "@/lib/active-project";
 import { announceAnalysisStorageChanged } from "@/lib/analysis-storage";
 import {
+  NAV_NEXT_TARGETS,
+  navNextTargetChangedEvent,
+  parseNavNextTarget,
+  type NavNextTarget,
+} from "@/lib/nav-readiness";
+import {
   readStoredBillWorkspace,
   storedBillWorkspaceMatchesProject,
 } from "@/lib/local-bill-workspace";
 import { isProductFeatureEnabled } from "@/lib/product-config";
 import { ApplianceHouse3DPreview } from "@/components/appliance-house-3d-preview";
+import { HourlyLoadDashboard } from "@/components/hourly-load-dashboard";
+import { resolveAppliance3DId } from "@/lib/appliance-house-3d-map";
+
+const thaiTimePresets: Array<{
+  label: string;
+  startTime: string;
+  endTime: string;
+}> = [
+  { label: "ตอนนอน", startTime: "21:00", endTime: "06:00" },
+  { label: "เย็น–ค่ำ", startTime: "18:00", endTime: "22:00" },
+  { label: "กลางวัน", startTime: "09:00", endTime: "17:00" },
+  { label: "ตลอดวัน", startTime: "00:00", endTime: "00:00" },
+];
+
+const dutyCyclePresets: Array<{ label: string; value: number }> = [
+  { label: "ทำงานตลอด 100%", value: 1 },
+  { label: "ตัดสลับปกติ 65%", value: 0.65 },
+  { label: "เปิดเป็นพักๆ 35%", value: 0.35 },
+];
 
 const days = [
   {
@@ -346,7 +362,7 @@ const quickAddChips = [
     : []),
 ].filter((chip) => allPresets.some((p) => p.name === chip.presetName));
 
-type BehaviorPresetId = "commuter" | "wfh" | "shop_day";
+type BehaviorPresetId = "commuter" | "wfh" | "home_all_day";
 
 const behaviorPresets: Array<{
   id: BehaviorPresetId;
@@ -364,9 +380,9 @@ const behaviorPresets: Array<{
     detail: "ใช้ไฟช่วงกลางวัน 09:00–22:00 ทุกวัน",
   },
   {
-    id: "shop_day",
-    label: "ร้านค้า / เปิดกลางวันทุกวัน",
-    detail: "โหลดหลักช่วงเปิดร้าน 08:00–20:00 ทุกวัน",
+    id: "home_all_day",
+    label: "อยู่บ้านทั้งวัน (ครอบครัว / ผู้สูงอายุ)",
+    detail: "มีคนอยู่บ้านตลอดกลางวัน 08:00–20:00 ทุกวัน (เด่นเรื่อง Solar)",
   },
 ];
 
@@ -512,18 +528,6 @@ const homeStarterSets: Array<{
     ],
   },
   {
-    id: "condo",
-    label: "ห้องเช่า/คอนโด",
-    description: "แอร์ 1 เครื่อง ตู้เย็น และไฟส่องสว่าง",
-    items: [presets[0], presets[1], presets[5]],
-  },
-  {
-    id: "small_shop",
-    label: "ร้านค้าขนาดเล็ก",
-    description: "แอร์ ไฟส่องสว่าง และอุปกรณ์หน้าร้าน",
-    items: [presets[0], presets[5], presets[6]],
-  },
-  {
     id: "multi_air",
     label: "บ้านที่มีเครื่องปรับอากาศหลายเครื่อง",
     description: "ตัวอย่างแอร์ 2 เครื่อง พร้อมตู้เย็นและไฟส่องสว่าง",
@@ -602,7 +606,8 @@ function scheduleSummary(item: ApplianceInput) {
   const dayLabel =
     schedules.length === 7 ? "ทุกวัน" : `${schedules.length} วัน/สัปดาห์`;
   if (ranges.length === 1) {
-    const rangeLabel = ranges[0] === "00:00–00:00" ? "ตลอดวัน" : ranges[0];
+    const rangeLabel =
+      ranges[0] === "00:00–00:00" ? "ตลอดวัน" : `${ranges[0]} น.`;
     return `${dayLabel} · ${rangeLabel}`;
   }
   return `${dayLabel} · ${ranges.length} ช่วงเวลา`;
@@ -666,19 +671,44 @@ export function ApplianceLoadBuilder({
   const [saveStatus, setSaveStatus] = useState<
     "idle" | "saving" | "saved" | "local_only"
   >("idle");
-  const [expandedScheduleIndex, setExpandedScheduleIndex] = useState<
-    number | null
-  >(initialAppliances.length ? 0 : null);
+  const [expandedCardIndices, setExpandedCardIndices] = useState<
+    Record<number, boolean>
+  >({});
   const [showStarterSets, setShowStarterSets] = useState(false);
   const [activeBehaviorPreset, setActiveBehaviorPreset] =
     useState<BehaviorPresetId | null>(null);
+  const [behaviorUndoSnapshot, setBehaviorUndoSnapshot] = useState<
+    ApplianceInput[] | null
+  >(null);
+  const [addFeedback, setAddFeedback] = useState<string | null>(null);
   const [estimatedMonthlyBillThb, setEstimatedMonthlyBillThb] = useState("");
   const [autoScaleToBill, setAutoScaleToBill] = useState(true);
+  const [nextTarget, setNextTarget] = useState<NavNextTarget | null>(null);
   const [billBenchmark, setBillBenchmark] = useState<{
     monthCount: number;
     avgKwh: number;
   } | null>(null);
   const hasUserEditedBeforeHydration = useRef(false);
+
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const target = parseNavNextTarget(
+        new URLSearchParams(window.location.search).get("next"),
+      );
+      setNextTarget(target);
+    };
+    const handleTargetEvent = (event: Event) => {
+      const detail = (event as CustomEvent<NavNextTarget | null>).detail;
+      setNextTarget(parseNavNextTarget(detail));
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    window.addEventListener(navNextTargetChangedEvent, handleTargetEvent);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+      window.removeEventListener(navNextTargetChangedEvent, handleTargetEvent);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -690,9 +720,7 @@ export function ApplianceLoadBuilder({
             draft.appliances.length,
           );
           setAppliances(storedMode === "empty" ? [] : draft.appliances);
-          setExpandedScheduleIndex(
-            storedMode === "empty" || draft.appliances.length === 0 ? null : 0,
-          );
+          setExpandedCardIndices({});
           setMode(storedMode);
           setIntervalMinutes(draft.intervalMinutes);
           setStartDate(draft.startDate);
@@ -743,6 +771,12 @@ export function ApplianceLoadBuilder({
     }, 500);
     return () => window.clearTimeout(timer);
   }, [appliances, endDate, hydrated, intervalMinutes, mode, startDate]);
+
+  useEffect(() => {
+    if (!addFeedback) return;
+    const timer = window.setTimeout(() => setAddFeedback(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [addFeedback]);
 
   const validationIssues = useMemo(() => {
     const issues: string[] = [];
@@ -800,16 +834,50 @@ export function ApplianceLoadBuilder({
     () => buildHourlyChart(simulation?.intervals ?? []),
     [simulation?.intervals],
   );
-  const perApplianceStats = useMemo(() => {
-    const perItemDaily = simulation?.applianceDailyKwh ?? [];
-    if (!appliances.length || !perItemDaily.length) return [];
-    const sumDaily = perItemDaily.reduce((sum, val) => sum + val, 0);
-    return perItemDaily.map((itemDailyKwh) => ({
-      dailyKwh: itemDailyKwh,
-      monthlyKwh: itemDailyKwh * effectiveMonthDays,
-      sharePercent: sumDaily > 0 ? (itemDailyKwh / sumDaily) * 100 : 0,
-    }));
-  }, [appliances.length, effectiveMonthDays, simulation?.applianceDailyKwh]);
+  const chipCountMap = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const chip of quickAddChips) {
+      const preset = allPresets.find((p) => p.name === chip.presetName);
+      if (!preset) continue;
+      const preset3dId = resolveAppliance3DId({
+        name: preset.name,
+        category: preset.category,
+        applianceKind:
+          preset.coolingCapacityBtu !== undefined ? "air_conditioner" : "other",
+      });
+      let count = 0;
+      for (const item of appliances) {
+        const qty = Math.max(
+          0,
+          Math.floor(Number.isFinite(item.quantity) ? item.quantity : 0),
+        );
+        if (qty <= 0) continue;
+        if (preset3dId) {
+          if (resolveAppliance3DId(item) === preset3dId) count += qty;
+        } else if (chip.presetName.includes("ชาร์จมือถือ")) {
+          if (
+            item.name.includes("มือถือ") ||
+            item.name.includes("แท็บเล็ต") ||
+            item.name.toLowerCase().includes("phone")
+          ) {
+            count += qty;
+          }
+        } else if (chip.presetName.includes("เราเตอร์")) {
+          if (
+            item.name.includes("เราเตอร์") ||
+            item.name.toLowerCase().includes("router") ||
+            item.name.toLowerCase().includes("wi-fi")
+          ) {
+            count += qty;
+          }
+        } else if (item.name === chip.presetName) {
+          count += qty;
+        }
+      }
+      counts.set(chip.presetName, count);
+    }
+    return counts;
+  }, [appliances]);
 
   const billMatchPercent = useMemo(() => {
     if (!billBenchmark || billBenchmark.avgKwh <= 0 || !hasAppliances)
@@ -878,6 +946,28 @@ export function ApplianceLoadBuilder({
         : 0,
     [displayedMonthlyKwh, hasAppliances, startDate],
   );
+  const perApplianceStats = useMemo(() => {
+    const perItemDaily = simulation?.applianceDailyKwh ?? [];
+    if (!appliances.length || !perItemDaily.length) return [];
+    const sumDaily = perItemDaily.reduce((sum, val) => sum + val, 0);
+    return perItemDaily.map((itemDailyKwh) => {
+      const sharePercent = sumDaily > 0 ? (itemDailyKwh / sumDaily) * 100 : 0;
+      return {
+        dailyKwh: itemDailyKwh * activeBillScaleFactor,
+        monthlyKwh: itemDailyKwh * effectiveMonthDays * activeBillScaleFactor,
+        sharePercent,
+        estimatedMonthlyThb: Math.round(
+          (displayedEstimatedBillThb * sharePercent) / 100,
+        ),
+      };
+    });
+  }, [
+    activeBillScaleFactor,
+    appliances.length,
+    displayedEstimatedBillThb,
+    effectiveMonthDays,
+    simulation?.applianceDailyKwh,
+  ]);
   const displayedChartData = useMemo(
     () =>
       activeBillScaleFactor === 1
@@ -1042,8 +1132,8 @@ export function ApplianceLoadBuilder({
     const preset = allPresets.find((item) => item.name === presetName);
     if (!preset) return;
     hasUserEditedBeforeHydration.current = true;
-    setExpandedScheduleIndex(null);
     setAppliances((current) => [...current, applianceFromSeed(preset)]);
+    setAddFeedback(`เพิ่ม "${preset.name}" แล้ว · วางในบ้าน 3D และรายการด้านล่าง`);
     setMode("user");
   }
 
@@ -1057,15 +1147,18 @@ export function ApplianceLoadBuilder({
     )
       return;
     setAppliances(starterSet.items.map(applianceFromSeed));
-    setExpandedScheduleIndex(0);
+    setExpandedCardIndices({});
+    setBehaviorUndoSnapshot(null);
+    setActiveBehaviorPreset(null);
     setShowStarterSets(false);
+    setAddFeedback(`โหลดชุด "${starterSet.label}" (${starterSet.items.length} รายการ) แล้ว`);
     setMode("user");
     setSaveStatus("idle");
   }
 
   function addCustom() {
     hasUserEditedBeforeHydration.current = true;
-    setExpandedScheduleIndex(null);
+    const nextIndex = appliances.length;
     setAppliances((current) => [
       ...current,
       {
@@ -1087,8 +1180,45 @@ export function ApplianceLoadBuilder({
         },
       },
     ]);
+    setExpandedCardIndices((prev) => ({ ...prev, [nextIndex]: true }));
+    setAddFeedback("เพิ่มเครื่องใช้ไฟฟ้ากำหนดเองแล้ว");
     setMode("user");
   }
+
+  function removeApplianceAt(index: number) {
+    const next = appliances.filter((_, itemIndex) => itemIndex !== index);
+    setAppliances(next);
+    setExpandedCardIndices((prev) => {
+      const updated: Record<number, boolean> = {};
+      for (const [keyStr, val] of Object.entries(prev)) {
+        const key = Number(keyStr);
+        if (!val || key === index) continue;
+        updated[key > index ? key - 1 : key] = true;
+      }
+      return updated;
+    });
+    setMode(next.length ? "user" : "empty");
+  }
+
+  function toggleCardExpanded(index: number) {
+    setExpandedCardIndices((prev) => ({ ...prev, [index]: !prev[index] }));
+  }
+
+  function expandAllCards() {
+    const next: Record<number, boolean> = {};
+    appliances.forEach((_, idx) => {
+      next[idx] = true;
+    });
+    setExpandedCardIndices(next);
+  }
+
+  function collapseAllCards() {
+    setExpandedCardIndices({});
+  }
+
+  const hasAnyExpandedCard = appliances.some((_, idx) =>
+    Boolean(expandedCardIndices[idx]),
+  );
 
   function updateAirConditioner(
     index: number,
@@ -1250,7 +1380,7 @@ export function ApplianceLoadBuilder({
   }
 
   async function saveLoadProfile(
-    targetRoute?: "bills" | "tou" | "solar" | boolean,
+    targetRoute?: "bills" | "tou" | "solar" | "reports" | boolean,
   ) {
     if (!simulation) return;
     try {
@@ -1310,7 +1440,9 @@ export function ApplianceLoadBuilder({
       } else if (targetRoute === "tou") {
         window.location.assign("/analysis/scenarios");
       } else if (targetRoute === "solar") {
-        window.location.assign("/analysis/solar");
+        window.location.assign("/analysis/solar/config");
+      } else if (targetRoute === "reports") {
+        window.location.assign("/analysis/reports");
       }
     } catch {
       setAutoSaveLabel("ไม่สามารถบันทึกข้อมูลในอุปกรณ์นี้ได้ (Storage Error)");
@@ -1320,13 +1452,47 @@ export function ApplianceLoadBuilder({
 
   function clearAll() {
     setAppliances([]);
-    setExpandedScheduleIndex(null);
+    setExpandedCardIndices({});
+    setBehaviorUndoSnapshot(null);
+    setActiveBehaviorPreset(null);
+    setAddFeedback(null);
     setMode("empty");
+    setSaveStatus("idle");
+  }
+
+  function undoBehaviorPreset() {
+    if (!behaviorUndoSnapshot) return;
+    setAppliances(behaviorUndoSnapshot);
+    setBehaviorUndoSnapshot(null);
+    setActiveBehaviorPreset(null);
+    setAddFeedback("ย้อนกลับเวลาใช้งานเดิมเรียบร้อยแล้ว");
+    setMode(behaviorUndoSnapshot.length ? "user" : "empty");
     setSaveStatus("idle");
   }
 
   function applyBehaviorPreset(presetId: BehaviorPresetId) {
     hasUserEditedBeforeHydration.current = true;
+    if (appliances.length > 0) {
+      setBehaviorUndoSnapshot(
+        appliances.map((item) => ({
+          ...item,
+          schedule: {
+            ...item.schedule,
+            daysOfWeek: [...item.schedule.daysOfWeek],
+            seasonalMonths: [...item.schedule.seasonalMonths],
+          },
+          ...(item.schedules
+            ? {
+                schedules: item.schedules.map((s) => ({
+                  ...s,
+                  daysOfWeek: [...s.daysOfWeek],
+                  seasonalMonths: [...s.seasonalMonths],
+                })),
+              }
+            : {}),
+        })),
+      );
+    }
     setActiveBehaviorPreset(presetId);
     const baseList =
       appliances.length > 0
@@ -1395,34 +1561,80 @@ export function ApplianceLoadBuilder({
   }
 
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-6">
+    <div className="grid min-w-0 grid-cols-1 gap-6 pb-20">
+      {nextTarget ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F17837]/35 bg-[#F17837]/8 px-4 py-3 text-sm dark:border-[#F17837]/40 dark:bg-[#F17837]/12"
+        >
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#F17837]/20 text-[#C85519] dark:text-[#FF9D66]">
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="font-semibold text-foreground">
+                ปลายทางที่เลือกไว้: {NAV_NEXT_TARGETS[nextTarget].label}
+              </p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                เลือกเครื่องใช้ไฟฟ้าในบ้านให้ครบ แล้วกดปุ่ม “
+                {NAV_NEXT_TARGETS[nextTarget].ctaLabel}” ด้านล่างเพื่อไปต่อทันที
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 shrink-0 px-3 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              setNextTarget(null);
+              const url = new URL(window.location.href);
+              url.searchParams.delete("next");
+              url.searchParams.delete("locked");
+              window.history.replaceState(
+                null,
+                "",
+                `${url.pathname}${url.search}${url.hash}`,
+              );
+            }}
+          >
+            ยกเลิก
+          </Button>
+        </div>
+      ) : null}
       <section className="energy-panel-load rounded-2xl border p-4 shadow-panel md:p-5">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">
-              1. เลือกเครื่องใช้ไฟฟ้าที่มีในบ้าน
-            </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              เริ่มจากชุดบ้านสำเร็จรูป 1 คลิก หรือกดเพิ่มอุปกรณ์ทีละชิ้นได้เลย
-            </p>
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-400 to-sky-500 text-sm font-bold text-slate-950 shadow-[0_0_16px_rgba(34,211,238,0.4)]">
+              1
+            </span>
+            <div>
+              <h2 className="text-lg font-bold tracking-tight">
+                1. เลือกเครื่องใช้ไฟฟ้าที่มีในบ้าน
+              </h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                เริ่มจากชุดบ้านสำเร็จรูป 1 คลิก หรือกดเพิ่มอุปกรณ์ทีละชิ้นได้เลย
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {hasAppliances ? (
               <a
                 href="#appliance-list"
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-primary/35 bg-primary/10 px-3 font-medium text-primary transition hover:bg-primary/15"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-cyan-500/40 bg-cyan-500/10 px-3 font-medium text-cyan-700 transition hover:bg-cyan-500/20 dark:text-cyan-300"
               >
-                เลือกแล้ว {appliances.length} รายการ · ปรับกำลังไฟ/เวลา ↓
+                เลือกแล้ว {appliances.length} รายการ · ปรับเวลา/สเปก ↓
               </a>
             ) : null}
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-2.5 py-1">
-              <Save className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background/80 px-2.5 py-1 dark:border-white/10 dark:bg-white/[0.04]">
+              <Save className="h-3.5 w-3.5 text-cyan-500 dark:text-cyan-400" />
               {autoSaveLabel}
             </span>
           </div>
         </div>
 
-        <div className="mt-4 rounded-xl border border-border bg-muted/30 p-3.5">
+        <div className="mt-4 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.04] p-3.5 dark:border-cyan-400/25 dark:bg-[#0e1926]/85">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-semibold">
@@ -1457,21 +1669,37 @@ export function ApplianceLoadBuilder({
             ) : null}
           </div>
           {appliances.length === 0 || showStarterSets ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {homeStarterSets.map((starterSet) => (
-                <Button
-                  key={starterSet.id}
-                  variant="outline"
-                  disabled={!hydrated}
-                  className="h-auto min-h-10 flex-col items-start px-3 py-2 text-left transition hover:border-[#F17837]/70 hover:bg-[#F17837]/5"
-                  onClick={() => addHomeStarterSet(starterSet.id)}
-                >
-                  <span>{starterSet.label}</span>
-                  <span className="text-xs font-normal text-muted-foreground">
-                    {starterSet.description}
-                  </span>
-                </Button>
-              ))}
+            <div className="mt-3 flex flex-wrap gap-2.5">
+              {homeStarterSets.map((starterSet, idx) => {
+                const rimClass =
+                  idx === 0
+                    ? "border-cyan-500/35 hover:border-cyan-400 hover:bg-cyan-500/10 dark:border-cyan-400/35 dark:bg-cyan-500/[0.05] dark:hover:bg-cyan-500/12"
+                    : idx === 1
+                      ? "border-emerald-500/35 hover:border-emerald-400 hover:bg-emerald-500/10 dark:border-emerald-400/35 dark:bg-emerald-500/[0.05] dark:hover:bg-emerald-500/12"
+                      : "border-violet-500/35 hover:border-violet-400 hover:bg-violet-500/10 dark:border-violet-400/35 dark:bg-violet-500/[0.05] dark:hover:bg-violet-500/12";
+                const titleClass =
+                  idx === 0
+                    ? "text-cyan-700 dark:text-cyan-300"
+                    : idx === 1
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-violet-700 dark:text-violet-300";
+                return (
+                  <Button
+                    key={starterSet.id}
+                    variant="outline"
+                    disabled={!hydrated}
+                    className={`h-auto min-h-10 flex-col items-start px-3.5 py-2.5 text-left transition ${rimClass}`}
+                    onClick={() => addHomeStarterSet(starterSet.id)}
+                  >
+                    <span className={`font-semibold ${titleClass}`}>
+                      {starterSet.label}
+                    </span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {starterSet.description}
+                    </span>
+                  </Button>
+                );
+              })}
             </div>
           ) : null}
         </div>
@@ -1481,19 +1709,43 @@ export function ApplianceLoadBuilder({
             <span className="text-xs font-semibold text-muted-foreground">
               กดเพิ่มทีละชิ้น:
             </span>
-            {quickAddChips.map((chip) => (
-              <button
-                key={chip.presetName}
-                type="button"
-                disabled={!hydrated}
-                onClick={() => addPreset(chip.presetName)}
-                className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-background px-3 text-xs font-medium text-foreground transition hover:border-[#F17837] hover:bg-[#F17837]/10 hover:text-primary disabled:opacity-50"
-              >
-                <Plus className="h-3 w-3 text-[#F17837]" />
-                {chip.label}
-              </button>
-            ))}
+            {quickAddChips.map((chip) => {
+              const count = chipCountMap.get(chip.presetName) ?? 0;
+              return (
+                <button
+                  key={chip.presetName}
+                  type="button"
+                  disabled={!hydrated}
+                  onClick={() => addPreset(chip.presetName)}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition disabled:opacity-50 ${
+                    count > 0
+                      ? "border-emerald-500/55 bg-emerald-500/12 text-foreground hover:bg-emerald-500/20 dark:border-emerald-400/55 dark:bg-emerald-400/12"
+                      : "border-border bg-background text-foreground hover:border-cyan-400/70 hover:bg-cyan-500/10 hover:text-cyan-700 dark:border-white/15 dark:bg-[#111c28] dark:hover:text-cyan-300"
+                  }`}
+                >
+                  <Plus
+                    className={`h-3 w-3 ${count > 0 ? "text-emerald-500 dark:text-emerald-400" : "text-cyan-500 dark:text-cyan-400"}`}
+                  />
+                  <span>{chip.label}</span>
+                  {count > 0 ? (
+                    <span className="rounded-full bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-slate-950">
+                      ×{count}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
+
+          {addFeedback ? (
+            <div
+              role="status"
+              className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+            >
+              <Check className="h-3.5 w-3.5 shrink-0" />
+              <span>{addFeedback}</span>
+            </div>
+          ) : null}
 
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <label className="grid flex-1 gap-1 text-xs font-medium">
@@ -1528,20 +1780,198 @@ export function ApplianceLoadBuilder({
         </div>
       </section>
 
+      <section className="grid gap-3">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-400 to-indigo-500 text-sm font-bold text-white shadow-[0_0_16px_rgba(139,92,246,0.4)]">
+            2
+          </span>
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">
+              2. ตั้งภาพรวมพฤติกรรมและค่าไฟปกติ (ไม่บังคับ)
+            </h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              ตั้งภาพรวมตรงนี้ก่อน แล้วค่อยปรับละเอียดทีละเครื่องด้านล่าง — จะได้ไม่ทับเวลาที่แก้ไว้
+            </p>
+          </div>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-2xl border border-violet-500/35 bg-violet-500/[0.03] p-4 shadow-panel md:p-5 dark:border-violet-400/35 dark:bg-gradient-to-br dark:from-[#1b162d]/90 dark:via-[#121825]/95 dark:to-[#0d141f] dark:shadow-[0_16px_38px_rgba(0,0,0,0.4)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-violet-600 dark:text-violet-300">
+                  <Clock3 className="h-3.5 w-3.5" />
+                </span>
+                <p className="text-sm font-semibold">
+                  พฤติกรรมการอยู่บ้าน (1 คลิก — ปรับเวลาใช้งานทั้งชุด)
+                </p>
+              </div>
+              {behaviorUndoSnapshot ? (
+                <button
+                  type="button"
+                  onClick={undoBehaviorPreset}
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:border-violet-400/60 hover:text-violet-500 dark:border-white/15 dark:bg-[#111c28]"
+                >
+                  <Undo2 className="h-3 w-3" />
+                  ย้อนกลับเวลาเดิม
+                </button>
+              ) : null}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              เลือกให้ตรงชีวิตประจำวัน (วันเสาร์–อาทิตย์เป็น Off-Peak ทั้งวัน มีผลต่อความคุ้มค่า TOU)
+            </p>
+            <div className="mt-3 grid gap-2 sm:grid-cols-3">
+              {behaviorPresets.map((preset, idx) => {
+                const selected = activeBehaviorPreset === preset.id;
+                const selectedClass =
+                  idx === 0
+                    ? "border-emerald-400 bg-emerald-500/12 ring-1 ring-emerald-400/40 dark:shadow-[0_0_16px_rgba(52,211,153,0.16)]"
+                    : idx === 1
+                      ? "border-cyan-400 bg-cyan-500/12 ring-1 ring-cyan-400/40 dark:shadow-[0_0_16px_rgba(34,211,238,0.16)]"
+                      : "border-amber-400 bg-amber-500/12 ring-1 ring-amber-400/40 dark:shadow-[0_0_16px_rgba(251,191,36,0.16)]";
+                const hoverClass =
+                  idx === 0
+                    ? "hover:border-emerald-400/55"
+                    : idx === 1
+                      ? "hover:border-cyan-400/55"
+                      : "hover:border-amber-400/55";
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={!hydrated}
+                    onClick={() => applyBehaviorPreset(preset.id)}
+                    className={`flex flex-col items-start rounded-xl border p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${
+                      selected
+                        ? selectedClass
+                        : `border-border bg-background/70 dark:border-white/10 dark:bg-[#0e1724]/80 ${hoverClass}`
+                    }`}
+                  >
+                    <span className="text-xs font-semibold text-foreground">
+                      {preset.label}
+                    </span>
+                    <span className="mt-1 text-[11px] leading-4 text-muted-foreground">
+                      {preset.detail}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.03] p-4 shadow-panel md:p-5 dark:border-emerald-400/35 dark:bg-gradient-to-br dark:from-[#0e231d]/90 dark:via-[#101c22]/95 dark:to-[#0d141f] dark:shadow-[0_16px_38px_rgba(0,0,0,0.4)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-300">
+                  <ReceiptText className="h-3.5 w-3.5" />
+                </span>
+                <label
+                  htmlFor="estimated-monthly-bill"
+                  className="text-sm font-semibold"
+                >
+                  ปกติจ่ายค่าไฟประมาณเดือนละกี่บาท? (ไม่บังคับ)
+                </label>
+              </div>
+              {estimatedMonthlyBillThb ? (
+                <button
+                  type="button"
+                  onClick={() => setEstimatedMonthlyBillThb("")}
+                  className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  ล้าง
+                </button>
+              ) : null}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              ใส่ตัวเลขเดียวเพื่อเช็กว่าโหลดที่กรอกใกล้เคียงค่าไฟจริงไหม (ไม่ต้องกรอกตารางบิล)
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-3">
+              <div className="relative w-36">
+                <input
+                  id="estimated-monthly-bill"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={100}
+                  placeholder="เช่น 2500"
+                  value={estimatedMonthlyBillThb}
+                  onChange={(event) =>
+                    setEstimatedMonthlyBillThb(event.target.value)
+                  }
+                  className="h-9 w-full rounded-lg border border-input bg-background px-3 pr-10 text-sm font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                  บาท
+                </span>
+              </div>
+              <input
+                aria-label="สไลเดอร์ค่าไฟต่อเดือนโดยประมาณ"
+                type="range"
+                min={0}
+                max={12000}
+                step={100}
+                value={
+                  Number.isFinite(Number(estimatedMonthlyBillThb))
+                    ? Math.min(12000, Math.max(0, Number(estimatedMonthlyBillThb)))
+                    : 0
+                }
+                onChange={(event) => {
+                  const v = Number(event.target.value);
+                  setEstimatedMonthlyBillThb(v > 0 ? String(v) : "");
+                }}
+                className="h-2 min-w-[140px] flex-1 accent-emerald-400"
+              />
+            </div>
+            {quickBillCalibration ? (
+              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-muted-foreground">
+                    จากเครื่องใช้ไฟฟ้า ~
+                    <strong className="text-foreground">
+                      ฿
+                      {quickBillCalibration.estimatedFromAppliancesThb.toLocaleString(
+                        "th-TH",
+                      )}
+                      /ด.
+                    </strong>{" "}
+                    · ใกล้เคียง{" "}
+                    <strong className="text-emerald-600 dark:text-emerald-300">
+                      {quickBillCalibration.matchPercent}%
+                    </strong>
+                  </span>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={autoScaleToBill}
+                    onChange={(event) => setAutoScaleToBill(event.target.checked)}
+                    className="h-3.5 w-3.5 accent-emerald-400"
+                  />
+                  <span>
+                    ปรับสเกลโหลดให้ตรงค่าไฟจริงอัตโนมัติ (×
+                    {quickBillCalibration.scaleFactor.toFixed(2)})
+                  </span>
+                </label>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
       <ApplianceHouse3DPreview
         appliances={appliances}
         onUpdateAppliance={update}
         onUpdateApplianceTime={updateAllSchedulesTime}
-        onRemoveAppliance={(index) => {
-          const next = appliances.filter((_, itemIndex) => itemIndex !== index);
-          setAppliances(next);
-          setExpandedScheduleIndex((current) => {
-            if (current === index) return null;
-            if (current !== null && current > index) return current - 1;
-            return current;
-          });
-          setMode(next.length ? "user" : "empty");
-        }}
+        onRemoveAppliance={removeApplianceAt}
+        starterSets={homeStarterSets.map(({ id, label, description }) => ({
+          id,
+          label,
+          description,
+        }))}
+        onSelectStarterSet={addHomeStarterSet}
+        onJumpToCard={(index) =>
+          setExpandedCardIndices((prev) => ({ ...prev, [index]: true }))
+        }
       />
 
       <section
@@ -1558,20 +1988,31 @@ export function ApplianceLoadBuilder({
             </span>
           </div>
           {appliances.length > 0 ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-              onClick={clearAll}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              ล้างรายการทั้งหมด
-            </Button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5 text-xs"
+                onClick={hasAnyExpandedCard ? collapseAllCards : expandAllCards}
+              >
+                {hasAnyExpandedCard ? "ย่อทั้งหมด" : "ขยายทั้งหมด"}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                onClick={clearAll}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                ล้างทั้งหมด
+              </Button>
+            </div>
           ) : null}
         </div>
         <p className="mt-1 text-sm text-muted-foreground">
-          แก้กำลังไฟ จำนวน และช่วงเวลาใช้งานให้ตรงกับสถานที่จริง
+          ปรับจำนวนและเวลาใช้งานได้ทันที หรือกด “ปรับละเอียด” เพื่อแก้กำลังไฟ, BTU/SEER และตารางแยก 7 วัน
         </p>
 
         {appliances.length === 0 ? (
@@ -1583,7 +2024,7 @@ export function ApplianceLoadBuilder({
             </p>
           </div>
         ) : (
-          <div className="mt-5 grid min-w-0 grid-cols-1 gap-4">
+          <div className="mt-4 grid min-w-0 grid-cols-1 gap-3">
             {appliances.map((item, index) => {
               const nameError = !item.name.trim()
                 ? "กรุณาระบุชื่อเครื่องใช้ไฟฟ้า"
@@ -1599,6 +2040,10 @@ export function ApplianceLoadBuilder({
               const hasScheduledDay = (
                 item.schedules?.length ? item.schedules : [item.schedule]
               ).some((schedule) => schedule.daysOfWeek.length > 0);
+              const hasError = Boolean(
+                nameError || powerError || quantityError || !hasScheduledDay,
+              );
+              const isExpanded = Boolean(expandedCardIndices[index] || hasError);
               const formulaLocked = isFormulaLocked(item);
               const itemStat = perApplianceStats[index];
 
@@ -1606,31 +2051,19 @@ export function ApplianceLoadBuilder({
                 <div
                   key={`${index}-${item.category}`}
                   id={`appliance-card-${index}`}
-                  className="min-w-0 scroll-mt-24 rounded-lg border border-border p-4"
+                  className={`min-w-0 scroll-mt-24 rounded-xl border p-3.5 transition-colors md:p-4 ${
+                    isExpanded
+                      ? "border-cyan-500/45 bg-cyan-500/[0.03] dark:border-cyan-400/45 dark:bg-[#132030]"
+                      : "border-border bg-card/70 dark:border-cyan-400/18 dark:bg-[#111b28]/90"
+                  }`}
                 >
-                  {formulaLocked ? (
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/25 bg-primary/5 px-3 py-1.5 text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-primary">
-                        <Lock className="h-3.5 w-3.5" />
-                        คำนวณวัตต์อัตโนมัติจากสเปกด้านล่าง
-                      </span>
-                      <button
-                        className="inline-flex items-center gap-1 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                        onClick={() =>
-                          update(index, {
-                            calculationMethod: "basic",
-                            powerSource: "manual",
-                          })
-                        }
-                        type="button"
-                      >
-                        <Unlock className="h-3 w-3" />
-                        กรอกวัตต์เอง
-                      </button>
-                    </div>
-                  ) : null}
-                  <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/50 pb-2.5">
-                    <div className="flex min-w-0 items-center gap-2">
+                  {/* Compact top bar: Name + Cost badge + Inline Qty + Details toggle + Delete */}
+                  <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${categoryAccentDot(item.category)}`}
+                      />
                       <span className="truncate text-sm font-semibold text-foreground">
                         {index + 1}. {item.name.trim() || "เครื่องใช้ไฟฟ้าใหม่"}
                       </span>
@@ -1639,93 +2072,265 @@ export function ApplianceLoadBuilder({
                           {item.category}
                         </span>
                       ) : null}
+                      {itemStat && itemStat.dailyKwh > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                          ~฿{itemStat.estimatedMonthlyThb.toLocaleString("th-TH")}/ด.
+                          <span className="font-normal opacity-85">
+                            · {formatNumber(itemStat.monthlyKwh)} หน่วย ({formatNumber(itemStat.sharePercent)}%)
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">
+                          ระบุเวลาใช้งานเพื่อดูค่าไฟต่อเดือน
+                        </span>
+                      )}
                     </div>
-                    <Button
-                      aria-label={`ลบ ${item.name}`}
-                      className="h-8 shrink-0 gap-1.5 px-2.5 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        const next = appliances.filter(
-                          (_, itemIndex) => itemIndex !== index,
-                        );
-                        setAppliances(next);
-                        setExpandedScheduleIndex((current) => {
-                          if (current === index) return null;
-                          if (current !== null && current > index)
-                            return current - 1;
-                          return current;
-                        });
-                        setMode(next.length ? "user" : "empty");
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      ลบ
-                    </Button>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div
+                        className="inline-flex h-8 items-center rounded-lg border border-border bg-background px-1"
+                        aria-label={`จำนวน ${item.name}`}
+                      >
+                        <button
+                          type="button"
+                          aria-label={`ลดจำนวน ${item.name}`}
+                          disabled={item.quantity <= 1}
+                          onClick={() =>
+                            update(index, {
+                              quantity: Math.max(1, item.quantity - 1),
+                            })
+                          }
+                          className="rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-40"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="min-w-[2.2rem] text-center text-xs font-semibold tabular-nums text-foreground">
+                          {item.quantity} เครื่อง
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`เพิ่มจำนวน ${item.name}`}
+                          onClick={() =>
+                            update(index, { quantity: item.quantity + 1 })
+                          }
+                          className="rounded-md p-1 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <Button
+                        aria-expanded={isExpanded}
+                        className="h-8 gap-1 px-2.5 text-xs"
+                        variant={isExpanded ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => toggleCardExpanded(index)}
+                      >
+                        {isExpanded ? (
+                          <>
+                            ซ่อนละเอียด
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          </>
+                        ) : (
+                          <>
+                            ปรับละเอียด
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          </>
+                        )}
+                      </Button>
+
+                      <Button
+                        aria-label={`ลบ ${item.name}`}
+                        className="h-8 w-8 shrink-0 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => removeApplianceAt(index)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_0.75fr_0.9fr]">
-                    <TextField
-                      label="ชื่อเครื่องใช้ไฟฟ้า"
-                      value={item.name}
-                      placeholder="เช่น พัดลม, แอร์ห้องนอน"
-                      error={nameError}
-                      onChange={(name) => update(index, { name })}
-                    />
-                    <NumberField
-                      label="กำลังไฟ (W)"
-                      value={powerW}
-                      min={1}
-                      step={1}
-                      disabled={formulaLocked}
-                      placeholder="เช่น 800"
-                      helperText={
-                        formulaLocked
-                          ? "ค่าเฉลี่ยที่คำนวณได้จากสูตรเฉพาะ"
-                          : "วัตต์ (W) เช่น 800"
-                      }
-                      error={powerError}
-                      onChange={(power) =>
-                        update(index, {
-                          power,
-                          powerUnit: "W",
-                          powerSource: "nameplate",
-                          calculationMethod: "basic",
-                        })
-                      }
-                    />
-                    <NumberField
-                      label="จำนวน (เครื่อง)"
-                      value={item.quantity}
-                      min={1}
-                      step={1}
-                      placeholder="เช่น 1"
-                      helperText="เครื่อง เช่น 1"
-                      error={quantityError}
-                      onChange={(quantity) =>
-                        update(index, {
-                          quantity: Math.max(1, Math.round(quantity)),
-                        })
-                      }
-                    />
-                    <NumberField
-                      label="จังหวะทำงานจริง (0–1)"
-                      value={item.dutyCycle}
-                      min={0.05}
-                      step={0.05}
-                      disabled={formulaLocked}
-                      placeholder="เช่น 0.7"
-                      helperText={
-                        formulaLocked
-                          ? "คำนวณจากสเปกอัตโนมัติ"
-                          : "เช่น 0.7 = ทำงานจริง 70% ของเวลาที่เปิด"
-                      }
-                      onChange={(dutyCycle) =>
-                        update(index, {
-                          dutyCycle: Math.min(1, Math.max(0.05, dutyCycle || 0.05)),
-                        })
-                      }
-                    />
+
+                  {/* Compact Schedule & 1-click Thai Time Presets row */}
+                  <div className="mt-3 flex flex-col gap-2.5 rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {hasScheduledDay ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                          <Clock3 className="h-3.5 w-3.5 text-primary" />
+                          {scheduleSummary(item)}
+                        </span>
+                      ) : (
+                        <span
+                          className="text-xs font-medium text-destructive"
+                          role="alert"
+                        >
+                          ยังไม่ได้เลือกวันใช้งาน (ต้องเลือกอย่างน้อย 1 วัน)
+                        </span>
+                      )}
+                      <div className="flex flex-wrap items-center gap-1">
+                        {thaiTimePresets.map((tp) => {
+                          const isCurrent =
+                            item.schedule.startTime === tp.startTime &&
+                            item.schedule.endTime === tp.endTime;
+                          return (
+                            <button
+                              key={tp.label}
+                              type="button"
+                              onClick={() =>
+                                updateAllSchedulesTime(index, {
+                                  startTime: tp.startTime,
+                                  endTime: tp.endTime,
+                                })
+                              }
+                              className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${
+                                isCurrent
+                                  ? "border-cyan-500/60 bg-cyan-500/15 text-cyan-700 dark:border-cyan-400/60 dark:text-cyan-300"
+                                  : "border-border bg-background text-muted-foreground hover:border-cyan-400/50 hover:text-foreground dark:border-white/10 dark:bg-[#0d1622]"
+                              }`}
+                            >
+                              {tp.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {!isExpanded ? (
+                      <div className="flex flex-wrap items-end gap-2">
+                        <div className="w-[118px]">
+                          <TimeField
+                            label="เวลาเปิด"
+                            value={item.schedule.startTime}
+                            onChange={(startTime) =>
+                              updateAllSchedulesTime(index, { startTime })
+                            }
+                          />
+                        </div>
+                        <div className="w-[118px]">
+                          <TimeField
+                            label="เวลาปิด"
+                            value={item.schedule.endTime}
+                            onChange={(endTime) =>
+                              updateAllSchedulesTime(index, { endTime })
+                            }
+                          />
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
+
+                  {/* Expanded Details Drawer: Specs, BTU/SEER, Duty Cycle, 7-day grid */}
+                  {isExpanded ? (
+                    <div className="mt-3.5 border-t border-border/60 pt-3.5">
+                      {formulaLocked ? (
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/25 bg-primary/5 px-3 py-1.5 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-medium text-primary">
+                            <Lock className="h-3.5 w-3.5" />
+                            คำนวณวัตต์อัตโนมัติจากสเปกด้านล่าง
+                          </span>
+                          <button
+                            className="inline-flex items-center gap-1 font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                            onClick={() =>
+                              update(index, {
+                                calculationMethod: "basic",
+                                powerSource: "manual",
+                              })
+                            }
+                            type="button"
+                          >
+                            <Unlock className="h-3 w-3" />
+                            กรอกวัตต์เอง
+                          </button>
+                        </div>
+                      ) : null}
+                      <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_0.75fr_1.1fr]">
+                        <TextField
+                          label="ชื่อเครื่องใช้ไฟฟ้า"
+                          value={item.name}
+                          placeholder="เช่น พัดลม, แอร์ห้องนอน"
+                          error={nameError}
+                          onChange={(name) => update(index, { name })}
+                        />
+                        <NumberField
+                          label="กำลังไฟ (W)"
+                          value={powerW}
+                          min={1}
+                          step={1}
+                          disabled={formulaLocked}
+                          placeholder="เช่น 800"
+                          helperText={
+                            formulaLocked
+                              ? "ค่าเฉลี่ยที่คำนวณได้จากสูตรเฉพาะ"
+                              : "วัตต์ (W) เช่น 800"
+                          }
+                          error={powerError}
+                          onChange={(power) =>
+                            update(index, {
+                              power,
+                              powerUnit: "W",
+                              powerSource: "nameplate",
+                              calculationMethod: "basic",
+                            })
+                          }
+                        />
+                        <NumberField
+                          label="จำนวน (เครื่อง)"
+                          value={item.quantity}
+                          min={1}
+                          step={1}
+                          placeholder="เช่น 1"
+                          helperText="เครื่อง เช่น 1"
+                          error={quantityError}
+                          onChange={(quantity) =>
+                            update(index, {
+                              quantity: Math.max(1, Math.round(quantity)),
+                            })
+                          }
+                        />
+                        <div className="grid gap-1">
+                          <NumberField
+                            label="จังหวะทำงานจริง (0–1)"
+                            value={item.dutyCycle}
+                            min={0.05}
+                            step={0.05}
+                            disabled={formulaLocked}
+                            placeholder="เช่น 0.7"
+                            helperText={
+                              formulaLocked
+                                ? "คำนวณจากสเปกอัตโนมัติ"
+                                : "เช่น 0.7 = ทำงานจริง 70% ของเวลาที่เปิด"
+                            }
+                            onChange={(dutyCycle) =>
+                              update(index, {
+                                dutyCycle: Math.min(
+                                  1,
+                                  Math.max(0.05, dutyCycle || 0.05),
+                                ),
+                              })
+                            }
+                          />
+                          {!formulaLocked ? (
+                            <div className="flex flex-wrap gap-1">
+                              {dutyCyclePresets.map((dp) => (
+                                <button
+                                  key={dp.value}
+                                  type="button"
+                                  onClick={() =>
+                                    update(index, { dutyCycle: dp.value })
+                                  }
+                                  className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium transition ${
+                                    Math.abs(item.dutyCycle - dp.value) < 0.01
+                                      ? "border-primary bg-primary/15 text-primary"
+                                      : "border-border bg-background text-muted-foreground hover:text-foreground"
+                                  }`}
+                                >
+                                  {dp.label}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
                   {isAirConditioner(item) ? (
                     <div className="mt-3 grid grid-cols-1 items-start gap-3 rounded-md border border-primary/20 bg-primary/5 p-3 sm:grid-cols-2 xl:grid-cols-4">
                       <AcBtuField
@@ -1963,179 +2568,99 @@ export function ApplianceLoadBuilder({
                     </div>
                   ) : null}
                   <div className="mt-4 rounded-md border border-border bg-muted/20 p-3">
-                    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <p className="text-sm font-semibold">
-                          ช่วงเวลาที่เปิดใช้งาน
+                        <p className="text-xs font-semibold text-foreground">
+                          ตารางเวลาแยกตามวัน (จ.–อา.)
                         </p>
-                        {hasScheduledDay ? (
-                          <p className="text-xs text-muted-foreground">
-                            {scheduleSummary(item)}
-                          </p>
-                        ) : (
-                          <p
-                            className="text-xs font-medium text-destructive"
-                            role="alert"
-                          >
-                            ยังไม่ได้เลือกวันใช้งาน (ต้องเลือกอย่างน้อย 1 วัน)
-                          </p>
-                        )}
+                        <p className="text-[11px] text-muted-foreground">
+                          แตะเลือกวันที่มีการเปิดใช้งาน เพื่อปรับเวลาเปิด–ปิดแยกกันได้
+                        </p>
                       </div>
-                      <div className="flex flex-wrap items-end gap-2">
-                        {expandedScheduleIndex !== index ? (
-                          <>
-                            <div className="w-[136px]">
-                              <TimeField
-                                label="เวลาเปิด"
-                                value={item.schedule.startTime}
-                                onChange={(startTime) =>
-                                  updateAllSchedulesTime(index, { startTime })
-                                }
-                              />
-                            </div>
-                            <div className="w-[136px]">
-                              <TimeField
-                                label="เวลาปิด"
-                                value={item.schedule.endTime}
-                                onChange={(endTime) =>
-                                  updateAllSchedulesTime(index, { endTime })
-                                }
-                              />
-                            </div>
-                          </>
-                        ) : null}
+                      <div className="flex flex-wrap gap-2">
                         <Button
-                          aria-expanded={expandedScheduleIndex === index}
-                          className="h-10 justify-between gap-2 px-3 text-xs sm:justify-center"
+                          className="h-8 px-3 text-xs"
+                          variant="outline"
+                          onClick={() => copyDaySchedule(index, 1, [6, 0])}
+                        >
+                          คัดลอก จ.–ศ. ไป ส.–อา.
+                        </Button>
+                        <Button
+                          className="h-8 px-3 text-xs"
                           variant="outline"
                           onClick={() =>
-                            setExpandedScheduleIndex((current) =>
-                              current === index ? null : index,
+                            copyDaySchedule(
+                              index,
+                              1,
+                              days.map((day) => day.value),
                             )
                           }
                         >
-                          {expandedScheduleIndex === index ? (
-                            <>
-                              ซ่อนเวลาใช้งานของ {item.name}
-                              <ChevronUp className="h-4 w-4" />
-                            </>
-                          ) : (
-                            <>
-                              แก้เวลาใช้งานของ {item.name}
-                              <ChevronDown className="h-4 w-4" />
-                            </>
-                          )}
+                          เปิดใช้ทุกวัน
                         </Button>
                       </div>
                     </div>
-                    {expandedScheduleIndex === index ? (
-                      <>
-                        <p className="mt-3 text-xs text-muted-foreground">
-                          แตะเลือกวันที่มีการเปิดใช้งาน เพื่อปรับเวลาเปิด–ปิด
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-2 sm:justify-end">
-                          <Button
-                            className="h-8 px-3 text-xs"
-                            variant="outline"
-                            onClick={() => copyDaySchedule(index, 1, [6, 0])}
+                    <div className="mt-3 grid gap-2.5 lg:grid-cols-2 2xl:grid-cols-3">
+                      {days.map((day) => {
+                        const schedule = scheduleForDay(item, day.value);
+                        const active = Boolean(schedule);
+                        return (
+                          <div
+                            key={day.value}
+                            className={`grid grid-cols-[auto_1fr_1fr] items-end gap-2 rounded-md border p-2 transition-colors ${active ? day.activeCardClass : "border-border bg-muted/40"}`}
                           >
-                            คัดลอก จ.–ศ. ไป ส.–อา.
-                          </Button>
-                          <Button
-                            className="h-8 px-3 text-xs"
-                            variant="outline"
-                            onClick={() =>
-                              copyDaySchedule(
-                                index,
-                                1,
-                                days.map((day) => day.value),
-                              )
-                            }
-                          >
-                            เปิดใช้ทุกวัน
-                          </Button>
-                        </div>
-                        <div className="mt-3 grid gap-2.5 lg:grid-cols-2 2xl:grid-cols-3">
-                          {days.map((day) => {
-                            const schedule = scheduleForDay(item, day.value);
-                            const active = Boolean(schedule);
-                            return (
-                              <div
-                                key={day.value}
-                                className={`grid grid-cols-[auto_1fr_1fr] items-end gap-2 rounded-md border p-2 transition-colors ${active ? day.activeCardClass : "border-border bg-muted/40"}`}
-                              >
-                                <button
-                                  aria-label={`${day.label}: ${active ? "กำลังใช้งาน กดเพื่อปิด" : "ปิดอยู่ กดเพื่อเปิดใช้งาน"}`}
-                                  aria-pressed={active}
-                                  className={`flex h-10 min-w-12 flex-col items-center justify-center rounded-md px-2 text-xs font-semibold transition-colors ${active ? day.activeButtonClass : "border border-border bg-background text-muted-foreground hover:bg-muted"}`}
-                                  onClick={() =>
-                                    updateDaySchedule(
-                                      index,
-                                      day.value,
-                                      active ? null : {},
-                                    )
-                                  }
-                                  type="button"
-                                >
-                                  <span>{day.label}</span>
-                                  <span className="text-[10px] font-normal">
-                                    {active ? "เปิดใช้" : "ปิดอยู่"}
-                                  </span>
-                                </button>
-                                <TimeField
-                                  label="เวลาเปิด"
-                                  value={
-                                    schedule?.startTime ??
-                                    item.schedule.startTime
-                                  }
-                                  disabled={!active}
-                                  onChange={(startTime) =>
-                                    updateDaySchedule(index, day.value, {
-                                      startTime,
-                                    })
-                                  }
-                                />
-                                <TimeField
-                                  label="เวลาปิด"
-                                  value={
-                                    schedule?.endTime ?? item.schedule.endTime
-                                  }
-                                  disabled={!active}
-                                  onChange={(endTime) =>
-                                    updateDaySchedule(index, day.value, {
-                                      endTime,
-                                    })
-                                  }
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                        <p className="mt-3 text-xs text-muted-foreground">
-                          หากเวลาปิดน้อยกว่าเวลาเปิด
-                          ระบบจะคำนวณว่าเปิดต่อเนื่องข้ามเที่ยงคืน เช่น
-                          18:00–06:00
-                        </p>
-                      </>
-                    ) : null}
+                            <button
+                              aria-label={`${day.label}: ${active ? "กำลังใช้งาน กดเพื่อปิด" : "ปิดอยู่ กดเพื่อเปิดใช้งาน"}`}
+                              aria-pressed={active}
+                              className={`flex h-10 min-w-12 flex-col items-center justify-center rounded-md px-2 text-xs font-semibold transition-colors ${active ? day.activeButtonClass : "border border-border bg-background text-muted-foreground hover:bg-muted"}`}
+                              onClick={() =>
+                                updateDaySchedule(
+                                  index,
+                                  day.value,
+                                  active ? null : {},
+                                )
+                              }
+                              type="button"
+                            >
+                              <span>{day.label}</span>
+                              <span className="text-[10px] font-normal">
+                                {active ? "เปิดใช้" : "ปิดอยู่"}
+                              </span>
+                            </button>
+                            <TimeField
+                              label="เวลาเปิด"
+                              value={
+                                schedule?.startTime ?? item.schedule.startTime
+                              }
+                              disabled={!active}
+                              onChange={(startTime) =>
+                                updateDaySchedule(index, day.value, {
+                                  startTime,
+                                })
+                              }
+                            />
+                            <TimeField
+                              label="เวลาปิด"
+                              value={schedule?.endTime ?? item.schedule.endTime}
+                              disabled={!active}
+                              onChange={(endTime) =>
+                                updateDaySchedule(index, day.value, {
+                                  endTime,
+                                })
+                              }
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-3 text-xs text-muted-foreground">
+                      หากเวลาปิดน้อยกว่าเวลาเปิด
+                      ระบบจะคำนวณว่าเปิดต่อเนื่องข้ามเที่ยงคืน เช่น
+                      18:00–06:00 น.
+                    </p>
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                    {itemStat && itemStat.dailyKwh > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-700 dark:text-emerald-300">
-                        <Zap className="h-3.5 w-3.5" />
-                        {formatNumber(itemStat.dailyKwh)} kWh/วัน ·{" "}
-                        {formatNumber(itemStat.monthlyKwh)} kWh/เดือน (
-                        {formatNumber(itemStat.sharePercent)}% ของทั้งบ้าน)
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">
-                        ระบุเวลาใช้งานเพื่อดูสัดส่วนหน่วยไฟต่อวัน
-                      </span>
-                    )}
-                    <span className="text-muted-foreground">
-                      จังหวะทำงานจริง {Math.round(item.dutyCycle * 100)}%
-                    </span>
-                  </div>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
@@ -2143,378 +2668,30 @@ export function ApplianceLoadBuilder({
         )}
       </section>
 
-      <section className="grid gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">
-            2. ปรับพฤติกรรมและเทียบค่าไฟจริง (ไม่บังคับ)
-          </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            ปรับเวลาใช้งานทั้งชุดได้ในคลิกเดียว หรือใส่ค่าไฟรายเดือนเพื่อเช็กความใกล้เคียง
-          </p>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-panel md:p-5 dark:border-white/[0.08]">
-            <div className="flex items-center gap-2">
-              <Clock3 className="h-4 w-4 text-primary" />
-              <p className="text-sm font-semibold">
-                พฤติกรรมการอยู่บ้าน (1 คลิก — ปรับเวลาใช้งานทั้งชุด)
-              </p>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              เลือกให้ตรงชีวิตประจำวัน (วันเสาร์–อาทิตย์เป็น Off-Peak ทั้งวัน มีผลต่อความคุ้มค่า TOU)
-            </p>
-            <div className="mt-3 grid gap-2 sm:grid-cols-3">
-              {behaviorPresets.map((preset) => {
-                const selected = activeBehaviorPreset === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={selected}
-                    disabled={!hydrated}
-                    onClick={() => applyBehaviorPreset(preset.id)}
-                    className={`flex flex-col items-start rounded-xl border p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 ${
-                      selected
-                        ? "border-[#F17837] bg-[#F17837]/10 ring-1 ring-[#F17837]/30"
-                        : "border-border bg-background/70 hover:border-primary/50"
-                    }`}
-                  >
-                    <span className="text-xs font-semibold text-foreground">
-                      {preset.label}
-                    </span>
-                    <span className="mt-1 text-[11px] leading-4 text-muted-foreground">
-                      {preset.detail}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card/80 p-4 shadow-panel md:p-5 dark:border-white/[0.08]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ReceiptText className="h-4 w-4 text-primary" />
-                <label
-                  htmlFor="estimated-monthly-bill"
-                  className="text-sm font-semibold"
-                >
-                  ปกติจ่ายค่าไฟประมาณเดือนละกี่บาท? (ไม่บังคับ)
-                </label>
-              </div>
-              {estimatedMonthlyBillThb ? (
-                <button
-                  type="button"
-                  onClick={() => setEstimatedMonthlyBillThb("")}
-                  className="text-xs font-medium text-muted-foreground hover:text-foreground"
-                >
-                  ล้าง
-                </button>
-              ) : null}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              ใส่ตัวเลขเดียวเพื่อเช็กว่าโหลดที่กรอกใกล้เคียงค่าไฟจริงไหม (ไม่ต้องกรอกตารางบิล)
-            </p>
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <div className="relative w-36">
-                <input
-                  id="estimated-monthly-bill"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={100}
-                  placeholder="เช่น 2500"
-                  value={estimatedMonthlyBillThb}
-                  onChange={(event) =>
-                    setEstimatedMonthlyBillThb(event.target.value)
-                  }
-                  className="h-9 w-full rounded-lg border border-input bg-background px-3 pr-10 text-sm font-medium tabular-nums focus:outline-none focus:ring-2 focus:ring-ring"
-                />
-                <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                  บาท
-                </span>
-              </div>
-              <input
-                aria-label="สไลเดอร์ค่าไฟต่อเดือนโดยประมาณ"
-                type="range"
-                min={0}
-                max={12000}
-                step={100}
-                value={
-                  Number.isFinite(Number(estimatedMonthlyBillThb))
-                    ? Math.min(12000, Math.max(0, Number(estimatedMonthlyBillThb)))
-                    : 0
-                }
-                onChange={(event) => {
-                  const v = Number(event.target.value);
-                  setEstimatedMonthlyBillThb(v > 0 ? String(v) : "");
-                }}
-                className="h-2 min-w-[140px] flex-1 accent-[#F17837]"
-              />
-            </div>
-            {quickBillCalibration ? (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl border border-border/80 bg-muted/40 p-2.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-muted-foreground">
-                    จากเครื่องใช้ไฟฟ้า ~
-                    <strong className="text-foreground">
-                      ฿
-                      {quickBillCalibration.estimatedFromAppliancesThb.toLocaleString(
-                        "th-TH",
-                      )}
-                      /ด.
-                    </strong>{" "}
-                    · ใกล้เคียง{" "}
-                    <strong className="text-primary">
-                      {quickBillCalibration.matchPercent}%
-                    </strong>
-                  </span>
-                </div>
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-foreground">
-                  <input
-                    type="checkbox"
-                    checked={autoScaleToBill}
-                    onChange={(event) => setAutoScaleToBill(event.target.checked)}
-                    className="h-3.5 w-3.5 accent-[#F17837]"
-                  />
-                  <span>
-                    ปรับสเกลโหลดให้ตรงค่าไฟจริงอัตโนมัติ (×
-                    {quickBillCalibration.scaleFactor.toFixed(2)})
-                  </span>
-                </label>
-              </div>
-            ) : null}
-          </div>
-        </div>
-
-        <details className="rounded-xl border border-border bg-card/60 px-4 py-3 text-sm dark:border-white/[0.08]">
-          <summary className="cursor-pointer font-medium text-muted-foreground hover:text-foreground">
-            ตั้งค่าช่วงวันจำลองเพิ่มเติม · ค่าเริ่มต้น: เต็มเดือน ({simulationDays} วัน)
-          </summary>
-          <div className="mt-3 flex flex-col gap-3 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">
-              ตั้งเวลาแค่ 1 สัปดาห์ ระบบจะขยายเป็นรูปแบบการใช้ไฟเต็มเดือน ({simulationDays} วัน) ให้โดยอัตโนมัติ
-            </p>
-            <div
-              aria-label="ช่วงวันจำลอง Load Profile"
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-background/80 p-1 text-xs"
-              role="group"
-            >
-              <CalendarRange className="ml-1.5 h-3.5 w-3.5 text-primary" />
-              <button
-                className={`rounded-md px-2.5 py-1 font-medium transition ${
-                  isFullMonthWindow
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-                onClick={() => {
-                  setStartDate("2026-07-01");
-                  setEndDate("2026-07-31");
-                }}
-                type="button"
-              >
-                เต็มเดือน (31 วัน · แนะนำ)
-              </button>
-              <button
-                className={`rounded-md px-2.5 py-1 font-medium transition ${
-                  !isFullMonthWindow
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-                onClick={() => {
-                  setStartDate("2026-07-01");
-                  setEndDate("2026-07-07");
-                }}
-                type="button"
-              >
-                รายสัปดาห์ (7 วัน)
-              </button>
-            </div>
-          </div>
-        </details>
-      </section>
-
-      <section className="energy-panel-load rounded-2xl border p-4 shadow-panel md:p-6">
-        <h2 className="text-lg font-semibold">
-          3. ตรวจสอบโหลดและกราฟการใช้ไฟ 24 ชั่วโมง
-        </h2>
-        <p className="mt-1 text-sm font-medium text-muted-foreground">
-          สรุปการใช้พลังงานจากรายการเครื่องใช้ไฟฟ้าที่เลือก
-        </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Metric
-            icon={<Gauge className="h-5 w-5" />}
-            label="ไฟพีคสูงสุด (kW)"
-            value={hasAppliances ? `${formatNumber(displayedPeakKw)} kW` : "—"}
-          />
-          <Metric
-            icon={<Zap className="h-5 w-5" />}
-            label="ใช้ไฟเฉลี่ยต่อวัน"
-            value={
-              hasAppliances ? `${formatNumber(displayedDailyKwh)} kWh/วัน` : "—"
-            }
-          />
-          <Metric
-            icon={<ReceiptText className="h-5 w-5" />}
-            label="ใช้ไฟรวมต่อเดือน (หน่วย)"
-            value={
-              hasAppliances
-                ? `${formatNumber(displayedMonthlyKwh)} kWh/เดือน`
-                : "—"
-            }
-            detail={
-              activeBillScaleFactor !== 1
-                ? `ปรับสเกล ×${activeBillScaleFactor.toFixed(2)} ตามค่าไฟจริง (เดิม ${formatNumber(rawMonthlyKwh)} kWh)`
-                : undefined
-            }
-          />
-        </div>
-        {billBenchmark && hasAppliances ? (
-          <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-semibold text-foreground">
-                เทียบเป้าหมายค่าเฉลี่ยบิลจริง ({billBenchmark.monthCount} เดือน:{" "}
-                {formatNumber(billBenchmark.avgKwh)} kWh/เดือน)
-              </span>
-              <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
-                จัดได้ {formatNumber(rawMonthlyKwh)} kWh/เดือน · ใกล้เคียง{" "}
-                {formatNumber(billMatchPercent ?? 0)}%
-              </span>
-            </div>
-            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-background/80 ring-1 ring-border">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
-                style={{
-                  width: `${Math.min(100, Math.round((rawMonthlyKwh / billBenchmark.avgKwh) * 100))}%`,
-                }}
-              />
-            </div>
-            <p className="mt-1.5 text-[11px] text-muted-foreground">
-              {rawMonthlyKwh < billBenchmark.avgKwh * 0.85
-                ? `ยังขาดอยู่ราว ${formatNumber(billBenchmark.avgKwh - rawMonthlyKwh)} kWh/เดือน — ลองเพิ่มอุปกรณ์ที่เปิดประจำหรือขยายชั่วโมงแอร์`
-                : rawMonthlyKwh > billBenchmark.avgKwh * 1.15
-                  ? `สูงกว่าค่าเฉลี่ยบิลอยู่ ${formatNumber(rawMonthlyKwh - billBenchmark.avgKwh)} kWh/เดือน — ลองลดชั่วโมงใช้งานหรือ Duty Cycle`
-                  : "ปริมาณไฟรวมใกล้เคียงบิลจริงมากแล้ว พร้อมบันทึกเพื่อปรับสเกลเทียบต่อได้ทันที"}
-            </p>
-          </div>
-        ) : null}
-        {hasAppliances && displayedChartData.some((row) => row.loadKw > 0) ? (
-          <div className="mt-4 flex flex-wrap items-center gap-2 text-xs tabular-nums">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F17837]/40 bg-[#F17837]/15 px-3 py-1 font-medium text-amber-800 dark:text-[#FF9E66]">
-              <span className="h-2 w-2 rounded-full bg-[#F17837]" />
-              ช่วง On-Peak (จ.–ศ. 09:00–22:00 น.):{" "}
-              {formatNumber(peakBreakdown.onPeakPercent)}% (
-              {formatNumber(peakBreakdown.onPeakKwh)} kWh/วัน)
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#3FB5A5]/40 bg-[#3FB5A5]/15 px-3 py-1 font-medium text-emerald-700 dark:text-[#7CE5D7]">
-              <span className="h-2 w-2 rounded-full bg-[#3FB5A5]" />
-              ช่วง Off-Peak (กลางคืน + ส.–อา. ทั้งวัน):{" "}
-              {formatNumber(peakBreakdown.offPeakPercent)}% (
-              {formatNumber(peakBreakdown.offPeakKwh)} kWh/วัน)
-            </span>
-          </div>
-        ) : null}
-        <div className="mt-3 h-[320px] rounded-2xl border border-border/80 bg-gradient-to-b from-card to-muted/20 p-3 dark:border-white/[0.08] dark:bg-[#192022]">
-          {displayedChartData.some((row) => row.loadKw > 0) ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={displayedChartData}
-                margin={{ top: 14, right: 14, left: 0, bottom: 4 }}
-              >
-                <defs>
-                  <linearGradient id="offPeakFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3FB5A5" stopOpacity={0.42} />
-                    <stop offset="95%" stopColor="#3FB5A5" stopOpacity={0.04} />
-                  </linearGradient>
-                  <linearGradient id="onPeakFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F17837" stopOpacity={0.45} />
-                    <stop offset="55%" stopColor="#F17837" stopOpacity={0.18} />
-                    <stop offset="95%" stopColor="#F17837" stopOpacity={0.04} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  stroke="hsl(var(--chart-grid))"
-                  strokeDasharray="3 4"
-                  strokeOpacity={0.65}
-                  vertical={false}
-                />
-                <ReferenceArea
-                  x1="09:00"
-                  x2="22:00"
-                  fill="#F17837"
-                  fillOpacity={0.08}
-                  ifOverflow="extendDomain"
-                />
-                {displayedDailyKwh > 0 ? (
-                  <ReferenceLine
-                    y={displayedDailyKwh / 24}
-                    stroke="#97A0A3"
-                    strokeDasharray="4 4"
-                    strokeOpacity={0.85}
-                    label={{
-                      value: `เฉลี่ย ${formatNumber(displayedDailyKwh / 24)} kW`,
-                      position: "insideTopRight",
-                      fill: "#97A0A3",
-                      fontSize: 11,
-                    }}
-                  />
-                ) : null}
-                <XAxis
-                  axisLine={false}
-                  dataKey="hour"
-                  interval={2}
-                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                />
-                <YAxis
-                  axisLine={false}
-                  domain={[
-                    0,
-                    (dataMax: number) =>
-                      Math.max(0.5, Math.ceil(dataMax * 1.18 * 10) / 10),
-                  ]}
-                  tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
-                  tickLine={false}
-                  unit=" kW"
-                  width={56}
-                />
-                <Tooltip content={<HourlyLoadTooltip />} />
-                <Area
-                  connectNulls={false}
-                  dataKey="offPeakKw"
-                  fill="url(#offPeakFill)"
-                  name="Off-Peak (ค่าไฟถูก)"
-                  stroke="#3FB5A5"
-                  strokeWidth={2.5}
-                  type="monotone"
-                />
-                <Area
-                  connectNulls={false}
-                  dataKey="peakKw"
-                  fill="url(#onPeakFill)"
-                  name="On-Peak (ค่าไฟแพง)"
-                  stroke="#F17837"
-                  strokeWidth={2.5}
-                  type="monotone"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-              กราฟจะแสดงเมื่อข้อมูลเครื่องใช้ไฟฟ้าครบ
-            </div>
-          )}
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <span className="flex items-center gap-2">
-            <Clock3 className="h-4 w-4 text-primary" />
-            เส้นสีเขียว = Off-Peak (2.63 บ./หน่วย) · เส้นสีแดงส้ม = On-Peak 09:00–22:00 น. (5.79 บ./หน่วย)
-          </span>
-          <span className="text-[11px]">
-            เส้นประสีฟ้า = ค่าเฉลี่ยโหลด {formatNumber(displayedDailyKwh / 24)} kW
-          </span>
-        </div>
-      </section>
+      <HourlyLoadDashboard
+        hasAppliances={hasAppliances}
+        displayedEstimatedBillThb={displayedEstimatedBillThb}
+        displayedMonthlyKwh={displayedMonthlyKwh}
+        rawMonthlyKwh={rawMonthlyKwh}
+        displayedDailyKwh={displayedDailyKwh}
+        displayedPeakKw={displayedPeakKw}
+        activeBillScaleFactor={activeBillScaleFactor}
+        quickBillMatchPercent={quickBillCalibration?.matchPercent ?? null}
+        billBenchmark={billBenchmark}
+        billMatchPercent={billMatchPercent}
+        peakBreakdown={peakBreakdown}
+        chartData={displayedChartData}
+        simulationDays={simulationDays}
+        isFullMonthWindow={isFullMonthWindow}
+        onSelectFullMonth={() => {
+          setStartDate("2026-07-01");
+          setEndDate("2026-07-31");
+        }}
+        onSelectWeekly={() => {
+          setStartDate("2026-07-01");
+          setEndDate("2026-07-07");
+        }}
+      />
 
       {validationIssues.length ? (
         <div className="rounded-lg border border-warning bg-warning/10 p-4 text-sm">
@@ -2530,7 +2707,7 @@ export function ApplianceLoadBuilder({
         </div>
       ) : null}
 
-      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card/95 p-3 shadow-float backdrop-blur-md sm:flex-nowrap sm:p-4">
+      <div className="sticky bottom-2.5 z-10 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-border/80 bg-card/95 px-3.5 py-2.5 shadow-float backdrop-blur-md dark:border-cyan-400/25 dark:bg-[#0C1420]/92 dark:shadow-[0_12px_36px_rgba(0,0,0,0.55)] sm:flex-nowrap">
         <a
           className="hidden h-10 shrink-0 items-center justify-center gap-2 rounded-md border border-border px-4 text-sm font-medium hover:bg-muted sm:inline-flex"
           href="/"
@@ -2561,61 +2738,19 @@ export function ApplianceLoadBuilder({
               validationIssues.length > 0 ||
               saveStatus === "saving"
             }
-            onClick={() => void saveLoadProfile("tou")}
+            onClick={() => void saveLoadProfile(nextTarget ?? "tou")}
           >
             <span>
               {saveStatus === "saving"
-                ? "กำลังวิเคราะห์..."
-                : "วิเคราะห์ค่าไฟต่อ"}
+                ? "กำลังบันทึกและไปต่อ..."
+                : nextTarget
+                  ? NAV_NEXT_TARGETS[nextTarget].ctaLabel
+                  : "วิเคราะห์ค่าไฟต่อ"}
             </span>
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </div>
-    </div>
-  );
-}
-
-function HourlyLoadTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: Array<{
-    payload?: {
-      hour: string;
-      loadKw: number;
-      isOnPeak: boolean;
-      periodLabel: string;
-    };
-  }>;
-}) {
-  if (!active || !payload?.length || !payload[0]?.payload) return null;
-  const point = payload[0].payload;
-  const hourNum = Number(point.hour.slice(0, 2));
-  const nextHour = `${String((hourNum + 1) % 24).padStart(2, "0")}:00`;
-  return (
-    <div className="rounded-xl border border-slate-700/70 bg-slate-950/95 px-3.5 py-2.5 text-xs text-slate-100 shadow-xl backdrop-blur-md">
-      <div className="flex items-center justify-between gap-4">
-        <span className="font-mono font-bold text-white">
-          {point.hour}–{nextHour} น.
-        </span>
-        <span
-          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-            point.isOnPeak
-              ? "bg-rose-500/20 text-rose-300"
-              : "bg-emerald-500/20 text-emerald-300"
-          }`}
-        >
-          {point.periodLabel}
-        </span>
-      </div>
-      <p className="mt-1.5 font-mono text-sm font-bold text-cyan-300">
-        {formatNumber(point.loadKw)} kW
-      </p>
-      <p className="mt-0.5 text-[11px] text-slate-300">
-        อัตรา TOU ประมาณ {point.isOnPeak ? "5.79" : "2.63"} บาท/หน่วย
-      </p>
     </div>
   );
 }
@@ -2707,13 +2842,11 @@ function TimeField({
       className={`grid min-w-0 content-start gap-1 text-xs font-medium ${disabled ? "text-muted-foreground" : ""}`}
     >
       {label}
-      <input
-        aria-label={label}
-        className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs tabular-nums disabled:cursor-not-allowed disabled:opacity-50"
-        type="time"
-        value={value}
+      <ThaiTimeSelect
+        ariaLabel={label}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
+        value={value}
       />
     </label>
   );
@@ -2857,30 +2990,25 @@ function NumberField({
     </label>
   );
 }
-function Metric({
-  icon,
-  label,
-  value,
-  detail,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  detail?: string | undefined;
-}) {
-  return (
-    <div className="rounded-xl border border-border bg-background p-4 dark:border-white/[0.08] dark:bg-[#192022]">
-      <div className="flex items-center gap-2 text-primary">
-        {icon}
-        <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      </div>
-      <p className="mt-3 text-xl font-semibold tabular-nums text-card-foreground">{value}</p>
-      {detail ? (
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{detail}</p>
-      ) : null}
-    </div>
-  );
+function categoryAccentDot(category: string): string {
+  if (category.includes("ปรับอากาศ")) {
+    return "bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.65)]";
+  }
+  if (category.includes("ตู้เย็น")) {
+    return "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.65)]";
+  }
+  if (category.includes("น้ำอุ่น") || category.includes("ครัว")) {
+    return "bg-orange-400 shadow-[0_0_8px_rgba(251,146,60,0.65)]";
+  }
+  if (category.includes("แสงสว่าง")) {
+    return "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.65)]";
+  }
+  if (category.includes("ซักผ้า") || category.includes("ปั๊ม")) {
+    return "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]";
+  }
+  return "bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.65)]";
 }
+
 function addHoursToTime(startTime: string, hoursToAdd: number): string {
   const match = /^(\d{1,2}):(\d{2})$/.exec(startTime.trim());
   const baseMinutes = match

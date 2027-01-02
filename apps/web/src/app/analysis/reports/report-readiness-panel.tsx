@@ -191,10 +191,12 @@ export function ReportReadinessPanel() {
 
   return (
     <>
-      <Card className="energy-panel-neutral shadow-panel">
+      <Card className="border-violet-500/30 bg-card shadow-panel dark:border-violet-400/30 dark:bg-gradient-to-b dark:from-[#141729] dark:to-[#0c141f]">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileWarning aria-hidden="true" className="h-5 w-5 text-primary" />
+          <CardTitle className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-violet-600 ring-1 ring-violet-400/35 dark:bg-violet-400/20 dark:text-violet-300">
+              <FileWarning aria-hidden="true" className="h-4 w-4" />
+            </span>
             สถานะรายงานปัจจุบัน
           </CardTitle>
         </CardHeader>
@@ -216,7 +218,11 @@ export function ReportReadinessPanel() {
             {checks.map((item) => (
               <div
                 key={item.label}
-                className="flex items-center justify-between gap-3 rounded-md border border-border p-3"
+                className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition ${
+                  item.done
+                    ? "border-emerald-500/35 bg-emerald-500/[0.06] dark:border-emerald-400/35 dark:bg-emerald-400/[0.08]"
+                    : "border-border/80 bg-muted/25 dark:border-cyan-400/18 dark:bg-[#0e1724]/85"
+                }`}
               >
                 <span className="text-sm font-medium">{item.label}</span>
                 <Badge variant={item.done ? "success" : "outline"}>

@@ -31,17 +31,20 @@ export default async function TariffDemoPage({
     normalResult,
     touResult,
     warnings,
-  } = getOfficialTariffDemo(params);
+  } = getOfficialTariffDemo({
+    ...params,
+    customerSegment: "residential",
+  });
   const tariffReady =
     normalResult.tariffStatus === "published" &&
     Boolean(getFtPeriod(normalResult, billDate));
 
   return (
-    <main className="min-h-screen">
-      <section className="border-b border-border bg-card/80">
+    <main className="energy-workspace-bg min-h-screen">
+      <section className="relative bg-card/75 backdrop-blur-md dark:bg-[#0e1622]/80">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-8 md:px-6 lg:py-10">
           <div className="flex flex-wrap gap-2">
-            <Badge>อัตราค่าไฟ</Badge>
+            <Badge variant="information">อัตราค่าไฟ</Badge>
             <Badge variant="outline">ข้อมูลอัตราที่ใช้คำนวณ</Badge>
             <Badge variant={tariffReady ? "success" : "warning"}>
               {tariffReady ? "ตรวจสอบแล้ว" : "ข้อมูลอัตรายังไม่พร้อม"}
@@ -57,13 +60,19 @@ export default async function TariffDemoPage({
             </p>
           </div>
         </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none h-px w-full bg-gradient-to-r from-cyan-400/50 via-emerald-400/35 to-orange-400/35"
+        />
       </section>
 
       <section className="mx-auto grid w-full max-w-7xl gap-5 px-4 py-8 md:px-6 lg:grid-cols-[360px_1fr] lg:py-10">
-        <Card>
+        <Card className="border-cyan-500/30 dark:border-cyan-400/28">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Calculator aria-hidden="true" className="h-5 w-5 text-primary" />
+            <CardTitle className="flex items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-600 ring-1 ring-cyan-400/35 dark:bg-cyan-400/15 dark:text-cyan-300">
+                <Calculator aria-hidden="true" className="h-4 w-4" />
+              </span>
               ข้อมูลสำหรับคำนวณค่าไฟ
             </CardTitle>
           </CardHeader>
@@ -72,7 +81,7 @@ export default async function TariffDemoPage({
               <label className="grid gap-2 text-sm font-medium">
                 การไฟฟ้า
                 <select
-                  className="h-10 rounded-md border border-input bg-transparent text-foreground px-3 text-sm"
+                  className="h-10 rounded-xl border border-input bg-background px-3 text-sm text-foreground dark:border-cyan-400/20 dark:bg-[#0d1623]"
                   defaultValue={authority}
                   name="authority"
                 >
@@ -80,21 +89,17 @@ export default async function TariffDemoPage({
                   <option value="MEA">MEA</option>
                 </select>
               </label>
-              <label className="grid gap-2 text-sm font-medium">
-                ประเภทผู้ใช้
-                <select
-                  className="h-10 rounded-md border border-input bg-transparent text-foreground px-3 text-sm"
-                  defaultValue={customerSegment}
-                  name="customerSegment"
-                >
-                  <option value="residential">บ้านอยู่อาศัย</option>
-                  <option value="small_business">ธุรกิจขนาดเล็ก</option>
-                </select>
-              </label>
+              <div className="grid gap-2 text-sm font-medium">
+                <span>ประเภทผู้ใช้</span>
+                <input type="hidden" name="customerSegment" value="residential" />
+                <div className="flex h-10 items-center rounded-xl border border-input bg-muted/40 px-3 text-sm text-foreground dark:border-cyan-400/15 dark:bg-[#0d1623]/70">
+                  บ้านอยู่อาศัย (ประเภทที่ 1)
+                </div>
+              </div>
               <label className="grid gap-2 text-sm font-medium">
                 วันที่บิล
                 <input
-                  className="h-10 rounded-md border border-input bg-transparent text-foreground px-3 text-sm"
+                  className="h-10 rounded-xl border border-input bg-background px-3 text-sm text-foreground dark:border-cyan-400/20 dark:bg-[#0d1623]"
                   defaultValue={billDate}
                   name="billDate"
                   type="date"
@@ -103,7 +108,7 @@ export default async function TariffDemoPage({
               <label className="grid gap-2 text-sm font-medium">
                 หน่วยไฟรายเดือน (kWh)
                 <input
-                  className="h-10 rounded-md border border-input bg-transparent text-foreground px-3 text-sm"
+                  className="h-10 rounded-xl border border-input bg-background px-3 text-sm text-foreground dark:border-cyan-400/20 dark:bg-[#0d1623]"
                   defaultValue={normalKwh}
                   inputMode="decimal"
                   min="0"
@@ -257,16 +262,33 @@ function ResultPanel({
   result: TariffCalculationResult;
   title: string;
 }) {
+  const isTou = result.mode === "tou";
   return (
-    <Card>
+    <Card
+      className={
+        isTou
+          ? "border-emerald-500/35 dark:border-emerald-400/35 dark:bg-gradient-to-b dark:from-[#0f231d]/85 dark:to-[#0c141f]"
+          : "border-cyan-500/35 dark:border-cyan-400/35 dark:bg-gradient-to-b dark:from-[#0f202e]/85 dark:to-[#0c141f]"
+      }
+    >
       <CardHeader>
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <Icon aria-hidden="true" className="h-5 w-5 text-primary" />
+          <CardTitle className="flex items-center gap-2.5">
+            <span
+              className={
+                isTou
+                  ? "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-400/35 dark:text-emerald-300"
+                  : "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-600 ring-1 ring-cyan-400/35 dark:text-cyan-300"
+              }
+            >
+              <Icon aria-hidden="true" className="h-4 w-4" />
+            </span>
             {title}
           </CardTitle>
           <div className="flex flex-wrap gap-2">
-            <Badge variant="outline">{result.mode.toUpperCase()}</Badge>
+            <Badge variant={isTou ? "success" : "information"}>
+              {result.mode.toUpperCase()}
+            </Badge>
             <Badge
               variant={
                 result.tariffStatus === "published" ? "success" : "warning"
@@ -281,17 +303,25 @@ function ResultPanel({
         <div className="mb-4 grid gap-3 sm:grid-cols-4">
           <Summary
             label="พลังงาน"
+            tone="cyan"
             value={formatKwh(result.energyKwh)}
             unit="kWh"
           />
           <Summary
             label="รวมก่อนภาษี"
+            tone="sky"
             value={formatThb(result.subtotalBeforeVat)}
             unit="บาท"
           />
-          <Summary label="VAT" value={formatThb(result.vat)} unit="บาท" />
+          <Summary
+            label="VAT"
+            tone="violet"
+            value={formatThb(result.vat)}
+            unit="บาท"
+          />
           <Summary
             label="รวมภาษีแล้ว"
+            tone={isTou ? "emerald" : "amber"}
             value={formatThb(result.grandTotal)}
             unit="บาท"
           />
@@ -302,19 +332,35 @@ function ResultPanel({
   );
 }
 
+const summaryToneStyles = {
+  cyan: "border-cyan-500/35 bg-cyan-500/[0.04] dark:border-cyan-400/40 dark:bg-gradient-to-br dark:from-[#0f222e]/90 dark:to-[#0d1520]",
+  sky: "border-sky-500/35 bg-sky-500/[0.04] dark:border-sky-400/40 dark:bg-gradient-to-br dark:from-[#102132]/90 dark:to-[#0d1520]",
+  emerald:
+    "border-emerald-500/35 bg-emerald-500/[0.04] dark:border-emerald-400/40 dark:bg-gradient-to-br dark:from-[#0f241d]/90 dark:to-[#0d1520]",
+  amber:
+    "border-amber-500/40 bg-amber-500/[0.04] dark:border-amber-400/45 dark:bg-gradient-to-br dark:from-[#261b14]/90 dark:to-[#0d1520]",
+  violet:
+    "border-violet-500/35 bg-violet-500/[0.04] dark:border-violet-400/40 dark:bg-gradient-to-br dark:from-[#1c162d]/90 dark:to-[#0d1520]",
+  rose: "border-rose-500/35 bg-rose-500/[0.04] dark:border-rose-400/40 dark:bg-gradient-to-br dark:from-[#261720]/90 dark:to-[#0d1520]",
+} as const;
+
 function Summary({
   label,
   unit,
   value,
+  tone = "cyan",
 }: {
   label: string;
   unit: string;
   value: string;
+  tone?: keyof typeof summaryToneStyles;
 }) {
   return (
-    <div className="rounded-md border border-border bg-muted/30 p-3">
+    <div className={`rounded-xl border p-3.5 ${summaryToneStyles[tone]}`}>
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
-      <p className="mt-2 text-xl font-semibold tracking-normal">{value}</p>
+      <p className="mt-2 text-xl font-semibold tracking-normal tabular-nums">
+        {value}
+      </p>
       <p className="mt-1 text-xs text-muted-foreground">{unit}</p>
     </div>
   );
@@ -390,6 +436,7 @@ function TariffSummary({
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <Summary
             label="ประเภทอัตราค่าไฟ"
+            tone="cyan"
             value={
               customerSegment === "small_business"
                 ? "ธุรกิจขนาดเล็ก"
@@ -399,6 +446,7 @@ function TariffSummary({
           />
           <Summary
             label="การไฟฟ้าที่ใช้"
+            tone="sky"
             value={snapshot.authority}
             unit={
               snapshot.authority === "PEA"
@@ -410,6 +458,7 @@ function TariffSummary({
             label={
               hasTieredBaseRate ? "อัตราค่าไฟฐานแบบขั้นบันได" : "อัตราค่าไฟฐาน"
             }
+            tone="emerald"
             value={
               minimumBaseRate === null || maximumBaseRate === null
                 ? "ไม่มีข้อมูล"
@@ -425,6 +474,7 @@ function TariffSummary({
           />
           <Summary
             label="ค่า Ft ปัจจุบัน"
+            tone="amber"
             value={
               ftPeriod
                 ? `${formatRate(ftPeriod.ftThbPerKwh)} บาท/หน่วย`
@@ -438,11 +488,13 @@ function TariffSummary({
           />
           <Summary
             label="วันที่มีผล"
+            tone="violet"
             value={formatRange(snapshot.effectiveFrom, snapshot.effectiveTo)}
             unit="อัตราค่าไฟฐาน"
           />
           <Summary
             label="ตรวจสอบล่าสุด"
+            tone="cyan"
             value={formatDate(snapshot.verifiedAt)}
             unit="ภาษีมูลค่าเพิ่มรวมอยู่ในยอดรวมแล้ว"
           />

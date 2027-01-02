@@ -3,9 +3,9 @@ import { cn } from "@/lib/utils";
 
 const variants = {
   default:
-    "bg-primary text-primary-foreground hover:bg-[#FF8847] dark:bg-[#F17837] dark:hover:bg-[#FF8847]",
+    "bg-gradient-to-r from-[#FF8C42] via-[#F17837] to-[#EA580C] text-white shadow-[0_6px_18px_rgba(241,120,55,0.28)] hover:brightness-105",
   outline:
-    "border border-border bg-card text-foreground hover:border-foreground/25 hover:bg-muted/50 dark:border-white/15 dark:bg-white/[0.07] dark:hover:border-white/25 dark:hover:bg-white/[0.12]",
+    "border border-border bg-card text-foreground hover:border-cyan-500/45 hover:bg-cyan-500/5 dark:border-cyan-400/20 dark:bg-[#121D2A]/85 dark:hover:border-cyan-400/45 dark:hover:bg-[#172638]",
   ghost:
     "text-muted-foreground hover:bg-muted/70 hover:text-foreground dark:hover:bg-white/[0.08]",
 };

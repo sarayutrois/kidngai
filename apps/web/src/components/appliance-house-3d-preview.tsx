@@ -30,6 +30,7 @@ import {
   type HouseStoryMode,
 } from "@/lib/appliance-house-3d-map";
 import { cn } from "@/lib/utils";
+import { ThaiTimeSelect } from "@/components/ui/thai-time-select";
 import {
   createApplianceHouseScene,
   type ApplianceHouseSceneController,
@@ -80,6 +81,9 @@ export function ApplianceHouse3DPreview({
   onUpdateAppliance,
   onUpdateApplianceTime,
   onRemoveAppliance,
+  starterSets,
+  onSelectStarterSet,
+  onJumpToCard,
 }: {
   appliances: ApplianceInput[];
   onUpdateAppliance?: (index: number, patch: Partial<ApplianceInput>) => void;
@@ -92,6 +96,9 @@ export function ApplianceHouse3DPreview({
     },
   ) => void;
   onRemoveAppliance?: (index: number) => void;
+  starterSets?: Array<{ id: string; label: string; description: string }>;
+  onSelectStarterSet?: (id: string) => void;
+  onJumpToCard?: (index: number) => void;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<ApplianceHouseSceneController | null>(null);
@@ -579,22 +586,22 @@ export function ApplianceHouse3DPreview({
                       ? ` (${simulatedDayType === "weekday" ? "จ.–ศ." : "ส.–อา."})`
                       : ""}
                   </span>
-                  <input
-                    type="time"
+                  <ThaiTimeSelect
+                    ariaLabel="เวลาเปิด"
+                    variant="dark"
                     value={
                       selectedActiveSchedule?.startTime ??
                       selectedAppliance.schedule.startTime
                     }
-                    onChange={(e) =>
+                    onChange={(nextStart) =>
                       onUpdateApplianceTime?.(
                         selectedSlot.sourceApplianceIndex,
                         {
-                          startTime: e.target.value,
+                          startTime: nextStart,
                           dayGroup: simulatedDayType,
                         },
                       )
                     }
-                    className="h-8 w-full rounded-lg border border-white/15 bg-white/10 px-2 text-xs tabular-nums text-white focus:border-[#F17837] focus:outline-none [color-scheme:dark]"
                   />
                 </label>
                 <label className="grid gap-1 text-[11px] text-slate-300">
@@ -604,22 +611,22 @@ export function ApplianceHouse3DPreview({
                       ? ` (${simulatedDayType === "weekday" ? "จ.–ศ." : "ส.–อา."})`
                       : ""}
                   </span>
-                  <input
-                    type="time"
+                  <ThaiTimeSelect
+                    ariaLabel="เวลาปิด"
+                    variant="dark"
                     value={
                       selectedActiveSchedule?.endTime ??
                       selectedAppliance.schedule.endTime
                     }
-                    onChange={(e) =>
+                    onChange={(nextEnd) =>
                       onUpdateApplianceTime?.(
                         selectedSlot.sourceApplianceIndex,
                         {
-                          endTime: e.target.value,
+                          endTime: nextEnd,
                           dayGroup: simulatedDayType,
                         },
                       )
                     }
-                    className="h-8 w-full rounded-lg border border-white/15 bg-white/10 px-2 text-xs tabular-nums text-white focus:border-[#F17837] focus:outline-none [color-scheme:dark]"
                   />
                 </label>
               </div>
@@ -628,6 +635,7 @@ export function ApplianceHouse3DPreview({
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/10 pt-2.5">
               <a
                 href={`#appliance-card-${selectedSlot.sourceApplianceIndex}`}
+                onClick={() => onJumpToCard?.(selectedSlot.sourceApplianceIndex)}
                 className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-[11px] font-medium text-slate-200 hover:bg-white/15"
               >
                 ไปที่การ์ดเต็ม
@@ -664,6 +672,34 @@ export function ApplianceHouse3DPreview({
         {loadState === "error" ? (
           <div className="absolute inset-0 flex items-center justify-center bg-slate-950/75 p-4 text-center text-xs text-rose-300">
             ไม่สามารถโหลดโมเดลบ้าน 3D ได้ กรุณาลองรีเฟรชหน้าเว็บ
+          </div>
+        ) : null}
+
+        {loadState === "ready" &&
+        appliances.length === 0 &&
+        starterSets?.length &&
+        onSelectStarterSet ? (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4 pb-16">
+            <div className="pointer-events-auto w-full max-w-md rounded-2xl border border-white/15 bg-stone-950/88 p-4 text-center text-white shadow-2xl backdrop-blur-lg">
+              <p className="text-sm font-semibold">
+                ยังไม่มีอุปกรณ์ในบ้าน 3D
+              </p>
+              <p className="mt-1 text-xs text-slate-300">
+                เลือกแบบบ้านใกล้เคียง 1 คลิก เพื่อวางเครื่องใช้ไฟฟ้าลงในบ้านทันที
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                {starterSets.slice(0, 3).map((set) => (
+                  <button
+                    key={set.id}
+                    type="button"
+                    onClick={() => onSelectStarterSet(set.id)}
+                    className="rounded-xl border border-white/15 bg-white/[0.06] px-2.5 py-2 text-xs font-medium text-white transition hover:border-[#F17837] hover:bg-[#F17837]/20"
+                  >
+                    {set.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         ) : null}
 

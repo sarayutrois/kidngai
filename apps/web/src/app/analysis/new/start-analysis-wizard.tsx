@@ -3,7 +3,6 @@
 import {
   ArrowRight,
   BatteryCharging,
-  Building2,
   CarFront,
   FileSpreadsheet,
   FileUp,
@@ -12,7 +11,6 @@ import {
   PlayCircle,
   PlugZap,
   ReceiptText,
-  Store,
   SunMedium,
   Zap,
 } from "lucide-react";
@@ -55,20 +53,6 @@ const userTypes: Array<{
     description:
       "เหมาะกับเจ้าของบ้านที่อยากรู้ว่าค่าไฟสูงเพราะอะไร และ Solar คุ้มไหม",
     icon: Home,
-  },
-  {
-    value: "shop",
-    title: "ร้านค้า",
-    description:
-      "เหมาะกับร้านที่เปิดกลางวัน มีแอร์ ตู้แช่ หรือโหลดค่อนข้างสม่ำเสมอ",
-    icon: Store,
-  },
-  {
-    value: "business",
-    title: "ธุรกิจขนาดเล็ก",
-    description:
-      "เหมาะกับออฟฟิศ โกดัง หรือกิจการที่อยากเทียบ Normal, TOU และ Solar",
-    icon: Building2,
   },
 ];
 
@@ -361,7 +345,7 @@ export function StartAnalysisWizard({ fresh = false }: { fresh?: boolean }) {
               เลือกประเภทอาคารหรือผู้ใช้
             </h2>
           </div>
-          <div className="grid gap-3 md:grid-cols-3">
+          <div className="grid max-w-lg gap-3">
             {userTypes.map((item) => {
               const selected = item.value === audience;
               return (

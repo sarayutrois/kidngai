@@ -318,12 +318,12 @@ export function SolarApiRuntimePanel({
     : undefined;
 
   return (
-    <Card className="rounded-[24px] border-primary/40 bg-primary/5 dark:border-[#F17837]/35 dark:bg-[#252C2E]">
+    <Card className="rounded-[24px] border-cyan-500/30 bg-card dark:border-cyan-400/28 dark:bg-gradient-to-b dark:from-[#121e2b] dark:to-[#0c141f]">
       <CardHeader>
         <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <ServerCog className="h-5 w-5 text-primary" />
+              <ServerCog className="h-5 w-5 text-cyan-500 dark:text-cyan-300" />
               {calculatedResult
                 ? "ผลการประเมิน Solar จากข้อมูลที่เลือก"
                 : "ตรวจข้อมูลก่อนเริ่มประเมิน Solar"}
@@ -569,28 +569,28 @@ function RuntimeMetrics({
         </div>
 
         <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <div className="rounded-xl border border-border/60 bg-background/80 p-3.5 dark:border-white/[0.08] dark:bg-[#192022]">
+          <div className="rounded-xl border border-orange-500/45 bg-orange-500/[0.04] p-3.5 dark:border-orange-400/50 dark:bg-gradient-to-br dark:from-[#261b14]/95 dark:to-[#101821]">
             <p className="text-xs font-medium text-muted-foreground">
               ค่าไฟต่อเดือน (ก่อน → หลัง)
             </p>
-            <p className="mt-1 text-lg font-semibold text-card-foreground">
+            <p className="mt-1 text-lg font-semibold tabular-nums text-card-foreground">
               {formatNumber(monthlyBillBefore)} →{" "}
               {formatNumber(displayMonthlyBillAfter)} บ./ด.
             </p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+            <p className="mt-1 text-xs leading-5 text-orange-700 dark:text-orange-300">
               ประหยัดประมาณ {formatNumber(displayMonthlySavings)} บาท/เดือน
             </p>
           </div>
-          <div className="rounded-xl border border-border/60 bg-background/80 p-3.5 dark:border-white/[0.08] dark:bg-[#192022]">
+          <div className="rounded-xl border border-emerald-500/45 bg-emerald-500/[0.04] p-3.5 dark:border-emerald-400/50 dark:bg-gradient-to-br dark:from-[#10241c]/95 dark:to-[#101821]">
             <p className="text-xs font-medium text-muted-foreground">
               สัดส่วนไฟ Solar ที่ใช้เอง
             </p>
-            <p className="mt-1 text-lg font-semibold text-card-foreground">
+            <p className="mt-1 text-lg font-semibold tabular-nums text-card-foreground">
               {formatNumber(displaySelfConsumptionPct)}%
             </p>
-            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-500/20">
               <div
-                className="h-full rounded-full bg-primary transition-all"
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-green-400 to-lime-300 shadow-[0_0_10px_rgba(74,222,128,0.55)] transition-all"
                 style={{
                   width: `${Math.min(100, Math.max(4, displaySelfConsumptionPct))}%`,
                 }}
@@ -600,11 +600,11 @@ function RuntimeMetrics({
               {selfConsumptionCue}
             </p>
           </div>
-          <div className="rounded-xl border border-border/60 bg-background/80 p-3.5 dark:border-white/[0.08] dark:bg-[#192022]">
+          <div className="rounded-xl border border-cyan-500/45 bg-cyan-500/[0.04] p-3.5 dark:border-cyan-400/50 dark:bg-gradient-to-br dark:from-[#0f222e]/95 dark:to-[#101821]">
             <p className="text-xs font-medium text-muted-foreground">
               ระยะคืนทุนโดยประมาณ
             </p>
-            <p className="mt-1 text-lg font-semibold text-card-foreground">
+            <p className="mt-1 text-lg font-semibold tabular-nums text-card-foreground">
               {systemRecommendation.combinedPaybackLabel}
             </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
@@ -619,17 +619,17 @@ function RuntimeMetrics({
 
         <div className="mt-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-2.5 dark:border-white/[0.08] dark:bg-[#192022]"
+            className="rounded-xl border border-cyan-500/30 bg-cyan-500/[0.03] p-2.5 dark:border-cyan-400/30 dark:bg-[#0e1724]"
             label="ระบบที่แนะนำ"
             value={systemRecommendation.systemTypeLabel}
           />
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-2.5 dark:border-white/[0.08] dark:bg-[#192022]"
+            className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.03] p-2.5 dark:border-emerald-400/30 dark:bg-[#0e1724]"
             label="จำนวนแผงโดยประมาณ"
             value={panelDisplay}
           />
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-2.5 dark:border-white/[0.08] dark:bg-[#192022]"
+            className="rounded-xl border border-violet-500/30 bg-violet-500/[0.03] p-2.5 dark:border-violet-400/30 dark:bg-[#0e1724]"
             label="Inverter โดยประมาณ"
             value={
               systemRecommendation.inverterSizeKw === null
@@ -638,7 +638,7 @@ function RuntimeMetrics({
             }
           />
           <Info
-            className="rounded-xl border border-border/60 bg-background/75 p-2.5 dark:border-white/[0.08] dark:bg-[#192022]"
+            className="rounded-xl border border-amber-500/30 bg-amber-500/[0.03] p-2.5 dark:border-amber-400/30 dark:bg-[#0e1724]"
             label="งบติดตั้งเบื้องต้น"
             value={formatRecommendationBudget(systemRecommendation)}
           />
@@ -943,31 +943,53 @@ function SolarSystemFlow({
   return (
     <div
       aria-label="ภาพการทำงานของระบบ Solar ที่แนะนำ"
-      className="mt-5 rounded-2xl border border-border/70 bg-background/75 p-4 dark:border-white/[0.08] dark:bg-[#192022]"
+      className="mt-5 rounded-2xl border border-cyan-500/20 bg-background/75 p-4 dark:border-cyan-400/20 dark:bg-[#0d1522]/90"
     >
       <p className="text-sm font-semibold">
         ภาพรวมระบบ {recommendation.systemTypeLabel.split(" — ")[0]}
       </p>
       <div className="mt-3 grid gap-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] md:items-stretch">
-        {nodes.map((node, index) => (
-          <div className="contents" key={node.label}>
-            <div className="rounded-xl border border-primary/25 bg-primary/[0.06] p-3 text-center dark:border-[#F17837]/30 dark:bg-[#252C2E]">
-              <span className="mx-auto flex h-7 w-7 items-center justify-center rounded-full bg-[#F17837] font-mono text-xs font-bold text-white">
-                {index + 1}
-              </span>
-              <p className="mt-2 text-sm font-semibold">{node.label}</p>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                {node.value}
-              </p>
+        {nodes.map((node, index) => {
+          const nodeTheme = [
+            {
+              card: "border-amber-500/35 bg-amber-500/[0.06] dark:border-amber-400/35 dark:bg-[#1f1916]",
+              badge: "bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950",
+            },
+            {
+              card: "border-cyan-500/35 bg-cyan-500/[0.06] dark:border-cyan-400/35 dark:bg-[#10202e]",
+              badge: "bg-gradient-to-br from-cyan-400 to-sky-500 text-slate-950",
+            },
+            {
+              card: "border-emerald-500/35 bg-emerald-500/[0.06] dark:border-emerald-400/35 dark:bg-[#10241d]",
+              badge: "bg-gradient-to-br from-emerald-400 to-teal-500 text-slate-950",
+            },
+            {
+              card: "border-violet-500/35 bg-violet-500/[0.06] dark:border-violet-400/35 dark:bg-[#19162b]",
+              badge: "bg-gradient-to-br from-violet-400 to-indigo-500 text-white",
+            },
+          ][index % 4]!;
+          return (
+            <div className="contents" key={node.label}>
+              <div className={`rounded-xl border p-3 text-center ${nodeTheme.card}`}>
+                <span
+                  className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs font-bold shadow-sm ${nodeTheme.badge}`}
+                >
+                  {index + 1}
+                </span>
+                <p className="mt-2 text-sm font-semibold">{node.label}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  {node.value}
+                </p>
+              </div>
+              {index < nodes.length - 1 ? (
+                <ArrowRight
+                  aria-hidden="true"
+                  className="mx-auto h-4 w-4 rotate-90 self-center text-cyan-400 md:rotate-0"
+                />
+              ) : null}
             </div>
-            {index < nodes.length - 1 ? (
-              <ArrowRight
-                aria-hidden="true"
-                className="mx-auto h-4 w-4 rotate-90 self-center text-primary md:rotate-0"
-              />
-            ) : null}
-          </div>
-        ))}
+          );
+        })}
       </div>
       <p className="mt-3 text-xs leading-5 text-muted-foreground">
         ระบบ On-grid จะหยุดจ่ายไฟเมื่อไฟดับเพื่อความปลอดภัย

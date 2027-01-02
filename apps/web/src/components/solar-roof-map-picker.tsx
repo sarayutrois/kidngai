@@ -536,12 +536,12 @@ export function SolarRoofMapPicker({
       : null;
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-panel dark:border-white/[0.08]">
+    <div className="overflow-hidden rounded-2xl border border-cyan-500/25 bg-card shadow-panel dark:border-cyan-400/28 dark:bg-gradient-to-b dark:from-[#101a27] dark:to-[#0b131d] dark:shadow-[0_18px_44px_rgba(0,0,0,0.45)]">
       {/* Top Toolbar: Search / Province / GPS / Layer */}
-      <div className="grid gap-3 border-b border-border/70 bg-muted/20 p-4 dark:border-white/[0.08]">
+      <div className="grid gap-3 border-b border-border/70 bg-muted/20 p-4 dark:border-cyan-400/18 dark:bg-[#0d1623]/90">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#F17837]/15 text-[#F17837]">
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-cyan-500/15 text-cyan-600 ring-1 ring-cyan-400/30 dark:bg-cyan-400/15 dark:text-cyan-300">
               <Compass className="h-4 w-4" />
             </span>
             <div>
@@ -553,7 +553,7 @@ export function SolarRoofMapPicker({
               </p>
             </div>
           </div>
-          <div className="inline-flex shrink-0 self-start rounded-xl border border-border bg-background p-1 text-xs">
+          <div className="inline-flex shrink-0 self-start rounded-xl border border-border bg-background p-1 text-xs dark:border-cyan-400/20 dark:bg-[#0a121d]">
             {(
               [
                 { id: "satellite", label: "ภาพดาวเทียม" },
@@ -567,7 +567,7 @@ export function SolarRoofMapPicker({
                 className={cn(
                   "rounded-lg px-2.5 py-1 font-medium transition",
                   baseLayer === layer.id
-                    ? "bg-[#F17837] text-white shadow-sm"
+                    ? "bg-gradient-to-r from-cyan-500 to-sky-500 font-semibold text-slate-950 shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -582,7 +582,7 @@ export function SolarRoofMapPicker({
             aria-label="เลือกจังหวัด"
             value={PROVINCE_NAMES.includes(province) ? province : "กรุงเทพมหานคร"}
             onChange={(e) => handleProvinceSelect(e.target.value)}
-            className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm"
+            className="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm dark:border-cyan-400/20 dark:bg-[#0d1623]"
           >
             {PROVINCE_NAMES.map((name) => (
               <option key={name} value={name}>
@@ -606,14 +606,14 @@ export function SolarRoofMapPicker({
                     }
                   }}
                   placeholder="ค้นหาชื่อหมู่บ้าน ถนน ซอย หรือตำบล..."
-                  className="h-10 w-full min-w-0 rounded-lg border border-input bg-background pl-9 pr-3 text-sm"
+                  className="h-10 w-full min-w-0 rounded-lg border border-input bg-background pl-9 pr-3 text-sm dark:border-cyan-400/20 dark:bg-[#0d1623]"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void handleSearchAddress()}
                 disabled={isSearching}
-                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
+                className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3.5 text-sm font-medium hover:bg-muted disabled:opacity-60 dark:border-cyan-400/20 dark:bg-[#0d1623] dark:hover:bg-[#142235]"
               >
                 {isSearching ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -623,7 +623,7 @@ export function SolarRoofMapPicker({
               </button>
             </div>
             {searchResults.length > 0 ? (
-              <ul className="absolute left-0 right-0 top-11 z-[1100] max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-xl">
+              <ul className="absolute left-0 right-0 top-11 z-[1100] max-h-52 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-xl dark:border-cyan-400/25 dark:bg-[#0e1826]">
                 {searchResults.map((item) => (
                   <li key={item.place_id}>
                     <button
@@ -651,9 +651,9 @@ export function SolarRoofMapPicker({
           <button
             type="button"
             onClick={handleUseGps}
-            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3.5 text-sm font-medium hover:bg-muted"
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3.5 text-sm font-medium hover:bg-muted dark:border-cyan-400/25 dark:bg-[#0d1623] dark:hover:bg-[#142235]"
           >
-            <Crosshair className="h-4 w-4 text-[#F17837]" />
+            <Crosshair className="h-4 w-4 text-cyan-500 dark:text-cyan-400" />
             ใช้ตำแหน่งปัจจุบัน
           </button>
         </div>
@@ -667,8 +667,8 @@ export function SolarRoofMapPicker({
               className={cn(
                 "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition",
                 mapMode === "pin"
-                  ? "border-[#F17837] bg-[#F17837]/15 text-[#F17837]"
-                  : "border-border bg-background text-muted-foreground hover:text-foreground",
+                  ? "border-cyan-400/60 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground dark:border-white/10 dark:bg-[#0a121d]",
               )}
             >
               <MapPin className="h-3.5 w-3.5" />
@@ -699,8 +699,8 @@ export function SolarRoofMapPicker({
               className={cn(
                 "inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition",
                 mapMode === "polygon"
-                  ? "border-[#F17837] bg-[#F17837]/15 text-[#F17837]"
-                  : "border-border bg-background text-muted-foreground hover:text-foreground",
+                  ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "border-border bg-background text-muted-foreground hover:text-foreground dark:border-white/10 dark:bg-[#0a121d]",
               )}
             >
               <Pentagon className="h-3.5 w-3.5" />
@@ -919,14 +919,14 @@ export function SolarRoofMapPicker({
       </div>
 
       {/* Bottom Data & Roof Controls Panel */}
-      <div className="grid gap-4 border-t border-border/70 p-4 dark:border-white/[0.08]">
+      <div className="grid gap-4 border-t border-border/70 p-4 dark:border-cyan-400/18 dark:bg-[#0c1420]/90">
         {/* Coordinates + Sunrise/Noon/Sunset summary */}
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-border bg-muted/25 p-3">
+          <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/[0.04] p-3 dark:border-cyan-400/45 dark:bg-gradient-to-br dark:from-[#0f222e]/95 dark:to-[#0d1520]">
             <p className="text-[11px] font-medium text-muted-foreground">
               พิกัดที่ปักหมุด (Lat, Lon)
             </p>
-            <p className="mt-1 font-mono text-xs font-semibold tabular-nums">
+            <p className="mt-1 font-mono text-xs font-semibold tabular-nums text-cyan-700 dark:text-cyan-300">
               {initialCoords.lat.toFixed(5)}, {initialCoords.lon.toFixed(5)}
             </p>
             <p className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-300">
@@ -936,11 +936,11 @@ export function SolarRoofMapPicker({
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-muted/25 p-3">
+          <div className="rounded-xl border border-sky-500/40 bg-sky-500/[0.04] p-3 dark:border-sky-400/45 dark:bg-gradient-to-br dark:from-[#102132]/95 dark:to-[#0d1520]">
             <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-              <Sunrise className="h-3.5 w-3.5 text-amber-500" /> พระอาทิตย์ขึ้น (วันนี้)
+              <Sunrise className="h-3.5 w-3.5 text-sky-400" /> พระอาทิตย์ขึ้น (วันนี้)
             </p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">
+            <p className="mt-1 text-sm font-semibold tabular-nums text-sky-700 dark:text-sky-200">
               {formatLocalHourTh(sunPaths.today.sunriseLocalHour)} น.
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -949,11 +949,11 @@ export function SolarRoofMapPicker({
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-muted/25 p-3">
+          <div className="rounded-xl border border-amber-500/45 bg-amber-500/[0.04] p-3 dark:border-amber-400/50 dark:bg-gradient-to-br dark:from-[#261b14]/95 dark:to-[#0d1520]">
             <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-              <Sun className="h-3.5 w-3.5 text-[#F17837]" /> ดวงอาทิตย์สูงสุด
+              <Sun className="h-3.5 w-3.5 text-amber-400" /> ดวงอาทิตย์สูงสุด
             </p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">
+            <p className="mt-1 text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-300">
               {formatLocalHourTh(sunPaths.today.solarNoonLocalHour)} น.
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -961,11 +961,11 @@ export function SolarRoofMapPicker({
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-muted/25 p-3">
+          <div className="rounded-xl border border-violet-500/40 bg-violet-500/[0.04] p-3 dark:border-violet-400/45 dark:bg-gradient-to-br dark:from-[#1c162d]/95 dark:to-[#0d1520]">
             <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
               <Sunset className="h-3.5 w-3.5 text-violet-400" /> พระอาทิตย์ตก (วันนี้)
             </p>
-            <p className="mt-1 text-sm font-semibold tabular-nums">
+            <p className="mt-1 text-sm font-semibold tabular-nums text-violet-700 dark:text-violet-300">
               {formatLocalHourTh(sunPaths.today.sunsetLocalHour)} น.
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">
@@ -977,15 +977,15 @@ export function SolarRoofMapPicker({
 
         {/* Roof Direction & Tilt controls */}
         <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="grid gap-2.5 rounded-xl border border-border bg-background p-3.5">
+          <div className="grid gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/[0.02] p-3.5 dark:border-amber-400/30 dark:bg-gradient-to-br dark:from-[#1c1718]/90 dark:to-[#0d141f]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold">
                 ทิศหลังคาที่หันแผงโซลาร์ (Azimuth):{" "}
-                <span className="text-[#F17837]">
+                <span className="text-amber-600 dark:text-amber-300">
                   {roofAzimuth}° · {orientationSummary.directionLabel}
                 </span>
               </span>
-              <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                 ประสิทธิภาพ ~{orientationSummary.relativeYieldPercent}% ของทิศใต้
               </span>
             </div>
@@ -1000,8 +1000,8 @@ export function SolarRoofMapPicker({
                     className={cn(
                       "rounded-lg border px-2.5 py-1 text-xs font-medium transition",
                       active
-                        ? "border-[#F17837] bg-[#F17837] text-white"
-                        : "border-border bg-muted/30 text-foreground hover:bg-muted",
+                        ? "border-amber-400 bg-amber-500/20 text-amber-800 ring-1 ring-amber-400/40 dark:text-amber-200"
+                        : "border-border bg-muted/30 text-foreground hover:bg-muted dark:border-white/10 dark:bg-[#0d1623]",
                     )}
                   >
                     {dir.label} ({dir.deg}°)
@@ -1022,7 +1022,7 @@ export function SolarRoofMapPicker({
               step={1}
               value={roofAzimuth}
               onChange={(e) => onRoofAzimuthChange(Number(e.target.value))}
-              className="w-full accent-[#F17837]"
+              className="w-full accent-amber-400"
             />
             <p className="text-xs leading-5 text-muted-foreground">
               <strong className="text-foreground">
@@ -1032,11 +1032,11 @@ export function SolarRoofMapPicker({
             </p>
           </div>
 
-          <div className="grid gap-3 rounded-xl border border-border bg-background p-3.5">
+          <div className="grid gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.02] p-3.5 dark:border-emerald-400/30 dark:bg-gradient-to-br dark:from-[#0f231d]/90 dark:to-[#0d141f]">
             <div>
               <p className="text-xs font-semibold">
                 ความเอียงหลังคา (Tilt):{" "}
-                <span className="text-[#F17837]">{roofTilt}°</span>
+                <span className="text-emerald-600 dark:text-emerald-300">{roofTilt}°</span>
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {QUICK_TILTS.map((t) => (
@@ -1047,8 +1047,8 @@ export function SolarRoofMapPicker({
                     className={cn(
                       "rounded-lg border px-2.5 py-1 text-xs font-medium transition",
                       roofTilt === t.deg
-                        ? "border-[#F17837] bg-[#F17837] text-white"
-                        : "border-border bg-muted/30 hover:bg-muted",
+                        ? "border-emerald-400 bg-emerald-500/20 text-emerald-800 ring-1 ring-emerald-400/40 dark:text-emerald-200"
+                        : "border-border bg-muted/30 hover:bg-muted dark:border-white/10 dark:bg-[#0d1623]",
                     )}
                   >
                     {t.label}
@@ -1057,7 +1057,7 @@ export function SolarRoofMapPicker({
               </div>
             </div>
 
-            <div className="rounded-lg border border-border/70 bg-muted/30 p-3 text-xs">
+            <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs">
               <p className="font-semibold text-foreground">
                 {polygonAreaSqm > 0
                   ? `พื้นที่หลังคาที่วาดได้: ~${polygonAreaSqm.toLocaleString("th-TH")} ตร.ม.`
@@ -1080,7 +1080,7 @@ export function SolarRoofMapPicker({
                       Math.min(10, Math.max(1, panelEstimate.maxKwp)),
                     )
                   }
-                  className="mt-2 inline-flex h-8 items-center rounded-lg bg-[#F17837] px-3 text-xs font-semibold text-white hover:bg-[#FF8847]"
+                  className="mt-2 inline-flex h-8 items-center rounded-lg bg-gradient-to-r from-emerald-500 to-teal-400 px-3 text-xs font-semibold text-slate-950 hover:brightness-105"
                 >
                   ใช้ขนาด {Math.min(10, Math.max(1, panelEstimate.maxKwp))} kWp
                   ตามหลังคาที่วาด

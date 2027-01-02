@@ -17,15 +17,19 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "flex flex-col gap-3 border-b border-border/70 pb-5 md:flex-row md:items-end md:justify-between md:pb-6",
+        "relative flex flex-col gap-3 pb-5 md:flex-row md:items-end md:justify-between md:pb-6",
         className,
       )}
     >
       <div className="max-w-3xl">
         {eyebrow ? (
-          <div className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {eyebrow}
-          </div>
+          typeof eyebrow === "string" ? (
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-cyan-700 dark:border-cyan-400/35 dark:bg-cyan-400/10 dark:text-cyan-300">
+              {eyebrow}
+            </div>
+          ) : (
+            <div className="mb-2">{eyebrow}</div>
+          )
         ) : null}
         <h1 className="text-2xl font-semibold leading-tight tracking-tight text-foreground md:text-[2rem]">
           {title}
@@ -39,6 +43,10 @@ export function PageHeader({
       {actions ? (
         <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>
       ) : null}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-cyan-400/50 via-emerald-400/35 to-orange-400/35"
+      />
     </header>
   );
 }

@@ -58,9 +58,7 @@ export function CanonicalScenarioPanel() {
     Array<{ id: string; name: string; intervalCount: number }>
   >([]);
   const [authority, setAuthority] = useState<Authority>("PEA");
-  const [customerSegment, setCustomerSegment] = useState<
-    "residential" | "small_business"
-  >("residential");
+  const customerSegment = "residential" as const;
   const [showHistory, setShowHistory] = useState(false);
   const [billWorkspace, setBillWorkspace] =
     useState<StoredBillWorkspace | null>(null);
@@ -227,7 +225,7 @@ export function CanonicalScenarioPanel() {
           <div className="mt-4 flex flex-wrap gap-2">
             <a
               className="inline-flex h-10 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground"
-              href="/analysis/load-data/appliances"
+              href="/analysis/load-data/appliances?next=tou"
             >
               สร้างจากเครื่องใช้ไฟฟ้า
             </a>
@@ -288,7 +286,7 @@ export function CanonicalScenarioPanel() {
 
   return (
     <section className="mt-4 grid min-w-0 max-w-full gap-5 overflow-hidden">
-      <Card className="rounded-[24px] border-border/80 bg-card/90 shadow-panel dark:border-white/[0.08] dark:bg-[#252C2E]">
+      <Card className="rounded-[24px] border-cyan-500/25 bg-card/90 shadow-panel dark:border-cyan-400/22 dark:bg-gradient-to-r dark:from-[#101c2a] dark:to-[#0d1521]">
         <CardContent className="p-4 md:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
@@ -312,7 +310,7 @@ export function CanonicalScenarioPanel() {
                 <span>การไฟฟ้า</span>
                 <select
                   aria-label="การไฟฟ้า"
-                  className="h-9 rounded-xl border border-input bg-background px-2.5 text-xs font-semibold text-foreground dark:border-white/12 dark:bg-[#192022]"
+                  className="h-9 rounded-xl border border-input bg-background px-2.5 text-xs font-semibold text-foreground dark:border-cyan-400/20 dark:bg-[#0d1623]"
                   value={authority}
                   onChange={(event) =>
                     setAuthority(event.target.value as Authority)
@@ -322,22 +320,9 @@ export function CanonicalScenarioPanel() {
                   <option value="MEA">MEA</option>
                 </select>
               </label>
-              <label className="flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-muted-foreground">
-                <span>ประเภทผู้ใช้</span>
-                <select
-                  aria-label="ประเภทผู้ใช้"
-                  className="h-9 rounded-xl border border-input bg-background px-2.5 text-xs font-semibold text-foreground dark:border-white/12 dark:bg-[#192022]"
-                  value={customerSegment}
-                  onChange={(event) =>
-                    setCustomerSegment(
-                      event.target.value as "residential" | "small_business",
-                    )
-                  }
-                >
-                  <option value="residential">บ้านพักอาศัย</option>
-                  <option value="small_business">ธุรกิจขนาดเล็ก</option>
-                </select>
-              </label>
+              <span className="inline-flex h-9 items-center rounded-xl border border-border/80 bg-muted/40 px-3 text-xs font-medium text-foreground dark:border-cyan-400/20 dark:bg-[#0d1623]">
+                ประเภทผู้ใช้: บ้านพักอาศัย
+              </span>
               <button
                 aria-label="รีเฟรชข้อมูลล่าสุด"
                 className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-border bg-background px-3 text-xs font-medium hover:bg-muted dark:border-white/15 dark:bg-white/[0.06] dark:hover:bg-white/[0.1]"
@@ -405,7 +390,7 @@ export function CanonicalScenarioPanel() {
             customerSegment={customerSegment}
             dataTrust={dataTrust}
           />
-          <section className="flex flex-col gap-3 rounded-2xl border border-[#F17837]/30 bg-[#F17837]/[0.06] p-4 sm:flex-row sm:items-center sm:justify-between dark:bg-[#252C2E]">
+          <section className="flex flex-col gap-3 rounded-2xl border border-amber-500/35 bg-amber-500/[0.05] p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-400/35 dark:bg-gradient-to-r dark:from-[#221a16] dark:via-[#141d28] dark:to-[#0e1724]">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-primary">
                 ขั้นต่อไปที่แนะนำ

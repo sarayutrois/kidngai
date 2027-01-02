@@ -3,15 +3,15 @@ import { cn } from "@/lib/utils";
 
 const variants = {
   default:
-    "border-primary/30 bg-primary/10 text-primary dark:border-[#F17837]/40 dark:bg-[#F17837]/15 dark:text-[#FF9E66]",
+    "border-orange-500/35 bg-orange-500/10 text-orange-700 dark:border-orange-400/40 dark:bg-orange-400/15 dark:text-orange-300",
   outline:
-    "border-border bg-transparent text-muted-foreground dark:border-white/15 dark:bg-white/[0.04] dark:text-[#A9B2B5]",
+    "border-border bg-muted/40 text-muted-foreground dark:border-cyan-400/20 dark:bg-white/[0.04] dark:text-slate-300",
   success:
-    "border-success/25 bg-success/10 text-success dark:border-[#3FB5A5]/40 dark:bg-[#3FB5A5]/15 dark:text-[#7CE5D7]",
+    "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-400/15 dark:text-emerald-300",
   warning:
-    "border-warning/30 bg-warning/10 text-amber-700 dark:border-[#EE9B36]/40 dark:bg-[#EE9B36]/15 dark:text-[#F6C57E]",
+    "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:border-amber-400/40 dark:bg-amber-400/15 dark:text-amber-300",
   information:
-    "border-information/25 bg-information/10 text-sky-700 dark:border-white/20 dark:bg-white/[0.08] dark:text-[#E5EAEB]",
+    "border-cyan-500/35 bg-cyan-500/10 text-cyan-700 dark:border-cyan-400/40 dark:bg-cyan-400/15 dark:text-cyan-300",
 };
 
 export function Badge({

@@ -379,20 +379,20 @@ export function ScenarioView({
         {/* Card 1: Normal Meter (Baseline) */}
         <div
           className={cn(
-            "relative flex flex-col justify-between overflow-hidden rounded-[24px] border bg-card p-5 shadow-panel transition-all dark:bg-[#252C2E] dark:shadow-none",
+            "relative flex flex-col justify-between overflow-hidden rounded-[24px] border bg-card p-5 shadow-panel transition-all dark:bg-gradient-to-b dark:from-[#10202e] dark:to-[#0c141f] dark:shadow-[0_18px_42px_rgba(0,0,0,0.42)]",
             !isTouNaturallyCheaper
-              ? "border-[#F17837]/60 ring-2 ring-[#F17837]/30"
-              : "border-border/80 hover:border-border dark:border-white/[0.08]",
+              ? "border-cyan-500/55 ring-2 ring-cyan-400/25 dark:border-cyan-400/50"
+              : "border-border/80 hover:border-cyan-400/40 dark:border-cyan-400/25",
           )}
         >
           {!isTouNaturallyCheaper ? (
-            <div className="-mx-5 -mt-5 mb-4 bg-primary px-4 py-2 text-center text-xs font-bold text-primary-foreground">
+            <div className="-mx-5 -mt-5 mb-4 bg-gradient-to-r from-cyan-500 to-emerald-500 px-4 py-2 text-center text-xs font-bold text-slate-950">
               ⭐ แนะนำสำหรับบ้านคุณในปัจจุบัน · ประหยัดและไม่ต้องเสียค่าเปลี่ยนมิเตอร์
             </div>
           ) : null}
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+              <span className="rounded-full bg-cyan-500/12 px-2.5 py-0.5 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
                 ทางเลือกที่ 1 · ฐานอ้างอิง
               </span>
               <Badge variant="outline">มิเตอร์ปกติ</Badge>
@@ -403,7 +403,7 @@ export function ScenarioView({
             <p className="mt-1 text-xs text-muted-foreground">
               คิดอัตราขั้นบันได ไม่จำกัดช่วงเวลาเปิดใช้งาน
             </p>
-            <div className="mt-4 rounded-xl border border-border/70 bg-muted/35 p-4">
+            <div className="mt-4 rounded-2xl border border-border/70 bg-muted/35 p-4 dark:border-white/10 dark:bg-[#0c1520]/85">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>ค่าไฟที่คาดว่าจะจ่าย</span>
                 <span className="font-medium tabular-nums">
@@ -457,7 +457,7 @@ export function ScenarioView({
               className={cn(
                 "inline-flex w-full items-center justify-center rounded-lg py-2 text-xs font-semibold",
                 !isTouNaturallyCheaper
-                  ? "bg-primary text-primary-foreground shadow-sm"
+                  ? "bg-gradient-to-r from-cyan-500 to-emerald-500 text-slate-950 shadow-sm"
                   : "bg-muted/60 text-muted-foreground",
               )}
             >
@@ -471,14 +471,14 @@ export function ScenarioView({
         {/* Card 2: TOU (Current Habits) */}
         <div
           className={cn(
-            "relative flex flex-col justify-between overflow-hidden rounded-[24px] border bg-card p-5 shadow-panel transition-all dark:bg-[#252C2E] dark:shadow-none",
+            "relative flex flex-col justify-between overflow-hidden rounded-[24px] border bg-card p-5 shadow-panel transition-all dark:shadow-[0_18px_42px_rgba(0,0,0,0.42)]",
             isTouNaturallyCheaper
-              ? "border-[#3FB5A5]/60 bg-[#3FB5A5]/[0.05] ring-2 ring-[#3FB5A5]/30"
-              : "border-[#F17837]/40 bg-[#F17837]/[0.04]",
+              ? "border-emerald-500/55 bg-emerald-500/[0.04] ring-2 ring-emerald-400/25 dark:border-emerald-400/50 dark:bg-gradient-to-b dark:from-[#0f241d] dark:to-[#0c141f]"
+              : "border-rose-500/45 bg-rose-500/[0.03] dark:border-rose-400/45 dark:bg-gradient-to-b dark:from-[#261620] dark:to-[#0c141f]",
           )}
         >
           {isTouNaturallyCheaper ? (
-            <div className="-mx-5 -mt-5 mb-4 bg-[#3FB5A5] px-4 py-2 text-center text-xs font-bold text-[#141A1C]">
+            <div className="-mx-5 -mt-5 mb-4 bg-gradient-to-r from-emerald-500 to-teal-400 px-4 py-2 text-center text-xs font-bold text-slate-950">
               🏆 แนะนำสำหรับบ้านคุณ · เปลี่ยนเป็น TOU ประหยัดได้ทันทีโดยไม่ต้องเปลี่ยนเวลาใช้ไฟ
             </div>
           ) : null}
@@ -502,7 +502,7 @@ export function ScenarioView({
             <p className="mt-1 text-xs text-muted-foreground">
               เปลี่ยนเป็นมิเตอร์ TOU แต่ยังเปิดแอร์และใช้ไฟเวลาเดิม
             </p>
-            <div className="mt-4 rounded-2xl border border-border/70 bg-muted/35 p-4 dark:border-white/[0.08] dark:bg-[#192022]">
+            <div className="mt-4 rounded-2xl border border-border/70 bg-muted/35 p-4 dark:border-white/10 dark:bg-[#0c1520]/85">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>ค่าไฟที่คาดว่าจะจ่าย</span>
                 <span className="font-medium tabular-nums">
@@ -606,10 +606,10 @@ export function ScenarioView({
         </div>
 
         {/* Card 3: TOU (With Load Shift) */}
-        <div className="relative flex flex-col justify-between overflow-hidden rounded-[24px] border border-[#3FB5A5]/40 bg-[#3FB5A5]/[0.04] p-5 shadow-panel transition-all hover:border-[#3FB5A5] dark:bg-[#252C2E] dark:shadow-none">
+        <div className="relative flex flex-col justify-between overflow-hidden rounded-[24px] border border-violet-500/40 bg-violet-500/[0.03] p-5 shadow-panel transition-all hover:border-violet-400 dark:border-violet-400/45 dark:bg-gradient-to-b dark:from-[#19162c] dark:to-[#0c141f] dark:shadow-[0_18px_42px_rgba(0,0,0,0.42)]">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
+              <span className="rounded-full bg-violet-500/15 px-2.5 py-0.5 text-xs font-semibold text-violet-700 dark:text-violet-300">
                 ทางเลือกที่ 3 · โอกาสประหยัดสูงสุด
               </span>
               <Badge variant="outline">TOU ย้ายเวลา</Badge>
@@ -620,7 +620,7 @@ export function ScenarioView({
             <p className="mt-1 text-xs text-muted-foreground">
               ย้ายการใช้ไฟหนัก (ซักผ้า, อบผ้า, ชาร์จ EV) ไปช่วง Off-Peak
             </p>
-            <div className="mt-4 rounded-xl border border-border/70 bg-muted/35 p-4">
+            <div className="mt-4 rounded-2xl border border-border/70 bg-muted/35 p-4 dark:border-white/10 dark:bg-[#0c1520]/85">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>ค่าไฟที่คาดว่าจะจ่าย</span>
                 <span className="font-medium tabular-nums">
@@ -633,7 +633,7 @@ export function ScenarioView({
                 </span>
               </div>
               <div className="mt-1.5 flex items-baseline gap-1.5">
-                <span className="text-3xl font-bold tracking-tight tabular-nums text-primary">
+                <span className="text-3xl font-bold tracking-tight tabular-nums text-violet-600 dark:text-violet-300">
                   {formatNumber(card3Bill)}
                 </span>
                 <span className="text-xs font-medium text-muted-foreground">
@@ -872,7 +872,7 @@ export function ScenarioView({
 
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {/* On-Peak Card */}
-          <div className="rounded-2xl border border-[#F17837]/35 bg-[#F17837]/[0.06] p-4 dark:bg-[#192022]">
+          <div className="rounded-2xl border border-orange-500/35 bg-orange-500/[0.05] p-4 dark:border-orange-400/40 dark:bg-gradient-to-br dark:from-[#241816]/90 dark:to-[#0e1520]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#F17837]/15 text-[#F17837]">
@@ -919,7 +919,7 @@ export function ScenarioView({
           </div>
 
           {/* Off-Peak Card */}
-          <div className="rounded-2xl border border-[#3FB5A5]/35 bg-[#3FB5A5]/[0.06] p-4 dark:bg-[#192022]">
+          <div className="rounded-2xl border border-cyan-500/35 bg-cyan-500/[0.05] p-4 dark:border-cyan-400/40 dark:bg-gradient-to-br dark:from-[#0f222d]/90 dark:to-[#0e1520]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#3FB5A5]/15 text-[#3FB5A5]">

@@ -598,7 +598,7 @@ export function SmartHome3DVisualizer() {
               จำลองเส้นทางไฟฟ้าจากโซลาร์เซลล์ถึงแต่ละโซน
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              คลิกอุปกรณ์บนโมเดล 3 มิติเพื่อซูมดูค่าไฟจริง สลับประเภทอาคาร และเทียบก่อน–หลังติด Solar/แบตเตอรี่
+              คลิกอุปกรณ์บนโมเดล 3 มิติเพื่อซูมดูค่าไฟจริง และเทียบก่อน–หลังติด Solar/แบตเตอรี่
             </p>
           </div>
 
@@ -653,11 +653,11 @@ export function SmartHome3DVisualizer() {
         {/* Building Type + Before/After Scenario Toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
           <div
-            aria-label="เลือกประเภทอาคาร 3 มิติ"
+            aria-label="ประเภทอาคาร 3 มิติ"
             className="inline-flex flex-wrap rounded-lg border border-border bg-card p-0.5 text-xs"
             role="group"
           >
-            {(Object.keys(BUILDING_META) as SmartBuildingType[]).map((key) => {
+            {(["home"] as SmartBuildingType[]).map((key) => {
               const Icon = BUILDING_META[key].icon;
               return (
                 <button

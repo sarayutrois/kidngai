@@ -14,7 +14,7 @@ export default function AnalysisProjectsPage() {
             </span>
           }
           title="จัดการโปรเจกต์พลังงาน"
-          description="แยกบ้าน ร้านค้า หรือสำนักงานออกจากกัน แล้วเลือกโปรเจกต์ที่จะรับ Load Profile และรายงานที่บันทึกลงบัญชี"
+          description="แยกบ้านหรือแต่ละกรณีศึกษาออกจากกัน แล้วเลือกโปรเจกต์ที่จะรับ Load Profile และรายงานที่บันทึกลงบัญชี"
         />
         <ProjectManager />
       </section>

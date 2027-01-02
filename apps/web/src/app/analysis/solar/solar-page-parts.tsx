@@ -78,10 +78,10 @@ export function SolarPageShell({
           title="จำลองการติดตั้งโซลาร์เซลล์บนหลังคา"
           description="ประเมินสัดส่วนไฟ Solar ที่ใช้เอง ระยะเวลาคืนทุน และขนาดระบบที่เหมาะสมกับรูปแบบการใช้ไฟของคุณ"
         />
-        <div className="energy-panel-neutral mt-4 rounded-2xl border border-border/80 p-4 shadow-panel dark:border-white/[0.08] dark:bg-[#252C2E] dark:shadow-none">
+        <div className="mt-4 rounded-2xl border border-cyan-500/25 bg-card p-4 shadow-panel dark:border-cyan-400/22 dark:bg-gradient-to-r dark:from-[#121e2b] dark:to-[#0f1724] dark:shadow-[0_14px_34px_rgba(0,0,0,0.4)]">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-cyan-600 dark:text-cyan-300">
                 ขั้นตอนการประเมิน Solar
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -99,10 +99,12 @@ export function SolarPageShell({
                   key={tab.href}
                   href={tab.href}
                   aria-current={active === tab.key ? "step" : undefined}
-                  className={`inline-flex h-9 items-center rounded-full border px-3 text-sm font-medium transition ${
+                  className={`inline-flex h-9 items-center rounded-full border px-3.5 text-sm font-medium transition ${
                     active === tab.key
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? tab.key === "config"
+                        ? "border-cyan-400/60 bg-gradient-to-r from-cyan-500 to-sky-500 font-semibold text-slate-950 shadow-[0_0_16px_rgba(34,211,238,0.28)]"
+                        : "border-amber-400/60 bg-gradient-to-r from-amber-500 to-orange-500 font-semibold text-slate-950 shadow-[0_0_16px_rgba(249,115,22,0.28)]"
+                      : "border-border bg-background/80 text-muted-foreground hover:bg-muted hover:text-foreground dark:border-white/10 dark:bg-[#0d1623]"
                   }`}
                 >
                   {tab.label}
@@ -256,8 +258,10 @@ export function SolarControls({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Settings aria-hidden="true" className="h-5 w-5 text-primary" />
+        <CardTitle className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-600 ring-1 ring-cyan-400/35 dark:bg-cyan-400/15 dark:text-cyan-300">
+            <Settings aria-hidden="true" className="h-4 w-4" />
+          </span>
           ตั้งค่าหลังคาและระบบโซลาร์
         </CardTitle>
       </CardHeader>
@@ -279,7 +283,7 @@ export function SolarControls({
             <div className="mt-3 flex flex-wrap gap-2">
               <a
                 className="inline-flex h-9 items-center rounded-md bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
-                href="/analysis/load-data/appliances"
+                href="/analysis/load-data/appliances?next=solar"
               >
                 ไปสร้างจากเครื่องใช้ไฟฟ้า
               </a>
@@ -350,139 +354,172 @@ export function SolarControls({
             />
           </div>
 
-          <Field label="ลักษณะสถานที่">
-            <select
-              name="profile"
-              defaultValue={formSettings.profile}
-              className={inputClassName}
-            >
-              {solarProfileOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="มิเตอร์ปัจจุบัน">
-            <select
-              name="baseline"
-              defaultValue={formSettings.baseline}
-              className={inputClassName}
-            >
-              <option value="normal">มิเตอร์ปกติ (Normal)</option>
-              <option value="tou">มิเตอร์ TOU</option>
-            </select>
-          </Field>
-          <Field label="ระบบไฟฟ้าบ้าน">
-            <select
-              value={phaseMode}
-              onChange={(e) => {
-                const next = e.target.value as "1phase" | "3phase";
-                setPhaseMode(next);
-                if (next === "1phase" && systemSizeKwp > 5) {
-                  setSystemSizeKwp(5);
-                  setCapexThb(estimateThaiTurnkeyCapexThb(5));
-                }
-              }}
-              className={inputClassName}
-            >
-              <option value="1phase">1 เฟส (ไม่เกิน 5 kW)</option>
-              <option value="3phase">3 เฟส (5–15+ kW)</option>
-            </select>
-          </Field>
-          <Field label="โหมดเชื่อมต่อการไฟฟ้า">
-            <select
-              value={exportEnabled ? "sell_back" : "zero_export"}
-              onChange={(e) => {
-                const sell = e.target.value === "sell_back";
-                setExportEnabled(sell);
-                setExportRateThbPerKwh(sell ? 2.2 : 0);
-              }}
-              className={inputClassName}
-            >
-              <option value="zero_export">กันย้อน (Zero Export)</option>
-              <option value="sell_back">ขายไฟคืน (2.20 บ./หน่วย)</option>
-            </select>
-          </Field>
-          <input name="modelMode" type="hidden" value={formSettings.modelMode} />
-
-          <Field label="ขนาดระบบ Solar (kWp)">
-            <input
-              name="systemSizeKwp"
-              type="number"
-              min="0.5"
-              max={phaseMode === "1phase" ? "5" : "100"}
-              step="0.5"
-              value={systemSizeKwp}
-              onChange={(e) => setSystemSizeKwp(Number(e.target.value) || 1)}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="พื้นที่หลังคา (ตร.ม.)">
-            <input
-              name="roofAreaSqm"
-              type="number"
-              min="0"
-              step="1"
-              value={roofAreaSqm}
-              onChange={(e) => setRoofAreaSqm(Number(e.target.value) || 0)}
-              className={inputClassName}
-            />
-          </Field>
-          <Field label="เงินลงทุนเริ่มต้น (บาท)">
-            <div className="grid gap-1.5">
-              <input
-                name="capexThb"
-                type="number"
-                min="0"
-                step="1000"
-                value={capexThb}
-                onChange={(e) => setCapexThb(Number(e.target.value) || 0)}
-                className={inputClassName}
-              />
-              <button
-                type="button"
-                onClick={() => setCapexThb(suggestedMarketCapex)}
-                className="w-fit text-left text-[11px] font-medium text-primary hover:underline"
-              >
-                ใช้ราคาตลาดแนะนำ (~{suggestedMarketCapex.toLocaleString("th-TH")} บ.)
-              </button>
-            </div>
-          </Field>
-          <Field label="เงาบังรอบหลังคา">
-            <div className="grid grid-cols-3 gap-1.5">
-              {(
-                [
-                  { label: "โล่ง", value: 0 },
-                  { label: "ปานกลาง", value: 6 },
-                  { label: "บังหนัก", value: 15 },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setShadingLossPercent(opt.value)}
-                  className={`h-10 rounded-md border px-2 text-xs font-medium transition ${
-                    shadingLossPercent === opt.value
-                      ? "border-[#F17837] bg-[#F17837] text-white"
-                      : "border-border bg-background hover:bg-muted"
-                  }`}
+          <div className="col-span-full grid gap-4 lg:grid-cols-2">
+            <div className="grid items-start gap-4 rounded-2xl border border-cyan-500/35 bg-cyan-500/[0.03] p-4 sm:grid-cols-2 dark:border-cyan-400/35 dark:bg-gradient-to-br dark:from-[#0f212e]/90 dark:to-[#0d1520]">
+              <p className="col-span-full text-xs font-semibold uppercase tracking-[0.1em] text-cyan-700 dark:text-cyan-300">
+                ข้อมูลบ้านและการเชื่อมต่อการไฟฟ้า
+              </p>
+              <Field label="รูปแบบการใช้ไฟในบ้าน">
+                <select
+                  name="profile"
+                  defaultValue={
+                    formSettings.profile === "daytime_shop"
+                      ? "daytime_home"
+                      : formSettings.profile
+                  }
+                  className={inputClassName}
                 >
-                  {opt.label}
-                </button>
-              ))}
+                  {solarProfileOptions
+                    .filter((option) => option.value !== "daytime_shop")
+                    .map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+              <Field label="มิเตอร์ปัจจุบัน">
+                <select
+                  name="baseline"
+                  defaultValue={formSettings.baseline}
+                  className={inputClassName}
+                >
+                  <option value="normal">มิเตอร์ปกติ (Normal)</option>
+                  <option value="tou">มิเตอร์ TOU</option>
+                </select>
+              </Field>
+              <Field label="ระบบไฟฟ้าบ้าน">
+                <select
+                  value={phaseMode}
+                  onChange={(e) => {
+                    const next = e.target.value as "1phase" | "3phase";
+                    setPhaseMode(next);
+                    if (next === "1phase" && systemSizeKwp > 5) {
+                      setSystemSizeKwp(5);
+                      setCapexThb(estimateThaiTurnkeyCapexThb(5));
+                    }
+                  }}
+                  className={inputClassName}
+                >
+                  <option value="1phase">1 เฟส (ไม่เกิน 5 kW)</option>
+                  <option value="3phase">3 เฟส (5–15+ kW)</option>
+                </select>
+              </Field>
+              <Field label="โหมดเชื่อมต่อการไฟฟ้า">
+                <select
+                  value={exportEnabled ? "sell_back" : "zero_export"}
+                  onChange={(e) => {
+                    const sell = e.target.value === "sell_back";
+                    setExportEnabled(sell);
+                    setExportRateThbPerKwh(sell ? 2.2 : 0);
+                  }}
+                  className={inputClassName}
+                >
+                  <option value="zero_export">กันย้อน (Zero Export)</option>
+                  <option value="sell_back">ขายไฟคืน (2.20 บ./หน่วย)</option>
+                </select>
+              </Field>
+              <input name="modelMode" type="hidden" value={formSettings.modelMode} />
             </div>
-          </Field>
-          <details className="group col-span-full rounded-xl border border-border bg-muted/20 p-4">
+
+            <div className="grid items-start gap-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/[0.03] p-4 sm:grid-cols-2 dark:border-emerald-400/35 dark:bg-gradient-to-br dark:from-[#0f241d]/90 dark:to-[#0d1520]">
+              <p className="col-span-full text-xs font-semibold uppercase tracking-[0.1em] text-emerald-700 dark:text-emerald-300">
+                ขนาดแผง งบลงทุน และเงาบัง
+              </p>
+              <Field label="ขนาดระบบ Solar (kWp)">
+                <input
+                  name="systemSizeKwp"
+                  type="number"
+                  min="0.5"
+                  max={phaseMode === "1phase" ? "5" : "100"}
+                  step="0.5"
+                  value={systemSizeKwp}
+                  onChange={(e) => setSystemSizeKwp(Number(e.target.value) || 1)}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="พื้นที่หลังคา (ตร.ม.)">
+                <input
+                  name="roofAreaSqm"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={roofAreaSqm}
+                  onChange={(e) => setRoofAreaSqm(Number(e.target.value) || 0)}
+                  className={inputClassName}
+                />
+              </Field>
+              <Field label="เงินลงทุนเริ่มต้น (บาท)">
+                <div className="grid gap-1.5">
+                  <input
+                    name="capexThb"
+                    type="number"
+                    min="0"
+                    step="1000"
+                    value={capexThb}
+                    onChange={(e) => setCapexThb(Number(e.target.value) || 0)}
+                    className={inputClassName}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCapexThb(suggestedMarketCapex)}
+                    className="w-fit text-left text-[11px] font-medium text-emerald-600 hover:underline dark:text-emerald-300"
+                  >
+                    ใช้ราคาตลาดแนะนำ (~{suggestedMarketCapex.toLocaleString("th-TH")} บ.)
+                  </button>
+                </div>
+              </Field>
+              <Field label="เงาบังรอบหลังคา">
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      {
+                        label: "โล่ง",
+                        value: 0,
+                        activeClass:
+                          "border-emerald-400 bg-emerald-500/20 text-emerald-800 ring-1 ring-emerald-400/40 dark:text-emerald-200",
+                      },
+                      {
+                        label: "ปานกลาง",
+                        value: 6,
+                        activeClass:
+                          "border-amber-400 bg-amber-500/20 text-amber-800 ring-1 ring-amber-400/40 dark:text-amber-200",
+                      },
+                      {
+                        label: "บังหนัก",
+                        value: 15,
+                        activeClass:
+                          "border-rose-400 bg-rose-500/20 text-rose-800 ring-1 ring-rose-400/40 dark:text-rose-200",
+                      },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setShadingLossPercent(opt.value)}
+                      className={`h-10 rounded-xl border px-2 text-xs font-medium transition ${
+                        shadingLossPercent === opt.value
+                          ? opt.activeClass
+                          : "border-border bg-background hover:bg-muted dark:border-white/10 dark:bg-[#0d1623]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </Field>
+            </div>
+          </div>
+          <details className="group col-span-full rounded-xl border border-violet-500/25 bg-violet-500/[0.03] p-4 dark:border-violet-400/25 dark:bg-[#131726]/85">
             <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm font-semibold">
               <span>
                 ตั้งค่าสมมติฐานทางเทคนิคและการเงินขั้นสูง (ทิศหลังคา,
                 ค่าความสูญเสีย, อายุโครงการ, อัตรารับซื้อไฟคืน)
               </span>
-              <span className="text-xs font-medium text-primary group-open:hidden">
+              <span className="text-xs font-medium text-violet-600 group-open:hidden dark:text-violet-300">
                 เปิดปรับค่าขั้นสูง
               </span>
-              <span className="hidden text-xs font-medium text-primary group-open:inline">
+              <span className="hidden text-xs font-medium text-violet-600 group-open:inline dark:text-violet-300">
                 ซ่อนค่าขั้นสูง
               </span>
             </summary>
@@ -1396,7 +1433,7 @@ function InfoRow({ label, value }: { label: string; value: string }) {
 }
 
 const inputClassName =
-  "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm outline-none transition focus:ring-2 focus:ring-ring";
+  "h-10 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm outline-none transition focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/30 dark:border-cyan-400/20 dark:bg-[#0d1623]";
 
 function formatSizing(value: number | undefined) {
   return value === undefined ? "-" : `${value} kWp`;

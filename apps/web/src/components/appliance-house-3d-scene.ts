@@ -192,7 +192,7 @@ export function createApplianceHouseScene(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 0.86;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.style.width = "100%";
@@ -207,31 +207,32 @@ export function createApplianceHouseScene(
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
-  scene.environmentIntensity = 0.65;
+  scene.environmentIntensity = 0.28;
   pmrem.dispose();
 
   // Dynamic daylight / night lighting rig
-  const hemi = new THREE.HemisphereLight(0xe6f2ff, 0x3b4252, 1.15);
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.42);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfff6e5, 2.35);
+  const keyLight = new THREE.DirectionalLight(0xfff6e5, 1.95);
   keyLight.position.set(-8.0, 14.0, 12.0);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.mapSize.set(2048, 2048);
   keyLight.shadow.camera.near = 1;
   keyLight.shadow.camera.far = 48;
   keyLight.shadow.camera.left = -12;
   keyLight.shadow.camera.right = 12;
   keyLight.shadow.camera.top = 12;
   keyLight.shadow.camera.bottom = -8;
-  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.bias = -0.0003;
+  keyLight.shadow.normalBias = 0.035;
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xc2dcff, 1.15);
+  const fillLight = new THREE.DirectionalLight(0xc2dcff, 0.42);
   fillLight.position.set(11.0, 9.0, 9.0);
   scene.add(fillLight);
 
-  const topFill = new THREE.DirectionalLight(0xffffff, 0.62);
+  const topFill = new THREE.DirectionalLight(0xffffff, 0.12);
   topFill.position.set(0.0, 16.0, -4.0);
   scene.add(topFill);
 
@@ -305,7 +306,7 @@ export function createApplianceHouseScene(
       const x = Math.cos(sunPhase * Math.PI) * 11.0;
       const y = heightBase + elev * 4.5;
       sunMesh.position.set(x, y, -10.5);
-      keyLight.position.set(x, Math.max(6.5, y + 2.5), 11.5);
+      keyLight.position.set(x - 3.5, Math.max(7.5, y + 2.0), 10.5);
     } else {
       const nightPhase = h > 18.5 ? (h - 18.5) / 11.5 : (h + 5.5) / 11.5;
       const mx = Math.cos(nightPhase * Math.PI) * 10.5;
@@ -319,25 +320,25 @@ export function createApplianceHouseScene(
       const colNoon = new THREE.Color(0xfff6e5);
       const colWarm = new THREE.Color(0xff9e5e);
       keyLight.color.copy(colNoon).lerp(colWarm, dawnDusk * 0.72);
-      keyLight.intensity = 1.55 + elev * 1.15;
-      hemi.intensity = 0.75 + elev * 0.48;
-      fillLight.intensity = 0.8 + elev * 0.45;
-      topFill.intensity = 0.38 + elev * 0.3;
-      scene.environmentIntensity = 0.45 + elev * 0.25;
-      renderer.toneMappingExposure = 0.98 + elev * 0.12;
+      keyLight.intensity = 1.40 + elev * 0.75;
+      hemi.intensity = 0.30 + elev * 0.18;
+      fillLight.intensity = 0.28 + elev * 0.18;
+      topFill.intensity = 0.08 + elev * 0.07;
+      scene.environmentIntensity = 0.18 + elev * 0.12;
+      renderer.toneMappingExposure = 0.82 + elev * 0.06;
     } else {
-      keyLight.color.setHex(0x8bb4f8);
-      keyLight.intensity = 0.68;
-      hemi.intensity = 0.42;
-      fillLight.intensity = 0.36;
-      topFill.intensity = 0.22;
-      scene.environmentIntensity = 0.28;
-      renderer.toneMappingExposure = 0.95;
+      keyLight.color.setHex(0x7aa7f5);
+      keyLight.intensity = 0.55;
+      hemi.intensity = 0.26;
+      fillLight.intensity = 0.22;
+      topFill.intensity = 0.06;
+      scene.environmentIntensity = 0.16;
+      renderer.toneMappingExposure = 0.86;
     }
 
     const nightWeight = isDay ? Math.max(0, 1 - elev * 3.0) : 1.0;
     const anyActive = Array.from(mountedBySlot.values()).some((e) => e.isActive);
-    const roomIntensity = nightWeight * (anyActive ? 5.2 : 1.8);
+    const roomIntensity = nightWeight * (anyActive ? 5.6 : 2.0);
     for (const entry of interiorLights) {
       entry.light.intensity =
         currentView === "iso_f1" && entry.floor === 2 ? 0 : roomIntensity;

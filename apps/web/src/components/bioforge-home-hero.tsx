@@ -110,7 +110,7 @@ export function BioForgeHomeHero({ fresh = false }: { fresh?: boolean }) {
                   </span>
                 </h1>
                 <p className="max-w-md text-sm leading-7 text-slate-300 sm:text-[15px]">
-                  จำลองการใช้ไฟบ้าน ร้านค้า และธุรกิจในรูปแบบ 3 มิติ
+                  จำลองการใช้ไฟในบ้านพักอาศัยแบบ 3 มิติ
                   พร้อมคำนวณความคุ้มทุน TOU และ Solar จากข้อมูลจริงของคุณ
                 </p>
               </div>

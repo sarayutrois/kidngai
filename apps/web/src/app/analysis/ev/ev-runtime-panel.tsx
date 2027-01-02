@@ -18,6 +18,7 @@ import { DecisionStory } from "@/components/decision-story";
 import { LocalBillResultContext } from "@/components/local-bill-result-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ThaiTimeSelect } from "@/components/ui/thai-time-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { evMvpStorageKey } from "@/lib/analysis-storage";
 import {
@@ -768,12 +769,7 @@ function TimeField({
   return (
     <label className="grid gap-1.5 text-sm font-medium">
       <span>{label}</span>
-      <input
-        className="h-10 rounded-md border border-input bg-background px-3"
-        onChange={(event) => onChange(event.target.value)}
-        type="time"
-        value={value}
-      />
+      <ThaiTimeSelect ariaLabel={label} onChange={onChange} value={value} />
     </label>
   );
 }

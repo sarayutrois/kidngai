@@ -29,23 +29,22 @@ export default function AnalysisReportsPage() {
             </p>
           </div>
           <div className="grid gap-4">
-            <Card className="energy-panel-neutral">
+            <Card className="border-violet-500/35 bg-violet-500/[0.03] dark:border-violet-400/35 dark:bg-gradient-to-br dark:from-[#18162c]/95 dark:to-[#0c141f]">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <ShieldCheck
-                    aria-hidden="true"
-                    className="h-5 w-5 text-primary"
-                  />
+                <CardTitle className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-violet-500/20 text-violet-600 ring-1 ring-violet-400/35 dark:bg-violet-400/20 dark:text-violet-300">
+                    <ShieldCheck aria-hidden="true" className="h-4 w-4" />
+                  </span>
                   รูปแบบรายงานที่ระบบรองรับ
                 </CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3">
                 <div className="flex flex-wrap gap-2">
-                  {["PDF", "CSV", "Print"].map((format) => (
-                    <Badge key={format} variant="outline">
-                      {format}
-                    </Badge>
-                  ))}
+                  <Badge className="border-rose-500/35 bg-rose-500/12 text-rose-700 dark:border-rose-400/40 dark:bg-rose-400/15 dark:text-rose-300">
+                    PDF
+                  </Badge>
+                  <Badge variant="success">CSV</Badge>
+                  <Badge variant="information">Print</Badge>
                 </div>
                 <p className="text-sm leading-6 text-muted-foreground">
                   โปรแกรมรองรับการส่งออก PDF, CSV และการพิมพ์เมื่อมีรายงานที่บันทึกไว้แล้ว
